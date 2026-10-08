@@ -1,0 +1,17 @@
+# 本地配置
+.env.local
+
+# 构建产物
+server/apollo-server
+web/dist/
+web/node_modules/
+agent/dist/
+agent/node_modules/
+
+# IDE
+.idea/
+.vscode/
+*.swp
+
+# OS
+.DS_Store

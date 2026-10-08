@@ -1,0 +1,24 @@
+server:
+  port: "${SERVER_PORT}"
+  cors:
+    # 多个来源用逗号分隔
+    allowed_origins: "${CORS_ORIGIN}"
+
+video:
+  # 每项为 "名称:路径"，省略名称时取目录名，多项用逗号分隔
+  folders: "${VIDEO_FOLDERS}"
+
+agent:
+  url: "${AGENT_URL}"
+
+mysql:
+  host: "${MYSQL_HOST}"
+  port: "${MYSQL_PORT}"
+  database: "${MYSQL_DATABASE}"
+  user: "${MYSQL_USER}"
+  password: "${MYSQL_PASSWORD}"
+  migrations_dir: "${MYSQL_MIGRATIONS_DIR}"
+
+auth:
+  jwt_secret: "${JWT_SECRET}"
+  jwt_ttl: "${JWT_TTL}"

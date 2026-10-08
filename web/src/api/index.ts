@@ -1,0 +1,136 @@
+import type { FileItem, ChatMessage, User, PlaybackRecord, ProgressReport } from '../types'
+import { useAuthStore } from '../store'
+
+export class ApiError extends Error {
+  constructor(public status: number, message: string) {
+    super(message)
+  }
+}
+
+async function request(input: string, init?: RequestInit): Promise<Response> {
+  const res = await fetch(input, init)
+  if (res.status === 401) {
+    useAuthStore.getState().signedOut()
+  }
+  return res
+}
+
+async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
+  const body = await res.json().catch(() => null)
+  return new ApiError(res.status, body?.error || fallback)
+}
+
+async function postAuth(path: string, username: string, password: string): Promise<User> {
+  const res = await fetch(path, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  })
+  if (!res.ok) throw await errorFrom(res, '请求失败')
+  return res.json()
+}
+
+export function login(username: string, password: string): Promise<User> {
+  return postAuth('/api/auth/login', username, password)
+}
+
+export function register(username: string, password: string): Promise<User> {
+  return postAuth('/api/auth/register', username, password)
+}
+
+export async function logout(): Promise<void> {
+  await fetch('/api/auth/logout', { method: 'POST' })
+}
+
+export async function fetchMe(): Promise<User | null> {
+  const res = await fetch('/api/auth/me')
+  if (res.status === 401) return null
+  if (!res.ok) throw await errorFrom(res, '加载用户失败')
+  return res.json()
+}
+
+export async function fetchFiles(path?: string): Promise<FileItem[]> {
+  const params = path ? `?path=${encodeURIComponent(path)}` : ''
+  const res = await request(`/api/videos${params}`)
+  if (!res.ok) throw new Error('Failed to fetch videos')
+  const data = await res.json()
+  return data ?? []
+}
+
+export async function openVideo(path: string): Promise<PlaybackRecord> {
+  const res = await request('/api/videos/history/open', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path }),
+  })
+  if (!res.ok) throw await errorFrom(res, '记录播放失败')
+  return res.json()
+}
+
+// keepalive 让关页面、切走时发出的最后一次进度也能送达。
+export async function reportProgress(report: ProgressReport, keepalive = false): Promise<void> {
+  const res = await request('/api/videos/history/progress', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(report),
+    keepalive,
+  })
+  if (!res.ok) throw await errorFrom(res, '保存进度失败')
+}
+
+export function getStreamUrl(path: string): string {
+  return `/api/videos/stream?path=${encodeURIComponent(path)}`
+}
+
+export function getSubtitleUrl(path: string): string {
+  return `/api/videos/subtitle?path=${encodeURIComponent(path)}`
+}
+
+export async function sendChat(
+  message: string,
+  history: ChatMessage[],
+  onChunk: (text: string) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const messages = [
+    ...history.filter((m) => m.content),
+    { role: 'user' as const, content: message },
+  ]
+
+  const res = await request('/api/agent/movie/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messages }),
+    signal,
+  })
+  if (!res.ok) throw new Error('Chat request failed')
+
+  const reader = res.body?.getReader()
+  if (!reader) return
+
+  const decoder = new TextDecoder()
+  let buffer = ''
+
+  while (true) {
+    const { done, value } = await reader.read()
+    if (done) break
+
+    buffer += decoder.decode(value, { stream: true })
+    const lines = buffer.split('\n')
+    buffer = lines.pop() || ''
+
+    for (const line of lines) {
+      if (line.startsWith('data: ')) {
+        const data = line.slice(6)
+        if (data === '[DONE]') return
+        try {
+          const parsed = JSON.parse(data)
+          const content = parsed.content || parsed.choices?.[0]?.delta?.content || ''
+          if (content) onChunk(content)
+        } catch {
+          if (data.trim()) onChunk(data)
+        }
+      }
+    }
+  }
+}
