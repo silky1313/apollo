@@ -6,10 +6,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"regexp"
 	"strings"
 	"time"
 
+	"github.com/go-viper/mapstructure/v2"
 	"github.com/spf13/viper"
 )
 
@@ -36,6 +38,48 @@ type MySQLConfig struct {
 	Password string `mapstructure:"password"`
 	// MigrationsDir 存放 goose 迁移 SQL，源文件在仓库 infra/mysql/sqls。
 	MigrationsDir string `mapstructure:"migrations_dir"`
+
+	// 以下未配置或 <=0 时走 withDefaults 的默认值。
+	MaxOpenConns    int           `mapstructure:"max_open_conns"`
+	MaxIdleConns    int           `mapstructure:"max_idle_conns"`
+	ConnMaxLifeTime time.Duration `mapstructure:"conn_max_life_time"`
+	ConnMaxIdleTime time.Duration `mapstructure:"conn_max_idle_time"`
+	// LogLevel 为 GORM 日志级别：silent / error / warn / info。
+	LogLevel      string        `mapstructure:"log_level"`
+	SlowThreshold time.Duration `mapstructure:"slow_threshold"`
+}
+
+func (c *MySQLConfig) withDefaults() {
+	if c.MaxOpenConns <= 0 {
+		c.MaxOpenConns = 16
+	}
+	if c.MaxIdleConns <= 0 {
+		c.MaxIdleConns = 8
+	}
+	if c.ConnMaxLifeTime <= 0 {
+		c.ConnMaxLifeTime = time.Hour
+	}
+	if c.ConnMaxIdleTime <= 0 {
+		c.ConnMaxIdleTime = 10 * time.Minute
+	}
+	if c.LogLevel == "" {
+		c.LogLevel = "warn"
+	}
+	if c.SlowThreshold <= 0 {
+		c.SlowThreshold = 200 * time.Millisecond
+	}
+}
+
+func (c *MySQLConfig) validate() error {
+	if c.MigrationsDir == "" {
+		return fmt.Errorf("mysql.migrations_dir is not set")
+	}
+	switch c.LogLevel {
+	case "silent", "error", "warn", "info":
+	default:
+		return fmt.Errorf("mysql.log_level %q must be one of silent/error/warn/info", c.LogLevel)
+	}
+	return nil
 }
 
 type AuthConfig struct {
@@ -91,7 +135,11 @@ func Load(path string) (*Config, error) {
 	}
 
 	var cfg Config
-	if err := v.Unmarshal(&cfg); err != nil {
+	if err := v.Unmarshal(&cfg, viper.DecodeHook(mapstructure.ComposeDecodeHookFunc(
+		emptyToZeroHook,
+		mapstructure.StringToTimeDurationHookFunc(),
+		mapstructure.StringToSliceHookFunc(","),
+	))); err != nil {
 		return nil, fmt.Errorf("unmarshal config: %w", err)
 	}
 
@@ -112,11 +160,20 @@ func Load(path string) (*Config, error) {
 	if cfg.Auth.JWTTTL <= 0 {
 		return nil, fmt.Errorf("auth.jwt_ttl must be positive")
 	}
-	if cfg.MySQL.MigrationsDir == "" {
-		return nil, fmt.Errorf("mysql.migrations_dir is not set")
+	cfg.MySQL.withDefaults()
+	if err := cfg.MySQL.validate(); err != nil {
+		return nil, err
 	}
 
 	return &cfg, nil
+}
+
+// emptyToZeroHook 让未设置的 ${VAR}（展开为空串）解码成零值，否则 time.Duration 会解析失败。
+func emptyToZeroHook(f, t reflect.Type, data any) (any, error) {
+	if f.Kind() != reflect.String || data != "" || t.Kind() == reflect.String || t.Kind() == reflect.Slice {
+		return data, nil
+	}
+	return reflect.Zero(t).Interface(), nil
 }
 
 func trimEmpty(items []string) []string {

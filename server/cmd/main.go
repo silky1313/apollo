@@ -37,7 +37,7 @@ func main() {
 	if err != nil {
 		logrus.WithError(err).Fatal("open database")
 	}
-	defer db.Close()
+	defer store.Close(db)
 
 	agentClient := agent.New(cfg.Agent.URL)
 

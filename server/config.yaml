@@ -18,6 +18,13 @@ mysql:
   user: "${MYSQL_USER}"
   password: "${MYSQL_PASSWORD}"
   migrations_dir: "${MYSQL_MIGRATIONS_DIR}"
+  # 连接池与 GORM 日志，留空走默认：16 / 8 / 1h / 10m / warn / 200ms
+  max_open_conns: "${MYSQL_MAX_OPEN_CONNS}"
+  max_idle_conns: "${MYSQL_MAX_IDLE_CONNS}"
+  conn_max_life_time: "${MYSQL_CONN_MAX_LIFE_TIME}"
+  conn_max_idle_time: "${MYSQL_CONN_MAX_IDLE_TIME}"
+  log_level: "${MYSQL_LOG_LEVEL}"
+  slow_threshold: "${MYSQL_SLOW_THRESHOLD}"
 
 auth:
   jwt_secret: "${JWT_SECRET}"

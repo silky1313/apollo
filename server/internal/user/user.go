@@ -2,11 +2,10 @@ package user
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"time"
 
-	"github.com/go-sql-driver/mysql"
+	"gorm.io/gorm"
 )
 
 var (
@@ -14,56 +13,44 @@ var (
 	ErrUsernameTaken = errors.New("username already exists")
 )
 
-const mysqlDuplicateEntry = 1062
-
 type User struct {
-	ID           uint64
+	ID           uint64 `gorm:"primaryKey"`
 	Username     string
 	PasswordHash string
-	CreatedAt    time.Time
+	CreatedAt    time.Time `gorm:"<-:false"` // 由 MySQL 默认值生成
 }
 
 type Repo struct {
-	db *sql.DB
+	db *gorm.DB
 }
 
-func NewRepo(db *sql.DB) *Repo {
+func NewRepo(db *gorm.DB) *Repo {
 	return &Repo{db: db}
 }
 
 func (r *Repo) Create(ctx context.Context, username, passwordHash string) (*User, error) {
-	now := time.Now().UTC()
-	res, err := r.db.ExecContext(ctx,
-		`INSERT INTO users (username, password_hash, created_at) VALUES (?, ?, ?)`,
-		username, passwordHash, now)
-	if err != nil {
-		var me *mysql.MySQLError
-		if errors.As(err, &me) && me.Number == mysqlDuplicateEntry {
+	u := User{Username: username, PasswordHash: passwordHash}
+	if err := r.db.WithContext(ctx).Create(&u).Error; err != nil {
+		if errors.Is(err, gorm.ErrDuplicatedKey) {
 			return nil, ErrUsernameTaken
 		}
 		return nil, err
 	}
-	id, err := res.LastInsertId()
-	if err != nil {
-		return nil, err
-	}
-	return &User{ID: uint64(id), Username: username, PasswordHash: passwordHash, CreatedAt: now}, nil
+	return r.GetByID(ctx, u.ID)
 }
 
 func (r *Repo) GetByUsername(ctx context.Context, username string) (*User, error) {
-	return r.scanOne(r.db.QueryRowContext(ctx,
-		`SELECT id, username, password_hash, created_at FROM users WHERE username = ?`, username))
+	return r.first(ctx, "username = ?", username)
 }
 
 func (r *Repo) GetByID(ctx context.Context, id uint64) (*User, error) {
-	return r.scanOne(r.db.QueryRowContext(ctx,
-		`SELECT id, username, password_hash, created_at FROM users WHERE id = ?`, id))
+	return r.first(ctx, "id = ?", id)
 }
 
-func (r *Repo) scanOne(row *sql.Row) (*User, error) {
+func (r *Repo) first(ctx context.Context, query string, args ...any) (*User, error) {
 	var u User
-	if err := row.Scan(&u.ID, &u.Username, &u.PasswordHash, &u.CreatedAt); err != nil {
-		if errors.Is(err, sql.ErrNoRows) {
+	if err := r.db.WithContext(ctx).Where(query, args...).Take(&u).Error; err != nil {
+		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return nil, ErrNotFound
 		}
 		return nil, err

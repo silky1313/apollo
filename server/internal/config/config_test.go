@@ -67,6 +67,34 @@ func TestLoad(t *testing.T) {
 	}
 }
 
+func TestLoadMySQLPool(t *testing.T) {
+	env := baseEnv()
+	env["MYSQL_MAX_OPEN_CONNS"] = "32"
+	env["MYSQL_MAX_IDLE_CONNS"] = "4"
+	env["MYSQL_CONN_MAX_LIFE_TIME"] = "30m"
+	env["MYSQL_CONN_MAX_IDLE_TIME"] = "1m"
+	env["MYSQL_LOG_LEVEL"] = "info"
+	env["MYSQL_SLOW_THRESHOLD"] = "1s"
+
+	cfg, err := loadWithEnv(t, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := cfg.MySQL
+	if m.MaxOpenConns != 32 || m.MaxIdleConns != 4 || m.ConnMaxLifeTime != 30*time.Minute ||
+		m.ConnMaxIdleTime != time.Minute || m.LogLevel != "info" || m.SlowThreshold != time.Second {
+		t.Errorf("mysql = %+v", m)
+	}
+}
+
+func TestLoadMySQLInvalidLogLevel(t *testing.T) {
+	env := baseEnv()
+	env["MYSQL_LOG_LEVEL"] = "debug"
+	if _, err := loadWithEnv(t, env); err == nil {
+		t.Fatal("expected error for invalid mysql.log_level")
+	}
+}
+
 func TestLoadUnsetDefaults(t *testing.T) {
 	cfg, err := loadWithEnv(t, baseEnv())
 	if err != nil {
@@ -77,6 +105,11 @@ func TestLoadUnsetDefaults(t *testing.T) {
 	}
 	if len(cfg.Video.Folders) != 0 || len(cfg.Server.CORS.AllowedOrigins) != 0 {
 		t.Errorf("folders = %+v, origins = %v", cfg.Video.Folders, cfg.Server.CORS.AllowedOrigins)
+	}
+	m := cfg.MySQL
+	if m.MaxOpenConns != 16 || m.MaxIdleConns != 8 || m.ConnMaxLifeTime != time.Hour ||
+		m.ConnMaxIdleTime != 10*time.Minute || m.LogLevel != "warn" || m.SlowThreshold != 200*time.Millisecond {
+		t.Errorf("mysql defaults = %+v", m)
 	}
 }
 
