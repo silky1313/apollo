@@ -1,10 +1,13 @@
 package auth
 
 import (
+	"fmt"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
+	"golang.org/x/crypto/argon2"
 )
 
 func TestIssueAndParse(t *testing.T) {
@@ -46,10 +49,42 @@ func TestPasswordHash(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if !strings.HasPrefix(hash, "$argon2id$v=19$m=19456,t=2,p=1$") {
+		t.Errorf("unexpected hash format %q", hash)
+	}
+	if again, _ := HashPassword("correct horse"); again == hash {
+		t.Error("same password produced identical hash; salt not random")
+	}
 	if !CheckPassword(hash, "correct horse") {
 		t.Error("correct password rejected")
 	}
 	if CheckPassword(hash, "wrong horse") {
 		t.Error("wrong password accepted")
+	}
+}
+
+func TestPasswordUsesStoredParams(t *testing.T) {
+	salt := make([]byte, argonSaltLen)
+	key := argon2.IDKey([]byte("correct horse"), salt, 1, 8*1024, 1, argonKeyLen)
+	other := fmt.Sprintf("$argon2id$v=19$m=8192,t=1,p=1$%s$%s", b64.EncodeToString(salt), b64.EncodeToString(key))
+	if !CheckPassword(other, "correct horse") {
+		t.Error("hash with non-default params rejected")
+	}
+}
+
+func TestPasswordRejectsMalformed(t *testing.T) {
+	for _, hash := range []string{
+		"",
+		"plaintext",
+		"$2a$10$Y4PDZPX5ajHEI8CiOYLyfudx52j81t6k7YiM4Kl3Mq2j5CIzBKkXe",
+		"$argon2i$v=19$m=19456,t=2,p=1$c2FsdA$a2V5",
+		"$argon2id$v=16$m=19456,t=2,p=1$c2FsdA$a2V5",
+		"$argon2id$v=19$m=x,t=2,p=1$c2FsdA$a2V5",
+		"$argon2id$v=19$m=19456,t=2,p=1$!!!$a2V5",
+		"$argon2id$v=19$m=19456,t=2,p=1$c2FsdA$",
+	} {
+		if CheckPassword(hash, "correct horse") {
+			t.Errorf("CheckPassword accepted malformed hash %q", hash)
+		}
 	}
 }

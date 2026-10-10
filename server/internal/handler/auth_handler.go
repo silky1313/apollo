@@ -11,7 +11,7 @@ import (
 
 type registerRequest struct {
 	Username string `json:"username" binding:"required,min=2,max=32,username" label:"用户名"`
-	Password string `json:"password" binding:"required,min=8,maxbytes=72" label:"密码"`
+	Password string `json:"password" binding:"required,min=8,max=128" label:"密码"`
 }
 
 // loginRequest 不校验格式，避免规则收紧后老账号无法登录。

@@ -35,7 +35,7 @@ CREATE TABLE users (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
-用户名 2 到 32 个字符，只允许字母、数字、下划线。密码至少 8 位，`password_hash` 是 bcrypt，不存明文。没有邮箱、昵称、角色。所有用户权限相同。
+用户名 2 到 32 个字符，只允许字母、数字、下划线。密码 8 到 128 个字符，`password_hash` 是 Argon2id（OWASP 参数 m=19MiB、t=2、p=1），不存明文。没有邮箱、昵称、角色。所有用户权限相同。
 
 电影没有表，也不建会话表。
 

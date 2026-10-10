@@ -30,7 +30,8 @@ func TestRequestValidation(t *testing.T) {
 		{"username charset", &registerRequest{"中文名", "12345678"}, "用户名只能包含字母、数字或下划线"},
 		{"username space", &registerRequest{"has space", "12345678"}, "用户名只能包含字母、数字或下划线"},
 		{"password too short", &registerRequest{"alice", "1234567"}, "密码长度必须至少为8个字符"},
-		{"password over 72 bytes", &registerRequest{"alice", strings.Repeat("a", 73)}, "密码不能超过72字节"},
+		{"password 128 cjk chars", &registerRequest{"alice", strings.Repeat("密", 128)}, ""},
+		{"password too long", &registerRequest{"alice", strings.Repeat("a", 129)}, "密码长度不能超过128个字符"},
 		{"register empty", &registerRequest{}, "用户名为必填字段；密码为必填字段"},
 
 		{"login empty", &loginRequest{}, "用户名为必填字段；密码为必填字段"},

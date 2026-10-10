@@ -4,7 +4,6 @@ import (
 	"errors"
 	"reflect"
 	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin/binding"
@@ -29,8 +28,6 @@ type rule struct {
 
 var rules = map[string]rule{
 	"username": {fn: isUsername, msg: "{0}只能包含字母、数字或下划线"},
-	// max 按字符计数；bcrypt 只取前 72 字节，需要按字节限长。
-	"maxbytes": {fn: maxBytes, msg: "{0}不能超过{1}字节"},
 }
 
 // Setup 在 gin 默认校验器上注册自定义规则和中文提示，需在处理请求前调用一次。
@@ -82,12 +79,4 @@ func Message(err error) string {
 
 func isUsername(fl validator.FieldLevel) bool {
 	return usernamePattern.MatchString(fl.Field().String())
-}
-
-func maxBytes(fl validator.FieldLevel) bool {
-	n, err := strconv.Atoi(fl.Param())
-	if err != nil {
-		panic("maxbytes: invalid param " + fl.Param())
-	}
-	return len(fl.Field().String()) <= n
 }

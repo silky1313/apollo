@@ -10,7 +10,7 @@ import (
 // ErrBadCredentials 登录失败，不区分用户名不存在和密码错误。
 var ErrBadCredentials = errors.New("用户名或密码错误")
 
-// dummyHash 让用户名不存在时也走一次 bcrypt，登录耗时不暴露账号是否存在。
+// dummyHash 让用户名不存在时也走一次哈希校验，登录耗时不暴露账号是否存在。
 var dummyHash, _ = auth.HashPassword("apollo-dummy-password")
 
 // Service 处理注册与登录校验，持久化交给 Repo。
