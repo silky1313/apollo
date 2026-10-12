@@ -1,8 +1,12 @@
 package handler
 
 import (
+	"errors"
+
 	"github.com/gin-gonic/gin"
+	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/agent"
+	"github.com/silky/apollo/server/internal/apperr"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/history"
@@ -51,7 +55,7 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 
 func bindJSON(c *gin.Context, req any) bool {
 	if err := c.ShouldBindJSON(req); err != nil {
-		respond.Fail(c, err)
+		respond.Fail(c, bindError(err, apperr.ErrInvalidBody))
 		return false
 	}
 	return true
@@ -59,8 +63,17 @@ func bindJSON(c *gin.Context, req any) bool {
 
 func bindQuery(c *gin.Context, req any) bool {
 	if err := c.ShouldBindQuery(req); err != nil {
-		respond.Fail(c, err)
+		respond.Fail(c, bindError(err, apperr.ErrInvalidParams))
 		return false
 	}
 	return true
+}
+
+// bindError 校验错误原样返回以输出字段文案，解码失败（坏 JSON、类型不符）归为 fallback。
+func bindError(err error, fallback *apperr.Error) error {
+	var verrs validator.ValidationErrors
+	if errors.As(err, &verrs) {
+		return err
+	}
+	return fallback.Wrap(err)
 }

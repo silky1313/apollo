@@ -1,13 +1,17 @@
 package handler
 
 import (
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
+	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/i18n"
+	"github.com/silky/apollo/server/internal/respond"
 	"github.com/silky/apollo/server/internal/validate"
 )
 
@@ -72,6 +76,45 @@ func TestRequestValidation(t *testing.T) {
 		}
 		if got := validate.Message(verrs, en); got != c.wantEN {
 			t.Errorf("%s en: got %q, want %q", c.name, got, c.wantEN)
+		}
+	}
+}
+
+func TestBindErrorResponse(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	r := gin.New()
+	r.Use(respond.I18n(), respond.Errors())
+	r.POST("/register", func(c *gin.Context) {
+		var req registerRequest
+		if bindJSON(c, &req) {
+			c.Status(http.StatusNoContent)
+		}
+	})
+	r.GET("/progress", func(c *gin.Context) {
+		var req progressRequest
+		if bindQuery(c, &req) {
+			c.Status(http.StatusNoContent)
+		}
+	})
+
+	cases := []struct {
+		name, method, target, body string
+		wantStatus                 int
+		wantCode                   string
+	}{
+		{"bad json", http.MethodPost, "/register", "{bad", 400, "common.invalid_body"},
+		{"wrong type", http.MethodPost, "/register", `{"username":1}`, 400, "common.invalid_body"},
+		{"validation", http.MethodPost, "/register", `{"username":"a","password":"12345678"}`, 400, "common.invalid_params"},
+		{"bad query number", http.MethodGet, "/progress?path=a&durationSec=x", "", 400, "common.invalid_params"},
+		{"ok", http.MethodPost, "/register", `{"username":"alice","password":"12345678"}`, 204, ""},
+	}
+	for _, c := range cases {
+		w := httptest.NewRecorder()
+		req := httptest.NewRequest(c.method, c.target, strings.NewReader(c.body))
+		req.Header.Set("Content-Type", "application/json")
+		r.ServeHTTP(w, req)
+		if w.Code != c.wantStatus || !strings.Contains(w.Body.String(), c.wantCode) {
+			t.Errorf("%s: got %d %s, want %d %s", c.name, w.Code, w.Body.String(), c.wantStatus, c.wantCode)
 		}
 	}
 }

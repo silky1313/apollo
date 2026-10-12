@@ -4,12 +4,29 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 )
 
+// configEnvPrefixes 对应 config.yaml 的顶层 key；AutomaticEnv 会读到外部 shell 的同名变量，测试前先清掉。
+var configEnvPrefixes = []string{"SERVER_", "VIDEO_", "AGENT_", "MYSQL_", "AUTH_", "I18N_"}
+
+func clearConfigEnv(t *testing.T) {
+	for _, kv := range os.Environ() {
+		k, _, _ := strings.Cut(kv, "=")
+		for _, p := range configEnvPrefixes {
+			if strings.HasPrefix(k, p) {
+				t.Setenv(k, "")
+				os.Unsetenv(k)
+			}
+		}
+	}
+}
+
 func loadWithEnv(t *testing.T, env map[string]string) (*Config, error) {
 	t.Helper()
+	clearConfigEnv(t)
 	for k, v := range env {
 		t.Setenv(k, v)
 	}

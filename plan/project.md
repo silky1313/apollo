@@ -54,6 +54,8 @@ make up            # 构建并启动，日志在当前终端
 make down          # 停止
 make logs-server   # 跟踪后端日志
 make logs-web      # 跟踪前端日志
+make test          # 后端单元测试
+make e2e           # 独立环境（apollo-e2e，端口 18080/15173）跑端到端测试，结束自动清理；E2E_CHAT=1 时测真实对话
 ```
 
 ## 项目结构
@@ -64,14 +66,17 @@ apollo/
 ├── docker-compose.infra.yml     # MySQL，经 .env 的 COMPOSE_FILE 一起启动
 ├── .env                         # 可提交，不含密钥
 ├── .env.local                   # 不提交，含完整密钥
-├── Makefile                     # up / down / logs-server / logs-web
+├── Makefile                     # up / down / logs-* / test / e2e
 ├── infra/
 │   └── mysql/sqls/              # goose 迁移 SQL，命名 YYYYMMDDNN_xxx.sql，Compose 只读挂进 server
 ├── agent/                       # TypeScript，电影推荐对话，server 通过 AGENT_URL 调用
 ├── server/
 │   ├── Dockerfile
-│   ├── config.yaml              # 仅占位符
+│   ├── config.yaml              # 默认值，环境变量覆盖
 │   └── internal/
+├── test/                        # e2e，独立 Go module，黑盒 HTTP
+│   ├── docker-compose.e2e.yml
+│   └── testdata/movie/          # e2e 用的视频和字幕
 └── web/
     ├── Dockerfile
     └── nginx.conf.template      # 反代 /api

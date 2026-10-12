@@ -89,6 +89,11 @@ func (h *Handler) streamMedia(c *gin.Context, folders []config.FolderConfig) {
 		return
 	}
 
+	if !scanner.IsVideoFile(fullPath) {
+		respond.Fail(c, scanner.ErrNotVideo)
+		return
+	}
+
 	file, err := os.Open(fullPath)
 	if err != nil {
 		respond.Fail(c, scanner.ErrFileNotFound.Wrap(err))
