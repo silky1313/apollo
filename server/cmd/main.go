@@ -29,9 +29,11 @@ func main() {
 	if err != nil {
 		logrus.WithError(err).Fatal("load config")
 	}
+
 	if err := i18n.SetDefault(cfg.I18n.DefaultLang); err != nil {
 		logrus.WithError(err).Fatal("setup i18n")
 	}
+
 	if err := validate.Setup(); err != nil {
 		logrus.WithError(err).Fatal("setup validator")
 	}

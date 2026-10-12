@@ -36,7 +36,7 @@
 | 转码 | FFmpeg（服务端） | 将浏览器不支持的格式实时转为可播放流 |
 | AI | 独立 TypeScript agent | 模型调用放在 agent，Go 只转发对话；之后可换成 pi |
 | 数据库 | MySQL 8.4 | 用户账号和播放记录；编排在 `docker-compose.infra.yml` |
-| 登录 | JWT（HttpOnly Cookie） | 视频流请求也能带上登录态，有效期由 `JWT_TTL` 配置 |
+| 登录 | JWT（HttpOnly Cookie） | 视频流请求也能带上登录态，有效期由 `AUTH_JWT_TTL` 配置 |
 | 配置 | viper（YAML + .env） | 结构写在 YAML，取值从环境变量注入 |
 | 部署 | Docker Compose | `make up` 启动，日志直接打到终端 |
 
@@ -49,7 +49,7 @@
 电影目录用 `VIDEO_FOLDERS` 配置，每项为 `名称:路径`，省略名称时取目录名，多项用逗号分隔，例如 `电影:/data/movies/电影,纪录片:/data/movies/纪录片`。目录都要放在 `MEDIA_ROOT` 下面，Compose 会把这个目录只读挂进后端。
 
 ```bash
-# .env.local 中填写 AI_API_KEY、JWT_SECRET，以及本机电影目录。AI_API_KEY 只给 agent 用
+# .env.local 中填写 AI_API_KEY、AUTH_JWT_SECRET，以及本机电影目录。AI_API_KEY 只给 agent 用
 make up            # 构建并启动，日志在当前终端
 make down          # 停止
 make logs-server   # 跟踪后端日志

@@ -1,35 +1,37 @@
+# 这里写默认值；环境变量按 key 大写、点换下划线覆盖，如 mysql.host -> MYSQL_HOST。
+# 注意：设了但为空的环境变量也会覆盖成空值。
 server:
-  port: "${SERVER_PORT}"
+  port: 8080
   cors:
     # 多个来源用逗号分隔
-    allowed_origins: "${CORS_ORIGIN}"
+    allowed_origins: []
 
 video:
   # 每项为 "名称:路径"，省略名称时取目录名，多项用逗号分隔
-  folders: "${VIDEO_FOLDERS}"
+  folders: []
 
 agent:
-  url: "${AGENT_URL}"
+  url: ""
 
 mysql:
-  host: "${MYSQL_HOST}"
-  port: "${MYSQL_PORT}"
-  database: "${MYSQL_DATABASE}"
-  user: "${MYSQL_USER}"
-  password: "${MYSQL_PASSWORD}"
-  migrations_dir: "${MYSQL_MIGRATIONS_DIR}"
-  # 连接池与 GORM 日志，留空走默认：16 / 8 / 1h / 10m / warn / 200ms
-  max_open_conns: "${MYSQL_MAX_OPEN_CONNS}"
-  max_idle_conns: "${MYSQL_MAX_IDLE_CONNS}"
-  conn_max_life_time: "${MYSQL_CONN_MAX_LIFE_TIME}"
-  conn_max_idle_time: "${MYSQL_CONN_MAX_IDLE_TIME}"
-  log_level: "${MYSQL_LOG_LEVEL}"
-  slow_threshold: "${MYSQL_SLOW_THRESHOLD}"
+  host: ""
+  port: "3306"
+  database: ""
+  user: ""
+  password: ""
+  migrations_dir: ""
+  max_open_conns: 16
+  max_idle_conns: 8
+  conn_max_life_time: 1h
+  conn_max_idle_time: 10m
+  # GORM 日志级别：silent / error / warn / info
+  log_level: warn
+  slow_threshold: 200ms
 
 auth:
-  jwt_secret: "${JWT_SECRET}"
-  jwt_ttl: "${JWT_TTL}"
+  jwt_secret: ""
+  jwt_ttl: 720h
 
 i18n:
   # 回退语言，须与 internal/i18n/locales 下目录名一致
-  default_lang: "${I18N_DEFAULT_LANG}"
+  default_lang: zh-CN

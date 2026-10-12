@@ -26,8 +26,8 @@ func loadWithEnv(t *testing.T, env map[string]string) (*Config, error) {
 
 func baseEnv() map[string]string {
 	return map[string]string{
-		"JWT_SECRET":           "secret",
-		"JWT_TTL":              "720h",
+		"AUTH_JWT_SECRET":      "secret",
+		"AUTH_JWT_TTL":         "720h",
 		"MYSQL_MIGRATIONS_DIR": "/app/sqls",
 	}
 }
@@ -35,7 +35,7 @@ func baseEnv() map[string]string {
 func TestLoad(t *testing.T) {
 	env := baseEnv()
 	env["SERVER_PORT"] = "9090"
-	env["CORS_ORIGIN"] = "http://a, http://b"
+	env["SERVER_CORS_ALLOWED_ORIGINS"] = "http://a, http://b"
 	env["VIDEO_FOLDERS"] = "电影:/data/a, 纪录片:/data/b,/data/动画"
 	env["AGENT_URL"] = "http://agent:3001"
 	env["MYSQL_PORT"] = "3306"
@@ -115,7 +115,7 @@ func TestLoadUnsetDefaults(t *testing.T) {
 
 func TestLoadRequiresSecret(t *testing.T) {
 	env := baseEnv()
-	env["JWT_SECRET"] = ""
+	env["AUTH_JWT_SECRET"] = ""
 	if _, err := loadWithEnv(t, env); err == nil {
 		t.Fatal("expected error when auth.jwt_secret is empty")
 	}

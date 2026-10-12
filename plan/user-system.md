@@ -18,8 +18,8 @@ MySQL 8.4，编排在 `docker-compose.infra.yml`，数据放在命名卷 `mysql-
 |------|------|------|
 | `MYSQL_HOST` / `MYSQL_PORT` / `MYSQL_DATABASE` / `MYSQL_USER` | `.env` | 连接参数，容器内 host 为 `mysql` |
 | `MYSQL_PASSWORD` / `MYSQL_ROOT_PASSWORD` | `.env.local` | 密码 |
-| `JWT_TTL` | `.env` | 令牌有效期，Go duration，30 天写 `720h` |
-| `JWT_SECRET` | `.env.local` | 签发 JWT 的密钥 |
+| `AUTH_JWT_TTL` | `.env` | 令牌有效期，Go duration，30 天写 `720h` |
+| `AUTH_JWT_SECRET` | `.env.local` | 签发 JWT 的密钥 |
 
 后端使用 `github.com/go-sql-driver/mysql`，连接串带 `parseTime=true&charset=utf8mb4&loc=UTC`。启动时用 goose 执行 `infra/mysql/sqls` 下未执行过的迁移，版本记录在 `goose_db_version` 表。
 
@@ -41,7 +41,7 @@ CREATE TABLE users (
 
 ## 登录态：JWT
 
-登录成功后签发 HS256 JWT。有效期读 `JWT_TTL`，不写死；启动时按 Go duration 解析，解析失败或不大于 0 就拒绝启动。当前 `.env` 里是 `720h`（30 天）。载荷：
+登录成功后签发 HS256 JWT。有效期读 `AUTH_JWT_TTL`，不写死；启动时按 Go duration 解析，解析失败或不大于 0 就拒绝启动。当前 `.env` 里是 `720h`（30 天）。载荷：
 
 ```json
 { "sub": "42", "iat": 1760000000, "exp": 1762592000 }
@@ -57,7 +57,7 @@ CREATE TABLE users (
 
 播放器用 `<video src="/api/videos/stream?...">` 拉流。这个请求是浏览器自己发的，加不上 `Authorization` 头。Cookie 会随同源请求自动带上，所以流接口也能认出用户。令牌不放进查询参数，避免出现在访问日志和复制出去的链接里。
 
-退出时服务端清掉这枚 Cookie，当前浏览器需要重新登录。令牌如果已经被复制走，在 `JWT_TTL` 到期前仍然有效。这里不做提前作废。
+退出时服务端清掉这枚 Cookie，当前浏览器需要重新登录。令牌如果已经被复制走，在 `AUTH_JWT_TTL` 到期前仍然有效。这里不做提前作废。
 
 ## 接口
 
