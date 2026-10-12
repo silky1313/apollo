@@ -7,8 +7,16 @@ export class ApiError extends Error {
   }
 }
 
+function headers(extra?: HeadersInit): Headers {
+  const h = new Headers(extra)
+  if (!h.has('Accept-Language')) {
+    h.set('Accept-Language', navigator.language || 'zh-CN')
+  }
+  return h
+}
+
 async function request(input: string, init?: RequestInit): Promise<Response> {
-  const res = await fetch(input, init)
+  const res = await fetch(input, { ...init, headers: headers(init?.headers) })
   if (res.status === 401) {
     useAuthStore.getState().signedOut()
   }
@@ -23,7 +31,7 @@ async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
 async function postAuth(path: string, username: string, password: string): Promise<User> {
   const res = await fetch(path, {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: headers({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ username, password }),
   })
   if (!res.ok) throw await errorFrom(res, '请求失败')
@@ -39,11 +47,11 @@ export function register(username: string, password: string): Promise<User> {
 }
 
 export async function logout(): Promise<void> {
-  await fetch('/api/auth/logout', { method: 'POST' })
+  await fetch('/api/auth/logout', { method: 'POST', headers: headers() })
 }
 
 export async function fetchMe(): Promise<User | null> {
-  const res = await fetch('/api/auth/me')
+  const res = await fetch('/api/auth/me', { headers: headers() })
   if (res.status === 401) return null
   if (!res.ok) throw await errorFrom(res, '加载用户失败')
   return res.json()

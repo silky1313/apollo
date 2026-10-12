@@ -1,0 +1,31 @@
+common:
+  internal: "Internal server error, please try again later"
+  invalid_body: "Malformed request"
+  invalid_params: "Invalid request parameters"
+  list_separator: "; "
+  canceled: "Request canceled"
+  timeout: "Request timed out"
+  route_not_found: "Route not found"
+  method_not_allowed: "Method not allowed"
+
+auth:
+  unauthorized: "Please sign in first"
+
+user:
+  not_found: "User not found"
+  username_taken: "Username is already taken"
+  bad_credentials: "Incorrect username or password"
+
+history:
+  not_found: "No playback record"
+  position_out_of_range: "Playback position exceeds the video duration"
+
+media:
+  folder_not_found: "Folder \"{{.Folder}}\" not found"
+  path_forbidden: "Path is not allowed"
+  not_video: "Not a video file"
+  not_subtitle: "Not a subtitle file"
+  file_not_found: "File not found"
+
+agent:
+  unavailable: "AI service is temporarily unavailable, please try again later"

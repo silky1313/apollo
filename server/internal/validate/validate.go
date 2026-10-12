@@ -7,74 +7,81 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin/binding"
-	"github.com/go-playground/locales/zh"
-	ut "github.com/go-playground/universal-translator"
 	"github.com/go-playground/validator/v10"
-	zhtrans "github.com/go-playground/validator/v10/translations/zh"
+	"github.com/silky/apollo/server/internal/i18n"
 )
 
-const invalidBody = "invalid request body"
+var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
 
-var (
-	usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]+$`)
-
-	trans ut.Translator
-)
-
-type rule struct {
-	fn  validator.Func
-	msg string
+var rules = map[string]validator.Func{
+	"username": isUsername,
 }
 
-var rules = map[string]rule{
-	"username": {fn: isUsername, msg: "{0}只能包含字母、数字或下划线"},
-}
-
-// Setup 在 gin 默认校验器上注册自定义规则和中文提示，需在处理请求前调用一次。
+// Setup 在 gin 默认校验器上注册自定义规则，需在处理请求前调用一次。
 func Setup() error {
 	v, ok := binding.Validator.Engine().(*validator.Validate)
 	if !ok {
 		return errors.New("gin validator engine is not go-playground/validator")
 	}
-	v.RegisterTagNameFunc(func(f reflect.StructField) string {
-		if label := f.Tag.Get("label"); label != "" {
-			return label
-		}
-		return f.Name
-	})
-
-	trans, _ = ut.New(zh.New()).GetTranslator("zh")
-	if err := zhtrans.RegisterDefaultTranslations(v, trans); err != nil {
-		return err
-	}
-	for tag, r := range rules {
-		if err := v.RegisterValidation(tag, r.fn); err != nil {
-			return err
-		}
-		if err := v.RegisterTranslation(tag, trans,
-			func(t ut.Translator) error { return t.Add(tag, r.msg, true) },
-			func(t ut.Translator, fe validator.FieldError) string {
-				msg, _ := t.T(tag, fe.Field(), fe.Param())
-				return msg
-			},
-		); err != nil {
+	v.RegisterTagNameFunc(fieldName)
+	for tag, fn := range rules {
+		if err := v.RegisterValidation(tag, fn); err != nil {
 			return err
 		}
 	}
 	return nil
 }
 
-// Message 把 ShouldBind 的错误转成可直接返回给用户的提示。
-func Message(err error) string {
-	var errs validator.ValidationErrors
-	if !errors.As(err, &errs) || trans == nil {
-		return invalidBody
+// fieldName 取 json/form 标签名，作为 i18n 的 field.<name> 文案 key。
+func fieldName(f reflect.StructField) string {
+	for _, tag := range []string{"json", "form"} {
+		if name, _, _ := strings.Cut(f.Tag.Get(tag), ","); name != "" && name != "-" {
+			return name
+		}
 	}
+	return f.Name
+}
+
+// Message 把校验错误翻译成 l 对应语言的提示，多个错误用该语言的分隔符连接。
+func Message(errs validator.ValidationErrors, l *i18n.Localizer) string {
 	msgs := make([]string, 0, len(errs))
 	for _, fe := range errs {
-		msgs = append(msgs, fe.Translate(trans))
+		msgs = append(msgs, fieldMessage(fe, l))
 	}
-	return strings.Join(msgs, "；")
+	return strings.Join(msgs, l.T("common.list_separator", nil))
+}
+
+func fieldMessage(fe validator.FieldError, l *i18n.Localizer) string {
+	field, ok := l.Lookup("field."+fe.Field(), nil)
+	if !ok {
+		field = fe.Field()
+	}
+	param := fe.Param()
+	if fe.Tag() == "oneof" {
+		param = strings.Join(strings.Fields(param), ", ")
+	}
+	data := map[string]any{"Field": field, "Param": param}
+	if msg, ok := l.Lookup(messageKey(fe), data); ok {
+		return msg
+	}
+	return l.T("validation.invalid", data)
+}
+
+// messageKey 区分 min/max 作用在字符串长度、元素个数还是数值上。
+func messageKey(fe validator.FieldError) string {
+	key := "validation." + fe.Tag()
+	switch fe.Tag() {
+	case "min", "max":
+		switch fe.Kind() {
+		case reflect.String:
+			return key + ".string"
+		case reflect.Slice, reflect.Array, reflect.Map:
+			return key + ".items"
+		default:
+			return key + ".number"
+		}
+	}
+	return key
 }
 
 func isUsername(fl validator.FieldLevel) bool {

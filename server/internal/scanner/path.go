@@ -1,11 +1,20 @@
 package scanner
 
 import (
-	"fmt"
+	"net/http"
 	"path/filepath"
 	"strings"
 
+	"github.com/silky/apollo/server/internal/apperr"
 	"github.com/silky/apollo/server/internal/config"
+)
+
+var (
+	ErrFolderNotFound = apperr.New(http.StatusNotFound, "media.folder_not_found")
+	ErrPathForbidden  = apperr.New(http.StatusForbidden, "media.path_forbidden")
+	ErrNotVideo       = apperr.New(http.StatusBadRequest, "media.not_video")
+	ErrNotSubtitle    = apperr.New(http.StatusBadRequest, "media.not_subtitle")
+	ErrFileNotFound   = apperr.New(http.StatusNotFound, "media.file_not_found")
 )
 
 // Resolve 按「分类/相对路径」拆出目录配置。queryPath 为空时返回零值。
@@ -27,7 +36,7 @@ func Resolve(folders []config.FolderConfig, queryPath string) (string, string, e
 		}
 	}
 
-	return "", "", fmt.Errorf("folder not found: %s", folderName)
+	return "", "", ErrFolderNotFound.With("Folder", folderName)
 }
 
 // WithinDir 把 subPath 拼到 baseDir 下，并拒绝目录穿越。
@@ -37,7 +46,7 @@ func WithinDir(baseDir, subPath string) (string, error) {
 	}
 
 	if strings.Contains(subPath, "..") {
-		return "", fmt.Errorf("invalid path: contains '..'")
+		return "", ErrPathForbidden
 	}
 
 	fullPath := filepath.Clean(filepath.Join(baseDir, subPath))
@@ -52,7 +61,7 @@ func WithinDir(baseDir, subPath string) (string, error) {
 	}
 
 	if !strings.HasPrefix(absFull, absBase) {
-		return "", fmt.Errorf("path traversal detected")
+		return "", ErrPathForbidden
 	}
 
 	return fullPath, nil

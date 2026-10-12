@@ -6,18 +6,19 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/auth"
+	"github.com/silky/apollo/server/internal/respond"
 	"github.com/silky/apollo/server/internal/user"
 )
 
 type registerRequest struct {
-	Username string `json:"username" binding:"required,min=2,max=32,username" label:"用户名"`
-	Password string `json:"password" binding:"required,min=8,max=128" label:"密码"`
+	Username string `json:"username" binding:"required,min=2,max=32,username"`
+	Password string `json:"password" binding:"required,min=8,max=128"`
 }
 
 // loginRequest 不校验格式，避免规则收紧后老账号无法登录。
 type loginRequest struct {
-	Username string `json:"username" binding:"required" label:"用户名"`
-	Password string `json:"password" binding:"required" label:"密码"`
+	Username string `json:"username" binding:"required"`
+	Password string `json:"password" binding:"required"`
 }
 
 type userResponse struct {
@@ -32,15 +33,10 @@ func (h *Handler) Register(c *gin.Context) {
 	}
 
 	u, err := h.users.Register(c.Request.Context(), req.Username, req.Password)
-	if errors.Is(err, user.ErrUsernameTaken) {
-		c.JSON(http.StatusConflict, gin.H{"error": "用户名已存在"})
-		return
-	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to create user"})
+		respond.Fail(c, err)
 		return
 	}
-
 	h.signIn(c, u)
 }
 
@@ -51,15 +47,10 @@ func (h *Handler) Login(c *gin.Context) {
 	}
 
 	u, err := h.users.Login(c.Request.Context(), req.Username, req.Password)
-	if errors.Is(err, user.ErrBadCredentials) {
-		c.JSON(http.StatusUnauthorized, gin.H{"error": err.Error()})
-		return
-	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load user"})
+		respond.Fail(c, err)
 		return
 	}
-
 	h.signIn(c, u)
 }
 
@@ -71,12 +62,13 @@ func (h *Handler) Logout(c *gin.Context) {
 func (h *Handler) Me(c *gin.Context) {
 	u, err := h.users.Get(c.Request.Context(), auth.UserID(c))
 	if errors.Is(err, user.ErrNotFound) {
+		// token 有效但账号已删除，清掉 cookie 让前端回到登录页。
 		auth.ClearCookie(c)
-		c.JSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+		respond.Fail(c, auth.ErrUnauthorized.Wrap(err))
 		return
 	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load user"})
+		respond.Fail(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, userResponse{ID: u.ID, Username: u.Username})
@@ -85,7 +77,7 @@ func (h *Handler) Me(c *gin.Context) {
 func (h *Handler) signIn(c *gin.Context, u *user.User) {
 	token, err := auth.Generate(h.cfg.Auth.JWTSecret, h.cfg.Auth.JWTTTL, u.ID)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to generate token"})
+		respond.Fail(c, err)
 		return
 	}
 	auth.SetCookie(c, token, h.cfg.Auth.JWTTTL)

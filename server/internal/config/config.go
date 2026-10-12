@@ -28,6 +28,12 @@ type Config struct {
 	Agent  AgentConfig  `mapstructure:"agent"`
 	MySQL  MySQLConfig  `mapstructure:"mysql"`
 	Auth   AuthConfig   `mapstructure:"auth"`
+	I18n   I18nConfig   `mapstructure:"i18n"`
+}
+
+type I18nConfig struct {
+	// DefaultLang 回退语言，须为 locales 下已有目录名，如 zh-CN / en-US。
+	DefaultLang string `mapstructure:"default_lang"`
 }
 
 type MySQLConfig struct {
@@ -163,6 +169,9 @@ func Load(path string) (*Config, error) {
 	cfg.MySQL.withDefaults()
 	if err := cfg.MySQL.validate(); err != nil {
 		return nil, err
+	}
+	if cfg.I18n.DefaultLang == "" {
+		cfg.I18n.DefaultLang = "zh-CN"
 	}
 
 	return &cfg, nil

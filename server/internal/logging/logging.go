@@ -34,6 +34,9 @@ func Gin() gin.HandlerFunc {
 		switch {
 		case status >= 500:
 			entry.Error("request")
+		case status == 499:
+			// 客户端主动断开，不算服务异常。
+			entry.Info("request")
 		case status >= 400:
 			entry.Warn("request")
 		default:

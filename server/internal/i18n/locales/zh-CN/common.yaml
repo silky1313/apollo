@@ -1,0 +1,31 @@
+common:
+  internal: "服务器内部错误，请稍后重试"
+  invalid_body: "请求格式错误"
+  invalid_params: "请求参数不合法"
+  list_separator: "；"
+  canceled: "请求已取消"
+  timeout: "请求超时"
+  route_not_found: "接口不存在"
+  method_not_allowed: "请求方法不允许"
+
+auth:
+  unauthorized: "请先登录"
+
+user:
+  not_found: "用户不存在"
+  username_taken: "用户名已存在"
+  bad_credentials: "用户名或密码错误"
+
+history:
+  not_found: "没有播放记录"
+  position_out_of_range: "播放位置超出视频时长"
+
+media:
+  folder_not_found: "目录「{{.Folder}}」不存在"
+  path_forbidden: "路径不合法"
+  not_video: "不是视频文件"
+  not_subtitle: "不是字幕文件"
+  file_not_found: "文件不存在"
+
+agent:
+  unavailable: "AI 服务暂时不可用，请稍后重试"

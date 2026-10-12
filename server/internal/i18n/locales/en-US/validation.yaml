@@ -1,0 +1,25 @@
+field:
+  username: "Username"
+  password: "Password"
+  path: "Path"
+  positionSec: "Playback position"
+  durationSec: "Duration"
+  messages: "Messages"
+  role: "Role"
+  content: "Content"
+
+validation:
+  invalid: "{{.Field}} is invalid"
+  required: "{{.Field}} is required"
+  min:
+    string: "{{.Field}} must be at least {{.Param}} characters"
+    items: "{{.Field}} must contain at least {{.Param}} items"
+    number: "{{.Field}} must be greater than or equal to {{.Param}}"
+  max:
+    string: "{{.Field}} must be at most {{.Param}} characters"
+    items: "{{.Field}} must contain at most {{.Param}} items"
+    number: "{{.Field}} must be less than or equal to {{.Param}}"
+  gt: "{{.Field}} must be greater than {{.Param}}"
+  gte: "{{.Field}} must be greater than or equal to {{.Param}}"
+  oneof: "{{.Field}} must be one of {{.Param}}"
+  username: "{{.Field}} may only contain letters, digits and underscores"

@@ -29,3 +29,7 @@ mysql:
 auth:
   jwt_secret: "${JWT_SECRET}"
   jwt_ttl: "${JWT_TTL}"
+
+i18n:
+  # 回退语言，须与 internal/i18n/locales 下目录名一致
+  default_lang: "${I18N_DEFAULT_LANG}"

@@ -1,12 +1,12 @@
 package handler
 
 import (
-	"errors"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/history"
+	"github.com/silky/apollo/server/internal/respond"
 )
 
 type playbackResponse struct {
@@ -20,13 +20,13 @@ func newPlaybackResponse(rec *history.Record) playbackResponse {
 
 // path 上限对应 playback.path 的 VARCHAR(512)。
 type openRequest struct {
-	Path string `json:"path" binding:"required,max=512" label:"路径"`
+	Path string `json:"path" binding:"required,max=512"`
 }
 
 type progressRequest struct {
-	Path        string  `json:"path" binding:"required,max=512" label:"路径"`
-	PositionSec float64 `json:"positionSec" binding:"gte=0" label:"播放位置"`
-	DurationSec float64 `json:"durationSec" binding:"gt=0" label:"总时长"`
+	Path        string  `json:"path" binding:"required,max=512"`
+	PositionSec float64 `json:"positionSec" binding:"gte=0"`
+	DurationSec float64 `json:"durationSec" binding:"gt=0"`
 	Ended       bool    `json:"ended"`
 }
 
@@ -38,7 +38,7 @@ func (h *Handler) OpenVideo(c *gin.Context) {
 
 	rec, err := h.history.Open(c.Request.Context(), auth.UserID(c), req.Path)
 	if err != nil {
-		h.writePlaybackErr(c, err, "failed to record open")
+		respond.Fail(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, newPlaybackResponse(rec))
@@ -52,7 +52,7 @@ func (h *Handler) SaveProgress(c *gin.Context) {
 
 	err := h.history.SaveProgress(c.Request.Context(), auth.UserID(c), req.Path, req.PositionSec, req.DurationSec, req.Ended)
 	if err != nil {
-		h.writePlaybackErr(c, err, "failed to save progress")
+		respond.Fail(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -65,7 +65,7 @@ func (h *Handler) GetHistory(c *gin.Context) {
 	if path == "" {
 		recs, err := h.history.List(c.Request.Context(), userID)
 		if err != nil {
-			c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load history"})
+			respond.Fail(c, err)
 			return
 		}
 		out := make([]playbackResponse, 0, len(recs))
@@ -77,22 +77,9 @@ func (h *Handler) GetHistory(c *gin.Context) {
 	}
 
 	rec, err := h.history.Get(c.Request.Context(), userID, path)
-	if errors.Is(err, history.ErrNotFound) {
-		c.JSON(http.StatusNotFound, gin.H{"error": "no playback record"})
-		return
-	}
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to load history"})
+		respond.Fail(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, newPlaybackResponse(rec))
-}
-
-func (h *Handler) writePlaybackErr(c *gin.Context, err error, fallback string) {
-	var input history.InputError
-	if errors.As(err, &input) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": input.Error()})
-		return
-	}
-	c.JSON(http.StatusInternalServerError, gin.H{"error": fallback})
 }

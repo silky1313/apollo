@@ -11,11 +11,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/config"
+	"github.com/silky/apollo/server/internal/respond"
 	"github.com/silky/apollo/server/internal/scanner"
 )
 
 type pathQuery struct {
-	Path string `form:"path" binding:"required" label:"路径"`
+	Path string `form:"path" binding:"required"`
 }
 
 func (h *Handler) ListVideos(c *gin.Context) {
@@ -42,18 +43,18 @@ func (h *Handler) listMedia(c *gin.Context, folders []config.FolderConfig, fileT
 
 	baseDir, subPath, err := scanner.Resolve(folders, queryPath)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		respond.Fail(c, err)
 		return
 	}
 
 	if _, err := scanner.WithinDir(baseDir, subPath); err != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		respond.Fail(c, err)
 		return
 	}
 
 	files, err := scanner.ScanDir(baseDir, subPath, fileType)
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to scan directory"})
+		respond.Fail(c, err)
 		return
 	}
 
@@ -78,26 +79,26 @@ func (h *Handler) streamMedia(c *gin.Context, folders []config.FolderConfig) {
 
 	baseDir, subPath, err := scanner.Resolve(folders, q.Path)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		respond.Fail(c, err)
 		return
 	}
 
 	fullPath, err := scanner.WithinDir(baseDir, subPath)
 	if err != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		respond.Fail(c, err)
 		return
 	}
 
 	file, err := os.Open(fullPath)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "file not found"})
+		respond.Fail(c, scanner.ErrFileNotFound.Wrap(err))
 		return
 	}
 	defer file.Close()
 
 	stat, err := file.Stat()
 	if err != nil {
-		c.JSON(http.StatusInternalServerError, gin.H{"error": "failed to stat file"})
+		respond.Fail(c, err)
 		return
 	}
 
@@ -161,24 +162,24 @@ func (h *Handler) GetSubtitle(c *gin.Context) {
 
 	baseDir, subPath, err := scanner.Resolve(h.cfg.Video.Folders, q.Path)
 	if err != nil {
-		c.JSON(http.StatusBadRequest, gin.H{"error": err.Error()})
+		respond.Fail(c, err)
 		return
 	}
 
 	fullPath, err := scanner.WithinDir(baseDir, subPath)
 	if err != nil {
-		c.JSON(http.StatusForbidden, gin.H{"error": err.Error()})
+		respond.Fail(c, err)
 		return
 	}
 
 	if !scanner.IsSubtitleFile(fullPath) {
-		c.JSON(http.StatusBadRequest, gin.H{"error": "not a subtitle file"})
+		respond.Fail(c, scanner.ErrNotSubtitle)
 		return
 	}
 
 	data, err := os.ReadFile(fullPath)
 	if err != nil {
-		c.JSON(http.StatusNotFound, gin.H{"error": "subtitle file not found"})
+		respond.Fail(c, scanner.ErrFileNotFound.Wrap(err))
 		return
 	}
 

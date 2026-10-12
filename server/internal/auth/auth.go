@@ -8,6 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
+	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/respond"
 )
 
 const (
@@ -15,7 +17,10 @@ const (
 	userIDKey  = "userID"
 )
 
-var ErrInvalidToken = errors.New("invalid token")
+var (
+	ErrInvalidToken = errors.New("invalid token")
+	ErrUnauthorized = apperr.New(http.StatusUnauthorized, "auth.unauthorized")
+)
 
 func Generate(secret string, ttl time.Duration, userID uint64) (string, error) {
 	now := time.Now()
@@ -57,12 +62,12 @@ func Require(secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(CookieName)
 		if err != nil || token == "" {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			respond.Fail(c, ErrUnauthorized)
 			return
 		}
 		id, err := Parse(secret, token)
 		if err != nil {
-			c.AbortWithStatusJSON(http.StatusUnauthorized, gin.H{"error": "unauthorized"})
+			respond.Fail(c, ErrUnauthorized.Wrap(err))
 			return
 		}
 		c.Set(userIDKey, id)

@@ -9,11 +9,12 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/auth"
+	"github.com/silky/apollo/server/internal/respond"
 	"github.com/silky/apollo/server/internal/scanner"
 )
 
 type chatRequest struct {
-	Messages []agent.Message `json:"messages" binding:"min=1,dive" label:"消息列表"`
+	Messages []agent.Message `json:"messages" binding:"min=1,dive"`
 }
 
 func (h *Handler) MovieChat(c *gin.Context) {
@@ -25,7 +26,7 @@ func (h *Handler) MovieChat(c *gin.Context) {
 	contextInfo := h.buildVideoContext() + h.history.WatchContext(c.Request.Context(), auth.UserID(c))
 	resp, err := h.agent.MovieChat(c.Request.Context(), req.Messages, contextInfo)
 	if err != nil {
-		c.JSON(http.StatusBadGateway, gin.H{"error": "agent unavailable"})
+		respond.Fail(c, err)
 		return
 	}
 	proxyAgent(c, resp)

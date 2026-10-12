@@ -1,0 +1,25 @@
+field:
+  username: "用户名"
+  password: "密码"
+  path: "路径"
+  positionSec: "播放位置"
+  durationSec: "总时长"
+  messages: "消息列表"
+  role: "角色"
+  content: "内容"
+
+validation:
+  invalid: "{{.Field}}格式不正确"
+  required: "{{.Field}}为必填字段"
+  min:
+    string: "{{.Field}}长度必须至少为{{.Param}}个字符"
+    items: "{{.Field}}必须至少包含{{.Param}}项"
+    number: "{{.Field}}必须大于或等于{{.Param}}"
+  max:
+    string: "{{.Field}}长度不能超过{{.Param}}个字符"
+    items: "{{.Field}}最多包含{{.Param}}项"
+    number: "{{.Field}}必须小于或等于{{.Param}}"
+  gt: "{{.Field}}必须大于{{.Param}}"
+  gte: "{{.Field}}必须大于或等于{{.Param}}"
+  oneof: "{{.Field}}必须是 {{.Param}} 之一"
+  username: "{{.Field}}只能包含字母、数字或下划线"

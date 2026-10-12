@@ -3,8 +3,10 @@ package history
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
+	"github.com/silky/apollo/server/internal/apperr"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -17,7 +19,7 @@ const (
 	barelyWatchedSec = 30
 )
 
-var ErrNotFound = errors.New("playback not found")
+var ErrNotFound = apperr.New(http.StatusNotFound, "history.not_found")
 
 // Record 的时间列只读，由 MySQL 默认值和 upsert 里的 CURRENT_TIMESTAMP(3) 维护。
 type Record struct {

@@ -11,19 +11,18 @@ func TestNormalizeProgress(t *testing.T) {
 		position, duration float64
 		ended              bool
 		want               float64
-		wantErr            string
+		wantErr            error
 	}{
-		{"mid movie", 344, 6120, false, 344, ""},
-		{"clamp overrun", 102, 100, false, 100, ""},
-		{"ended", 10, 100, true, 100, ""},
-		{"too far", 106, 100, false, 0, "positionSec out of range"},
+		{"mid movie", 344, 6120, false, 344, nil},
+		{"clamp overrun", 102, 100, false, 100, nil},
+		{"ended", 10, 100, true, 100, nil},
+		{"too far", 106, 100, false, 0, ErrPositionOutOfRange},
 	}
 	for _, c := range cases {
 		got, err := normalizeProgress(c.position, c.duration, c.ended)
-		if c.wantErr != "" {
-			var input InputError
-			if !errors.As(err, &input) || input.Error() != c.wantErr {
-				t.Errorf("%s: err = %v, want %s", c.name, err, c.wantErr)
+		if c.wantErr != nil {
+			if !errors.Is(err, c.wantErr) {
+				t.Errorf("%s: err = %v, want %v", c.name, err, c.wantErr)
 			}
 			continue
 		}

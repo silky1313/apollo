@@ -3,8 +3,10 @@ package history
 import (
 	"context"
 	"math"
+	"net/http"
 	"os"
 
+	"github.com/silky/apollo/server/internal/apperr"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/scanner"
 )
@@ -14,12 +16,7 @@ const maxPositionOverrun = 1.05
 
 const listLimit = 500
 
-// InputError 是可以原样返回给客户端的参数错误。
-type InputError struct {
-	msg string
-}
-
-func (e InputError) Error() string { return e.msg }
+var ErrPositionOutOfRange = apperr.New(http.StatusBadRequest, "history.position_out_of_range")
 
 // Service 校验片库路径和播放进度后读写播放记录。
 type Service struct {
@@ -60,7 +57,7 @@ func (s *Service) List(ctx context.Context, userID uint64) ([]Record, error) {
 // normalizeProgress 假定 durationSec > 0、positionSec >= 0 已由 handler 校验。
 func normalizeProgress(positionSec, durationSec float64, ended bool) (float64, error) {
 	if positionSec > durationSec*maxPositionOverrun {
-		return 0, InputError{msg: "positionSec out of range"}
+		return 0, ErrPositionOutOfRange
 	}
 	position := math.Min(positionSec, durationSec)
 	if ended {
@@ -72,22 +69,22 @@ func normalizeProgress(positionSec, durationSec float64, ended bool) (float64, e
 // checkVideoFile 要求 path 指向已配置目录下真实存在的视频文件。
 func (s *Service) checkVideoFile(path string) error {
 	if !scanner.IsVideoFile(path) {
-		return InputError{msg: "not a video file"}
+		return scanner.ErrNotVideo
 	}
 	baseDir, subPath, err := scanner.Resolve(s.folders, path)
 	if err != nil {
-		return InputError{msg: err.Error()}
+		return err
 	}
 	if subPath == "" {
-		return InputError{msg: "not a video file"}
+		return scanner.ErrNotVideo
 	}
 	fullPath, err := scanner.WithinDir(baseDir, subPath)
 	if err != nil {
-		return InputError{msg: err.Error()}
+		return err
 	}
 	info, err := os.Stat(fullPath)
 	if err != nil || info.IsDir() {
-		return InputError{msg: "video file not found"}
+		return scanner.ErrFileNotFound
 	}
 	return nil
 }

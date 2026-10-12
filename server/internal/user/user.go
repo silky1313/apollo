@@ -3,14 +3,16 @@ package user
 import (
 	"context"
 	"errors"
+	"net/http"
 	"time"
 
+	"github.com/silky/apollo/server/internal/apperr"
 	"gorm.io/gorm"
 )
 
 var (
-	ErrNotFound      = errors.New("user not found")
-	ErrUsernameTaken = errors.New("username already exists")
+	ErrNotFound      = apperr.New(http.StatusNotFound, "user.not_found")
+	ErrUsernameTaken = apperr.New(http.StatusConflict, "user.username_taken")
 )
 
 type User struct {
