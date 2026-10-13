@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/config"
 )
 

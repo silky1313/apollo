@@ -6,11 +6,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/agent"
-	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/history"
-	"github.com/silky/apollo/server/internal/respond"
+	"github.com/silky/apollo/server/internal/http/respond"
 	"github.com/silky/apollo/server/internal/user"
 )
 

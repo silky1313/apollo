@@ -10,8 +10,8 @@ import (
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/agent"
-	"github.com/silky/apollo/server/internal/i18n"
-	"github.com/silky/apollo/server/internal/respond"
+	"github.com/silky/apollo/server/internal/http/i18n"
+	"github.com/silky/apollo/server/internal/http/respond"
 	"github.com/silky/apollo/server/internal/validate"
 )
 

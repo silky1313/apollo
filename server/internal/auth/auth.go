@@ -8,8 +8,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
-	"github.com/silky/apollo/server/internal/apperr"
-	"github.com/silky/apollo/server/internal/respond"
+	"github.com/silky/apollo/server/internal/http/apperr"
+	"github.com/silky/apollo/server/internal/http/respond"
 )
 
 const (

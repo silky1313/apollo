@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/history"
-	"github.com/silky/apollo/server/internal/respond"
+	"github.com/silky/apollo/server/internal/http/respond"
 )
 
 type playbackResponse struct {

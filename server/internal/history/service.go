@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/scanner"
 )

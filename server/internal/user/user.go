@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"gorm.io/gorm"
 )
 

@@ -33,5 +33,5 @@ auth:
   jwt_ttl: 720h
 
 i18n:
-  # 回退语言，须与 internal/i18n/locales 下目录名一致
+  # 回退语言，须与 internal/http/i18n/locales 下目录名一致
   default_lang: zh-CN

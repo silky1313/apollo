@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/http/apperr"
 )
 
 // Message 的 binding 规则禁止客户端传 system 角色，system prompt 只由 agent 侧拼接。

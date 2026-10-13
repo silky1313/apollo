@@ -5,7 +5,7 @@ import (
 	"errors"
 	"net/http"
 
-	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/auth"
 )
 

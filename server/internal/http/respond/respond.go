@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/silky/apollo/server/internal/apperr"
-	"github.com/silky/apollo/server/internal/i18n"
+	"github.com/silky/apollo/server/internal/http/apperr"
+	"github.com/silky/apollo/server/internal/http/i18n"
 	"github.com/silky/apollo/server/internal/validate"
 )
 

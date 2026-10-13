@@ -4,10 +4,10 @@ import (
 	"testing"
 
 	"github.com/silky/apollo/server/internal/agent"
-	"github.com/silky/apollo/server/internal/apperr"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/history"
-	"github.com/silky/apollo/server/internal/i18n"
+	"github.com/silky/apollo/server/internal/http/i18n"
 	"github.com/silky/apollo/server/internal/scanner"
 	"github.com/silky/apollo/server/internal/user"
 )
