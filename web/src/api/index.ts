@@ -1,4 +1,4 @@
-import type { FileItem, ChatMessage, User, PlaybackRecord, ProgressReport } from '../types'
+import type { FileItem, ChatMessage, ChatSummary, User, PlaybackRecord, ProgressReport } from '../types'
 import { useAuthStore } from '../store'
 
 export class ApiError extends Error {
@@ -94,24 +94,42 @@ export function getSubtitleUrl(path: string): string {
   return `/api/videos/subtitle?path=${encodeURIComponent(path)}`
 }
 
-export async function sendChat(
-  message: string,
-  history: ChatMessage[],
+export async function fetchChats(): Promise<ChatSummary[]> {
+  const res = await request('/api/agent/chats')
+  if (!res.ok) throw await errorFrom(res, '加载对话失败')
+  return res.json()
+}
+
+export async function createChat(): Promise<{ id: string }> {
+  const res = await request('/api/agent/chats', { method: 'POST' })
+  if (!res.ok) throw await errorFrom(res, '新建对话失败')
+  return res.json()
+}
+
+export async function fetchChat(id: string): Promise<ChatMessage[]> {
+  const res = await request(`/api/agent/chats/${id}`)
+  if (!res.ok) throw await errorFrom(res, '加载对话失败')
+  return res.json()
+}
+
+export async function deleteChat(id: string): Promise<void> {
+  const res = await request(`/api/agent/chats/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw await errorFrom(res, '删除对话失败')
+}
+
+export async function sendChatMessage(
+  id: string,
+  content: string,
   onChunk: (text: string) => void,
   signal?: AbortSignal,
 ): Promise<void> {
-  const messages = [
-    ...history.filter((m) => m.content),
-    { role: 'user' as const, content: message },
-  ]
-
-  const res = await request('/api/agent/movie/chat', {
+  const res = await request(`/api/agent/chats/${id}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messages }),
+    body: JSON.stringify({ content }),
     signal,
   })
-  if (!res.ok) throw new Error('Chat request failed')
+  if (!res.ok) throw await errorFrom(res, '发送失败')
 
   const reader = res.body?.getReader()
   if (!reader) return
@@ -128,16 +146,20 @@ export async function sendChat(
     buffer = lines.pop() || ''
 
     for (const line of lines) {
-      if (line.startsWith('data: ')) {
-        const data = line.slice(6)
-        if (data === '[DONE]') return
-        try {
-          const parsed = JSON.parse(data)
-          const content = parsed.content || parsed.choices?.[0]?.delta?.content || ''
-          if (content) onChunk(content)
-        } catch {
+      if (!line.startsWith('data: ')) continue
+      const data = line.slice(6)
+      if (data === '[DONE]') return
+      try {
+        const parsed = JSON.parse(data)
+        if (parsed.error) throw new Error(parsed.error)
+        const text = parsed.content || parsed.choices?.[0]?.delta?.content || ''
+        if (text) onChunk(text)
+      } catch (err) {
+        if (err instanceof SyntaxError) {
           if (data.trim()) onChunk(data)
+          continue
         }
+        throw err
       }
     }
   }

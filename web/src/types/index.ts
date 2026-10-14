@@ -12,6 +12,13 @@ export interface ChatMessage {
   content: string
 }
 
+export interface ChatSummary {
+  id: string
+  title: string
+  createdAt: string
+  updatedAt: string
+}
+
 export type NavSection = 'video' | 'agent'
 
 export interface User {

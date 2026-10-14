@@ -1,24 +1,33 @@
 import { create } from 'zustand'
-import type { ChatMessage, NavSection, User } from '../types'
+import type { ChatMessage, ChatSummary, NavSection, User } from '../types'
 
 interface ChatState {
-  movieHistory: ChatMessage[]
-  addMovieMessage: (msg: ChatMessage) => void
-  updateLastMovieMessage: (content: string) => void
-  resetMovieHistory: () => void
+  chats: ChatSummary[]
+  currentId: string | null
+  messages: ChatMessage[]
+  setChats: (chats: ChatSummary[]) => void
+  open: (id: string | null, messages: ChatMessage[]) => void
+  addMessage: (msg: ChatMessage) => void
+  updateLast: (content: string) => void
+  reset: () => void
 }
 
 export const useChatStore = create<ChatState>((set, get) => ({
-  movieHistory: [],
-  addMovieMessage: (msg) => set({ movieHistory: [...get().movieHistory, msg] }),
-  updateLastMovieMessage: (content) => {
-    const history = [...get().movieHistory]
-    if (history.length > 0 && history[history.length - 1].role === 'assistant') {
-      history[history.length - 1] = { ...history[history.length - 1], content }
-      set({ movieHistory: history })
+  chats: [],
+  currentId: null,
+  messages: [],
+  setChats: (chats) => set({ chats }),
+  open: (id, messages) => set({ currentId: id, messages }),
+  addMessage: (msg) => set({ messages: [...get().messages, msg] }),
+  updateLast: (content) => {
+    const messages = [...get().messages]
+    const last = messages[messages.length - 1]
+    if (last?.role === 'assistant') {
+      messages[messages.length - 1] = { ...last, content }
+      set({ messages })
     }
   },
-  resetMovieHistory: () => set({ movieHistory: [] }),
+  reset: () => set({ chats: [], currentId: null, messages: [] }),
 }))
 
 interface NavState {
@@ -45,7 +54,7 @@ export const useAuthStore = create<AuthState>((set) => ({
   user: null,
   signedIn: (user) => set({ status: 'authed', user }),
   signedOut: () => {
-    useChatStore.getState().resetMovieHistory()
+    useChatStore.getState().reset()
     useNavStore.getState().setSection('video')
     set({ status: 'guest', user: null })
   },
