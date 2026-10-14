@@ -4,6 +4,8 @@ services:
     env_file:
       - .env
       - .env.local
+    environment:
+      AGENT_SERVER_URL: http://server:${SERVER_PORT}
     ports:
       - "${AGENT_PORT}:${AGENT_PORT}"
 

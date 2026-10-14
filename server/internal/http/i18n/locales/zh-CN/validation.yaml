@@ -5,6 +5,8 @@ field:
   positionSec: "播放位置"
   durationSec: "总时长"
   messages: "消息列表"
+  query: "搜索词"
+  userId: "用户 ID"
   role: "角色"
   content: "内容"
 

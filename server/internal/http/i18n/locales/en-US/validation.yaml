@@ -5,6 +5,8 @@ field:
   positionSec: "Playback position"
   durationSec: "Duration"
   messages: "Messages"
+  query: "Query"
+  userId: "User ID"
   role: "Role"
   content: "Content"
 

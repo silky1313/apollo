@@ -3,9 +3,6 @@ package history
 import (
 	"context"
 	"fmt"
-	"strings"
-
-	"github.com/sirupsen/logrus"
 )
 
 const (
@@ -14,58 +11,79 @@ const (
 	maxBarelyInPrompt   = 20
 )
 
-// WatchContext 把当前用户的播放记录整理成提示词，只保留片库里仍然存在的文件。
-func (s *Service) WatchContext(ctx context.Context, userID uint64) string {
+type WatchingItem struct {
+	Path       string `json:"path"`
+	Position   string `json:"position"`
+	Duration   string `json:"duration"`
+	LastOpened string `json:"lastOpened"`
+}
+
+type FinishedItem struct {
+	Path       string `json:"path"`
+	LastOpened string `json:"lastOpened"`
+}
+
+type BarelyItem struct {
+	Path       string `json:"path"`
+	OpenCount  uint32 `json:"openCount"`
+	LastOpened string `json:"lastOpened"`
+}
+
+// AgentHistory 是给推荐工具的三类记录。不在片库里的 path 不出现。
+type AgentHistory struct {
+	Watching      []WatchingItem `json:"watching"`
+	Finished      []FinishedItem `json:"finished"`
+	BarelyWatched []BarelyItem   `json:"barelyWatched"`
+}
+
+// AgentHistory 读取并分类当前用户的记录。读表失败返回错误。
+func (s *Service) AgentHistory(ctx context.Context, userID uint64) (AgentHistory, error) {
 	recs, err := s.List(ctx, userID)
 	if err != nil {
-		logrus.WithError(err).WithField("user_id", userID).Warn("load playback for prompt")
-		return ""
+		return AgentHistory{}, err
 	}
+	return s.groupHistory(recs), nil
+}
 
-	var watching, finished, barely []string
+func (s *Service) groupHistory(recs []Record) AgentHistory {
+	return classifyRecords(recs, func(path string) bool {
+		return s.checkVideoFile(path) == nil
+	})
+}
+
+func classifyRecords(recs []Record, keep func(path string) bool) AgentHistory {
+	out := AgentHistory{
+		Watching:      make([]WatchingItem, 0),
+		Finished:      make([]FinishedItem, 0),
+		BarelyWatched: make([]BarelyItem, 0),
+	}
 	for i := range recs {
 		rec := &recs[i]
-		if s.checkVideoFile(rec.Path) != nil {
+		if !keep(rec.Path) {
 			continue
 		}
 		day := rec.LastOpenedAt.Local().Format("2006-01-02")
 		switch {
 		case rec.Finished():
-			if len(finished) < maxFinishedInPrompt {
-				finished = append(finished, fmt.Sprintf("- %s  上次 %s", rec.Path, day))
+			if len(out.Finished) < maxFinishedInPrompt {
+				out.Finished = append(out.Finished, FinishedItem{Path: rec.Path, LastOpened: day})
 			}
 		case rec.BarelyWatched():
-			if len(barely) < maxBarelyInPrompt {
-				barely = append(barely, fmt.Sprintf("- %s  打开 %d 次  上次 %s", rec.Path, rec.OpenCount, day))
+			if len(out.BarelyWatched) < maxBarelyInPrompt {
+				out.BarelyWatched = append(out.BarelyWatched, BarelyItem{Path: rec.Path, OpenCount: rec.OpenCount, LastOpened: day})
 			}
 		default:
-			if len(watching) < maxWatchingInPrompt {
-				watching = append(watching, fmt.Sprintf("- %s  上次看到 %s / 共 %s  上次 %s",
-					rec.Path, formatSeconds(rec.PositionSec), formatSeconds(rec.DurationSec), day))
+			if len(out.Watching) < maxWatchingInPrompt {
+				out.Watching = append(out.Watching, WatchingItem{
+					Path:       rec.Path,
+					Position:   formatSeconds(rec.PositionSec),
+					Duration:   formatSeconds(rec.DurationSec),
+					LastOpened: day,
+				})
 			}
 		}
 	}
-
-	var sb strings.Builder
-	sb.WriteString("\n当前用户的观影记录：\n")
-	if len(watching)+len(finished)+len(barely) == 0 {
-		sb.WriteString("  (暂无)\n")
-		return sb.String()
-	}
-	writeSection(&sb, "正在看", watching)
-	writeSection(&sb, "已看完", finished)
-	writeSection(&sb, "点开未看", barely)
-	return sb.String()
-}
-
-func writeSection(sb *strings.Builder, title string, lines []string) {
-	if len(lines) == 0 {
-		return
-	}
-	sb.WriteString(title + "：\n")
-	for _, l := range lines {
-		sb.WriteString(l + "\n")
-	}
+	return out
 }
 
 // formatSeconds 把 344 格式化为「5分44秒」。

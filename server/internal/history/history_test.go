@@ -2,7 +2,9 @@ package history
 
 import (
 	"errors"
+	"fmt"
 	"testing"
+	"time"
 )
 
 func TestNormalizeProgress(t *testing.T) {
@@ -29,6 +31,30 @@ func TestNormalizeProgress(t *testing.T) {
 		if err != nil || got != c.want {
 			t.Errorf("%s: got %v, %v; want %v", c.name, got, err, c.want)
 		}
+	}
+}
+
+func TestClassifyRecords(t *testing.T) {
+	// gone 放在正在看的最前；没丢掉的话会占住第一条。
+	recs := []Record{{Path: "gone.mp4", PositionSec: 100, DurationSec: 1000}}
+	for i := 0; i < 51; i++ {
+		recs = append(recs, Record{Path: fmt.Sprintf("done-%02d.mp4", i), PositionSec: 900, DurationSec: 1000, LastOpenedAt: time.Unix(int64(1000-i), 0)})
+	}
+	for i := 0; i < 31; i++ {
+		recs = append(recs, Record{Path: fmt.Sprintf("watch-%02d.mp4", i), PositionSec: 100, DurationSec: 1000, LastOpenedAt: time.Unix(int64(500-i), 0)})
+	}
+	for i := 0; i < 21; i++ {
+		recs = append(recs, Record{Path: fmt.Sprintf("open-%02d.mp4", i), PositionSec: 1, DurationSec: 1000, OpenCount: 2, LastOpenedAt: time.Unix(int64(100-i), 0)})
+	}
+	got := classifyRecords(recs, func(path string) bool { return path != "gone.mp4" })
+	if len(got.Finished) != maxFinishedInPrompt || got.Finished[0].Path != "done-00.mp4" || got.Finished[49].Path != "done-49.mp4" {
+		t.Fatalf("finished = %d %+v", len(got.Finished), got.Finished)
+	}
+	if len(got.Watching) != maxWatchingInPrompt || got.Watching[0].Path != "watch-00.mp4" || got.Watching[0].Position != "1分40秒" {
+		t.Fatalf("watching = %+v", got.Watching)
+	}
+	if len(got.BarelyWatched) != maxBarelyInPrompt || got.BarelyWatched[0].OpenCount != 2 || got.BarelyWatched[0].Path != "open-00.mp4" {
+		t.Fatalf("barely = %+v", got.BarelyWatched)
 	}
 }
 

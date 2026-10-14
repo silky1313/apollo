@@ -29,3 +29,4 @@ media:
 
 agent:
   unavailable: "AI 服务暂时不可用，请稍后重试"
+  unauthorized: "内部口令不正确"

@@ -22,21 +22,25 @@ func TestMovieChat(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	resp, err := New(srv.URL).MovieChat(t.Context(), []Message{{Role: "user", Content: "推荐一部"}}, "片库")
+	resp, err := New(srv.URL).MovieChat(t.Context(), []Message{{Role: "user", Content: "推荐一部"}}, 7)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer resp.Body.Close()
-	if resp.StatusCode != http.StatusOK {
-		t.Fatalf("status = %d", resp.StatusCode)
+	body, err := io.ReadAll(resp.Body)
+	if err != nil {
+		t.Fatal(err)
 	}
-	if got.Context != "片库" || len(got.Messages) != 1 || got.Messages[0].Content != "推荐一部" {
+	if resp.StatusCode != http.StatusOK || string(body) != "data: {\"content\":\"hi\"}\n\n" {
+		t.Fatalf("status = %d body = %q", resp.StatusCode, body)
+	}
+	if got.UserID != 7 || len(got.Messages) != 1 || got.Messages[0].Content != "推荐一部" {
 		t.Fatalf("request = %+v", got)
 	}
 }
 
 func TestMovieChatMissingURL(t *testing.T) {
-	if _, err := New("").MovieChat(t.Context(), nil, ""); err == nil {
+	if _, err := New("").MovieChat(t.Context(), nil, 0); err == nil {
 		t.Fatal("expected error")
 	}
 }

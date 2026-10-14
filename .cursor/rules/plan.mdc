@@ -1,0 +1,13 @@
+---
+description: 未完成的 plan 文件名加 todo- 前缀
+alwaysApply: true
+---
+
+# Plan 文件名
+
+`plan/` 里未完成的方案，文件名以 `todo-` 开头。做完后去掉前缀，其余文件名不变。
+
+```
+plan/todo-handler-split.md   # 未完成
+plan/handler-split.md        # 已完成
+```

@@ -51,6 +51,10 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 
 		protected.POST("/agent/movie/chat", h.MovieChat)
 	}
+
+	internal := r.Group("/internal/agent", requireAgentToken(h.cfg.Agent.Token))
+	internal.GET("/videos/search", h.SearchAgentVideos)
+	internal.GET("/history", h.AgentHistory)
 }
 
 func bindJSON(c *gin.Context, req any) bool {

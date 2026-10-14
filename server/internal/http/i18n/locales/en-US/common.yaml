@@ -29,3 +29,4 @@ media:
 
 agent:
   unavailable: "AI service is temporarily unavailable, please try again later"
+  unauthorized: "Invalid internal token"

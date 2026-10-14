@@ -78,6 +78,8 @@ type FolderConfig struct {
 
 type AgentConfig struct {
 	URL string `mapstructure:"url"`
+	// Token 是 agent 调内部接口的口令。空值一律 401。
+	Token string `mapstructure:"internal_token"`
 }
 
 // loadConfig 读取配置文件到 v，环境变量覆盖同名 key（如 mysql.host -> MYSQL_HOST）。

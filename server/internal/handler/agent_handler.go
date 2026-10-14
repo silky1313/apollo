@@ -1,16 +1,13 @@
 package handler
 
 import (
-	"fmt"
 	"io"
 	"net/http"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/scanner"
 )
 
 type chatRequest struct {
@@ -23,8 +20,7 @@ func (h *Handler) MovieChat(c *gin.Context) {
 		return
 	}
 
-	contextInfo := h.buildVideoContext() + h.history.WatchContext(c.Request.Context(), auth.UserID(c))
-	resp, err := h.agent.MovieChat(c.Request.Context(), req.Messages, contextInfo)
+	resp, err := h.agent.MovieChat(c.Request.Context(), req.Messages, auth.UserID(c))
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -66,32 +62,4 @@ func proxyAgent(c *gin.Context, resp *http.Response) {
 			return
 		}
 	}
-}
-
-func (h *Handler) buildVideoContext() string {
-	var sb strings.Builder
-	sb.WriteString("用户的视频库包含以下文件：\n\n")
-
-	for _, folder := range h.cfg.Video.Folders {
-		sb.WriteString(fmt.Sprintf("【%s】(%s):\n", folder.Name, folder.Path))
-		files, err := scanner.ScanDir(folder.Path, "", scanner.FileTypeVideo)
-		if err != nil {
-			sb.WriteString("  (无法读取)\n")
-			continue
-		}
-		if len(files) == 0 {
-			sb.WriteString("  (空)\n")
-			continue
-		}
-		for _, f := range files {
-			if f.IsDir {
-				sb.WriteString(fmt.Sprintf("  📁 %s\n", f.Name))
-			} else {
-				sb.WriteString(fmt.Sprintf("  🎬 %s (%.1f MB)\n", f.Name, float64(f.Size)/(1024*1024)))
-			}
-		}
-		sb.WriteString("\n")
-	}
-
-	return sb.String()
 }
