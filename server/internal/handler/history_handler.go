@@ -6,7 +6,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/history"
-	"github.com/silky/apollo/server/internal/http/respond"
+	"github.com/silky/apollo/server/internal/http/mid"
 )
 
 type playbackResponse struct {
@@ -38,7 +38,7 @@ func (h *Handler) OpenVideo(c *gin.Context) {
 
 	rec, err := h.history.Open(c.Request.Context(), auth.UserID(c), req.Path)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, newPlaybackResponse(rec))
@@ -52,7 +52,7 @@ func (h *Handler) SaveProgress(c *gin.Context) {
 
 	err := h.history.SaveProgress(c.Request.Context(), auth.UserID(c), req.Path, req.PositionSec, req.DurationSec, req.Ended)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 	c.Status(http.StatusNoContent)
@@ -65,7 +65,7 @@ func (h *Handler) GetHistory(c *gin.Context) {
 	if path == "" {
 		recs, err := h.history.List(c.Request.Context(), userID)
 		if err != nil {
-			respond.Fail(c, err)
+			mid.Fail(c, err)
 			return
 		}
 		out := make([]playbackResponse, 0, len(recs))
@@ -78,7 +78,7 @@ func (h *Handler) GetHistory(c *gin.Context) {
 
 	rec, err := h.history.Get(c.Request.Context(), userID, path)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, newPlaybackResponse(rec))

@@ -11,7 +11,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/config"
-	"github.com/silky/apollo/server/internal/http/respond"
+	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/scanner"
 )
 
@@ -43,18 +43,18 @@ func (h *Handler) listMedia(c *gin.Context, folders []config.FolderConfig, fileT
 
 	baseDir, subPath, err := scanner.Resolve(folders, queryPath)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
 	if _, err := scanner.WithinDir(baseDir, subPath); err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
 	files, err := scanner.ScanDir(baseDir, subPath, fileType)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
@@ -79,31 +79,31 @@ func (h *Handler) streamMedia(c *gin.Context, folders []config.FolderConfig) {
 
 	baseDir, subPath, err := scanner.Resolve(folders, q.Path)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
 	fullPath, err := scanner.WithinDir(baseDir, subPath)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
 	if !scanner.IsVideoFile(fullPath) {
-		respond.Fail(c, scanner.ErrNotVideo)
+		mid.Fail(c, scanner.ErrNotVideo)
 		return
 	}
 
 	file, err := os.Open(fullPath)
 	if err != nil {
-		respond.Fail(c, scanner.ErrFileNotFound.Wrap(err))
+		mid.Fail(c, scanner.ErrFileNotFound.Wrap(err))
 		return
 	}
 	defer file.Close()
 
 	stat, err := file.Stat()
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
@@ -167,24 +167,24 @@ func (h *Handler) GetSubtitle(c *gin.Context) {
 
 	baseDir, subPath, err := scanner.Resolve(h.cfg.Video.Folders, q.Path)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
 	fullPath, err := scanner.WithinDir(baseDir, subPath)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 
 	if !scanner.IsSubtitleFile(fullPath) {
-		respond.Fail(c, scanner.ErrNotSubtitle)
+		mid.Fail(c, scanner.ErrNotSubtitle)
 		return
 	}
 
 	data, err := os.ReadFile(fullPath)
 	if err != nil {
-		respond.Fail(c, scanner.ErrFileNotFound.Wrap(err))
+		mid.Fail(c, scanner.ErrFileNotFound.Wrap(err))
 		return
 	}
 

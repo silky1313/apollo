@@ -11,7 +11,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/http/i18n"
-	"github.com/silky/apollo/server/internal/http/respond"
+	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/validate"
 )
 
@@ -83,7 +83,7 @@ func TestRequestValidation(t *testing.T) {
 func TestBindErrorResponse(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	r := gin.New()
-	r.Use(respond.I18n(), respond.Errors())
+	r.Use(mid.I18n(), mid.Errors())
 	r.POST("/register", func(c *gin.Context) {
 		var req registerRequest
 		if bindJSON(c, &req) {

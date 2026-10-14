@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/silky/apollo/server/internal/http/apperr"
-	"github.com/silky/apollo/server/internal/http/respond"
+	"github.com/silky/apollo/server/internal/http/mid"
 )
 
 const (
@@ -62,12 +62,12 @@ func Require(secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(CookieName)
 		if err != nil || token == "" {
-			respond.Fail(c, ErrUnauthorized)
+			mid.Fail(c, ErrUnauthorized)
 			return
 		}
 		id, err := Parse(secret, token)
 		if err != nil {
-			respond.Fail(c, ErrUnauthorized.Wrap(err))
+			mid.Fail(c, ErrUnauthorized.Wrap(err))
 			return
 		}
 		c.Set(userIDKey, id)

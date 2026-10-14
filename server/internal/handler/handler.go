@@ -6,11 +6,11 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/agent"
-	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/history"
-	"github.com/silky/apollo/server/internal/http/respond"
+	"github.com/silky/apollo/server/internal/http/apperr"
+	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/user"
 )
 
@@ -26,8 +26,8 @@ func New(cfg *config.Config, agentClient *agent.Client, users *user.Service, his
 }
 
 func (h *Handler) RegisterRoutes(r *gin.Engine) {
-	r.NoRoute(respond.NotFound)
-	r.NoMethod(respond.MethodNotAllowed)
+	r.NoRoute(mid.NotFound)
+	r.NoMethod(mid.MethodNotAllowed)
 
 	api := r.Group("/api")
 
@@ -55,7 +55,7 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 
 func bindJSON(c *gin.Context, req any) bool {
 	if err := c.ShouldBindJSON(req); err != nil {
-		respond.Fail(c, bindError(err, apperr.ErrInvalidBody))
+		mid.Fail(c, bindError(err, apperr.ErrInvalidBody))
 		return false
 	}
 	return true
@@ -63,7 +63,7 @@ func bindJSON(c *gin.Context, req any) bool {
 
 func bindQuery(c *gin.Context, req any) bool {
 	if err := c.ShouldBindQuery(req); err != nil {
-		respond.Fail(c, bindError(err, apperr.ErrInvalidParams))
+		mid.Fail(c, bindError(err, apperr.ErrInvalidParams))
 		return false
 	}
 	return true

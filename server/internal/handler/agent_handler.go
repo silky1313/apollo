@@ -9,7 +9,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/auth"
-	"github.com/silky/apollo/server/internal/http/respond"
+	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/scanner"
 )
 
@@ -26,7 +26,7 @@ func (h *Handler) MovieChat(c *gin.Context) {
 	contextInfo := h.buildVideoContext() + h.history.WatchContext(c.Request.Context(), auth.UserID(c))
 	resp, err := h.agent.MovieChat(c.Request.Context(), req.Messages, contextInfo)
 	if err != nil {
-		respond.Fail(c, err)
+		mid.Fail(c, err)
 		return
 	}
 	proxyAgent(c, resp)

@@ -13,8 +13,8 @@ import (
 	"github.com/silky/apollo/server/internal/handler"
 	"github.com/silky/apollo/server/internal/history"
 	"github.com/silky/apollo/server/internal/http/i18n"
+	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/logging"
-	"github.com/silky/apollo/server/internal/http/respond"
 	"github.com/silky/apollo/server/internal/store"
 	"github.com/silky/apollo/server/internal/user"
 	"github.com/silky/apollo/server/internal/validate"
@@ -50,7 +50,7 @@ func main() {
 
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
-	r.Use(logging.Gin(), gin.Recovery(), respond.I18n(), respond.Errors())
+	r.Use(logging.Gin(), gin.Recovery(), mid.I18n(), mid.Errors())
 
 	allowedOrigins := cfg.Server.CORS.AllowedOrigins
 	if len(allowedOrigins) == 0 {

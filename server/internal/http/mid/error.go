@@ -1,4 +1,4 @@
-package respond
+package mid
 
 import (
 	"context"
@@ -7,37 +7,20 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/http/apperr"
-	"github.com/silky/apollo/server/internal/http/i18n"
 	"github.com/silky/apollo/server/internal/validate"
 )
-
-const localizerKey = "apollo.localizer"
-
-// I18n 按 ?lang= 优先、其次 Accept-Language 选择本次请求的语言。
-func I18n() gin.HandlerFunc {
-	return func(c *gin.Context) {
-		c.Set(localizerKey, i18n.New(c.Query("lang"), c.GetHeader("Accept-Language")))
-		c.Next()
-	}
-}
 
 // Errors 在 handler 结束后把 c.Errors 写成统一的 {code, error} 响应。
 // handler 应调用 Fail 登记错误，不要自己写响应体。
 func Errors() gin.HandlerFunc {
 	return func(c *gin.Context) {
+		// 先next的原因是，经过其他路由再处理错误
 		c.Next()
 		if len(c.Errors) == 0 || c.Writer.Written() {
 			return
 		}
 		write(c, c.Errors.Last().Err)
 	}
-}
-
-func Localizer(c *gin.Context) *i18n.Localizer {
-	if v, ok := c.Get(localizerKey); ok {
-		return v.(*i18n.Localizer)
-	}
-	return i18n.New(c.GetHeader("Accept-Language"))
 }
 
 // Fail 登记错误并中止后续 handler，由 Errors 中间件输出响应。
