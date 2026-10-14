@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: 按约定式提交信息创建 git commit。用户要求提交代码、commit、git commit 时使用。格式为 type(scope): 中文摘要。scope 只允许 agent、server、web、infra、test、plan、skill。
+description: 按约定式提交信息创建 git commit。用户要求提交代码、commit、git commit 时使用。格式为 type(scope): 中文摘要。scope 只允许 agent、server、web、infra、test、skill。
 ---
 
 # Git 提交
@@ -30,16 +30,16 @@ feat(web): xxx
 | 修复 | fix |
 | 行为不变的结构调整 | refactor |
 | 只改测试 | test |
-| 只改文档或 plan | docs |
+| 只改文档 | docs |
 | 构建、依赖、配置杂项 | chore |
 
 ## scope
 
-只允许这 7 个，对应仓库顶层目录，不新增其他 scope：
+只允许这 6 个，不新增其他 scope：
 
-`agent`、`server`、`web`、`infra`、`test`、`plan`、`skill`
+`agent`、`server`、`web`、`infra`、`test`、`skill`
 
-`.cursor/skills/` 用 `skill`。其余根目录文件并入相关 scope 的同一次提交。
+`.cursor/skills/` 用 `skill`。`plan/` 是附属改动，并入相关 scope 的同一次提交。其余根目录文件同样并入相关 scope。
 
 改动跨多个 scope 时，按 scope 拆成多次提交。同一逻辑必须一起入库时，scope 用主要目录。
 
@@ -50,6 +50,5 @@ feat(agent): src按照职责拆分为两个文件夹
 feat(server): 增加agent调用接口
 fix(web): 修正播放器进度不同步
 refactor(agent): config从平铺改为嵌套
-docs(plan): 补充观看记录方案
 chore(skill): 增加 git commit skill
 ```
