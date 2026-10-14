@@ -1,19 +1,4 @@
-export type AIConfig = {
-  apiKey: string
-  baseURL: string
-  model: string
-}
-
-export type ServerConfig = {
-  url: string
-  token: string
-}
-
-export type Config = {
-  port: number
-  ai: AIConfig
-  server: ServerConfig
-}
+import type { Config } from "../agent/config.js"
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.AGENT_PORT || 3001)

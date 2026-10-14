@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type { Config } from "../src/config.ts"
-import { movieTools } from "../src/tools.ts"
+import type { Config } from "../src/agent/config.ts"
+import { movieTools } from "../src/agent/tools.ts"
 
 const cfg: Config = {
   port: 3001,

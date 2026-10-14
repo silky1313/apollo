@@ -1,9 +1,9 @@
 import express, { type ErrorRequestHandler } from "express"
 
-import { streamMovieChat } from "./chat.js"
+import { streamMovieChat } from "../agent/chat.js"
+import { createRuntime, type Runtime } from "../agent/model.js"
+import type { Message } from "../agent/types.js"
 import { loadConfig, providerReady } from "./config.js"
-import { createRuntime, type Runtime } from "./model.js"
-import type { Message } from "./types.js"
 
 const bodyLimit = 1 << 20
 const cfg = loadConfig()

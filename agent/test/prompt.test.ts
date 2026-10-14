@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { buildMoviePrompt } from "../src/prompt.ts"
+import { buildMoviePrompt } from "../src/agent/prompt.ts"
 
 test("states role and tool rules", () => {
   const prompt = buildMoviePrompt()
