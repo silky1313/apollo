@@ -51,11 +51,17 @@ func Message(errs validator.ValidationErrors, l *i18n.Localizer) string {
 	return strings.Join(msgs, l.T("common.list_separator", nil))
 }
 
+// fieldMessage 只用失败的那一条规则。Password 为 `json:"password" binding:"required,min=8,max=128"`，
+// 密码太短时 Field() 是 json 名 "password"
+// Tag() 是 "min"
+// Param() 是等号后的 "8"。
+// required、username 没有等号，Param() 为空。
 func fieldMessage(fe validator.FieldError, l *i18n.Localizer) string {
 	field, ok := l.Lookup("field."+fe.Field(), nil)
 	if !ok {
 		field = fe.Field()
 	}
+
 	param := fe.Param()
 	if fe.Tag() == "oneof" {
 		param = strings.Join(strings.Fields(param), ", ")

@@ -15,10 +15,12 @@ import (
 func Errors() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		// 先next的原因是，经过其他路由再处理错误
+		//  c.Writer.Written() 判断响应体是否已经写出，已经写出就返回
 		c.Next()
 		if len(c.Errors) == 0 || c.Writer.Written() {
 			return
 		}
+		// 最后一个错误
 		write(c, c.Errors.Last().Err)
 	}
 }
@@ -48,6 +50,7 @@ type errorBody struct {
 func write(c *gin.Context, err error) {
 	l := Localizer(c)
 
+	// 参数校验错误
 	var verrs validator.ValidationErrors
 	if errors.As(err, &verrs) {
 		e := apperr.ErrInvalidParams

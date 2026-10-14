@@ -46,8 +46,6 @@ func main() {
 	}
 	defer store.Close(db)
 
-	agentClient := agent.New(cfg.Agent.URL)
-
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
 	r.Use(logging.Gin(), gin.Recovery(), mid.I18n(), mid.Errors())
@@ -66,6 +64,7 @@ func main() {
 		MaxAge:           12 * time.Hour,
 	}))
 
+	agentClient := agent.New(cfg.Agent.URL)
 	h := handler.New(cfg, agentClient,
 		user.NewService(user.NewRepo(db)),
 		history.NewService(history.NewRepo(db), cfg.Video.Folders),
