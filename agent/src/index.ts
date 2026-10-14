@@ -2,10 +2,12 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import { streamMovieChat } from "./chat.js"
 import { loadConfig, providerReady } from "./config.js"
+import { createRuntime, type Runtime } from "./model.js"
 import type { Message } from "./types.js"
 
 const bodyLimit = 1 << 20
 const cfg = loadConfig()
+let runtime: Runtime | undefined
 
 const server = createServer((req, res) => {
   handle(req, res).catch((err) => {
@@ -36,7 +38,8 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     return
   }
 
-  const { messages, context } = await readChat(req)
+  const { messages, userId } = await readChat(req)
+  const rt = movieRuntime()
   const ac = new AbortController()
   res.on("close", () => {
     if (!res.writableEnded) ac.abort()
@@ -48,16 +51,21 @@ async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> 
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
   })
-  await streamMovieChat(cfg, messages, context, (chunk) => {
+  await streamMovieChat(rt, cfg, messages, userId, (chunk) => {
     res.write(chunk)
   }, ac.signal)
   res.end()
 }
 
-async function readChat(req: IncomingMessage): Promise<{ messages: Message[]; context: string }> {
-  let body: { messages?: unknown; context?: unknown }
+function movieRuntime(): Runtime {
+  runtime ??= createRuntime(cfg)
+  return runtime
+}
+
+async function readChat(req: IncomingMessage): Promise<{ messages: Message[]; userId: number }> {
+  let body: { messages?: unknown; userId?: unknown }
   try {
-    body = JSON.parse(await readBody(req)) as { messages?: unknown; context?: unknown }
+    body = JSON.parse(await readBody(req)) as { messages?: unknown; userId?: unknown }
   } catch (err) {
     if (httpStatus(err)) throw err
     throw httpError(400, "invalid request body")
@@ -75,7 +83,15 @@ async function readChat(req: IncomingMessage): Promise<{ messages: Message[]; co
     }
     messages.push({ role, content })
   }
-  return { messages, context: typeof body.context === "string" ? body.context : "" }
+  return { messages, userId: readUserID(body.userId) }
+}
+
+// userId 由 Go 从登录态填入，用来查这个用户的观影记录。
+function readUserID(value: unknown): number {
+  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
+    throw httpError(400, "userId is required")
+  }
+  return value
 }
 
 function readBody(req: IncomingMessage): Promise<string> {

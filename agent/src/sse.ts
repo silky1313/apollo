@@ -1,21 +1,11 @@
-export type SSEEvent = { kind: "skip" } | { kind: "done" } | { kind: "data"; data: string }
+export function contentEvent(content: string): string {
+  return `data: ${JSON.stringify({ content })}\n\n`
+}
 
-// parseSSELine 把上游 OpenAI 兼容流里的一行转成前端使用的 content 事件。
-export function parseSSELine(line: string): SSEEvent {
-  const trimmed = line.trim()
-  if (!trimmed.startsWith("data: ")) return { kind: "skip" }
+export function doneEvent(): string {
+  return "data: [DONE]\n\n"
+}
 
-  const data = trimmed.slice(6)
-  if (data === "[DONE]") return { kind: "done" }
-
-  try {
-    const chunk = JSON.parse(data) as {
-      choices?: { delta?: { content?: string } }[]
-    }
-    const content = chunk.choices?.[0]?.delta?.content ?? ""
-    if (!content) return { kind: "skip" }
-    return { kind: "data", data: JSON.stringify({ content }) }
-  } catch {
-    return { kind: "data", data }
-  }
+export function errorEvent(message: string): string {
+  return `data: ${JSON.stringify({ error: message })}\n\n`
 }

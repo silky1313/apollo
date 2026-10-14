@@ -1,64 +1,86 @@
+import { Agent, type AgentMessage } from "@earendil-works/pi-agent-core"
+import type { Usage } from "@earendil-works/pi-ai"
+
 import type { Config } from "./config.js"
+import type { Runtime } from "./model.js"
 import { buildMoviePrompt } from "./prompt.js"
-import { parseSSELine } from "./sse.js"
+import { contentEvent, doneEvent, errorEvent } from "./sse.js"
+import { movieTools } from "./tools.js"
 import type { Message } from "./types.js"
 
-// streamMovieChat 调用模型并写出 SSE。模型接入之后换成 pi 时只改这里。
+const emptyUsage: Usage = {
+  input: 0,
+  output: 0,
+  cacheRead: 0,
+  cacheWrite: 0,
+  totalTokens: 0,
+  cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 },
+}
+
 export async function streamMovieChat(
+  runtime: Runtime,
   cfg: Config,
   messages: Message[],
-  contextInfo: string,
+  userId: number,
   write: (chunk: string) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const upstream = await fetch(`${cfg.baseURL}/chat/completions`, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(cfg.apiKey ? { Authorization: `Bearer ${cfg.apiKey}` } : {}),
+  const agent = new Agent({
+    initialState: {
+      systemPrompt: buildMoviePrompt(),
+      model: runtime.model,
+      tools: movieTools(userId, cfg),
+      messages: toAgentMessages(messages, runtime.model),
     },
-    body: JSON.stringify({
-      model: cfg.model,
-      stream: true,
-      messages: [{ role: "system", content: buildMoviePrompt(contextInfo) }, ...messages],
-    }),
-    signal,
+    streamFn: runtime.streamFn,
+    getApiKey: runtime.getApiKey,
   })
 
-  if (!upstream.ok || !upstream.body) {
-    const text = upstream.body ? await upstream.text() : "empty response"
-    write(sseError(`API error (status ${upstream.status}): ${text.slice(0, 500)}`))
-    write("data: [DONE]\n\n")
-    return
-  }
-
-  const reader = upstream.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ""
-  try {
-    while (true) {
-      const { done, value } = await reader.read()
-      if (done) break
-      buffer += decoder.decode(value, { stream: true })
-      const lines = buffer.split("\n")
-      buffer = lines.pop() ?? ""
-      for (const line of lines) {
-        const event = parseSSELine(line)
-        if (event.kind === "done") {
-          write("data: [DONE]\n\n")
-          return
-        }
-        if (event.kind === "data") write(`data: ${event.data}\n\n`)
-      }
+  // 只把正文增量写给浏览器，工具调用留在 agent 进程里。
+  agent.subscribe((event) => {
+    if (signal.aborted) return
+    if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
+      if (event.assistantMessageEvent.delta) write(contentEvent(event.assistantMessageEvent.delta))
+      return
     }
+    if (
+      event.type === "message_end" &&
+      event.message.role === "assistant" &&
+      event.message.stopReason === "error" &&
+      event.message.errorMessage
+    ) {
+      write(errorEvent(event.message.errorMessage))
+    }
+  })
+
+  const onAbort = () => agent.abort()
+  signal.addEventListener("abort", onAbort)
+  try {
+    await agent.continue()
   } catch (err) {
     if (signal.aborted) return
-    const message = err instanceof Error ? err.message : String(err)
-    write(sseError(message))
+    write(errorEvent(err instanceof Error ? err.message : String(err)))
+  } finally {
+    signal.removeEventListener("abort", onAbort)
   }
-  write("data: [DONE]\n\n")
+  if (signal.aborted) return
+  write(doneEvent())
 }
 
-function sseError(message: string): string {
-  return `data: ${JSON.stringify({ error: message })}\n\n`
+function toAgentMessages(messages: Message[], model: Runtime["model"]): AgentMessage[] {
+  return messages.map((message) => {
+    if (message.role === "user") {
+      return { role: "user" as const, content: message.content, timestamp: Date.now() }
+    }
+    return {
+      role: "assistant" as const,
+      content: [{ type: "text" as const, text: message.content }],
+      api: model.api,
+      provider: model.provider,
+      model: model.id,
+      stopReason: "stop" as const,
+      usage: emptyUsage,
+      timestamp: Date.now(),
+    }
+  })
 }

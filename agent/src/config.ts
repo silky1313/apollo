@@ -3,6 +3,8 @@ export type Config = {
   apiKey: string
   baseURL: string
   model: string
+  serverURL: string
+  internalToken: string
 }
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -12,6 +14,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     apiKey: env.AI_API_KEY ?? "",
     baseURL: (env.AI_BASE_URL ?? "").replace(/\/$/, ""),
     model: env.AI_MODEL ?? "",
+    serverURL: (env.AGENT_SERVER_URL ?? "").replace(/\/$/, ""),
+    internalToken: env.AGENT_INTERNAL_TOKEN ?? "",
   }
 }
 
