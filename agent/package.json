@@ -10,12 +10,14 @@
     "test": "tsx --test test/*.test.ts"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^22.13.10",
     "tsx": "^4.19.3",
     "typescript": "~5.6.3"
   },
   "dependencies": {
     "@earendil-works/pi-agent-core": "^1.2.0",
-    "@earendil-works/pi-ai": "^1.2.0"
+    "@earendil-works/pi-ai": "^1.2.0",
+    "express": "^5.3.0"
   }
 }

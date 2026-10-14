@@ -1,4 +1,4 @@
-import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
+import express, { type ErrorRequestHandler } from "express"
 
 import { streamMovieChat } from "./chat.js"
 import { loadConfig, providerReady } from "./config.js"
@@ -9,52 +9,75 @@ const bodyLimit = 1 << 20
 const cfg = loadConfig()
 let runtime: Runtime | undefined
 
-const server = createServer((req, res) => {
-  handle(req, res).catch((err) => {
-    if (res.headersSent) {
-      res.end()
-      return
-    }
-    const status = httpStatus(err) ?? 500
-    json(res, status, { error: err instanceof Error ? err.message : String(err) })
-  })
+const app = express()
+app.use(express.json({ limit: bodyLimit }))
+
+app.get("/health", (_req, res) => {
+  res.json({ ok: true })
 })
 
-server.listen(cfg.port, "0.0.0.0", () => {
-  console.log(`agent listening on :${cfg.port}`)
-})
+app.post("/v1/movie/chat", async (req, res) => {
+  if (!providerReady(cfg)) throw new HttpError(500, "AI provider is not configured")
 
-async function handle(req: IncomingMessage, res: ServerResponse): Promise<void> {
-  if (req.method === "GET" && req.url === "/health") {
-    json(res, 200, { ok: true })
-    return
-  }
-  if (req.method !== "POST" || req.url !== "/v1/movie/chat") {
-    json(res, 404, { error: "not found" })
-    return
-  }
-  if (!providerReady(cfg)) {
-    json(res, 500, { error: "AI provider is not configured" })
-    return
-  }
-
-  const { messages, userId } = await readChat(req)
-  const rt = movieRuntime()
+  const { messages, userId } = readChat(req.body)
   const ac = new AbortController()
   res.on("close", () => {
     if (!res.writableEnded) ac.abort()
   })
-
   res.writeHead(200, {
     "Content-Type": "text/event-stream",
     "Cache-Control": "no-cache",
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
   })
-  await streamMovieChat(rt, cfg, messages, userId, (chunk) => {
+  await streamMovieChat(movieRuntime(), cfg, messages, userId, (chunk) => {
     res.write(chunk)
   }, ac.signal)
   res.end()
+})
+
+app.use((_req, res) => {
+  res.status(404).json({ error: "not found" })
+})
+
+// SSE 已经写出响应头时不能再改成 JSON。
+const onError: ErrorRequestHandler = (err, _req, res, next) => {
+  if (res.headersSent) {
+    next(err)
+    return
+  }
+  const { status, error } = errorBody(err)
+  res.status(status).json({ error })
+}
+app.use(onError)
+
+app.listen(cfg.port, "0.0.0.0", () => {
+  console.log(`agent listening on :${cfg.port}`)
+})
+
+class HttpError extends Error {
+  constructor(readonly status: number, message: string) {
+    super(message)
+  }
+}
+
+const bodyErrorMessage: Record<string, string> = {
+  "entity.parse.failed": "invalid request body",
+  "entity.too.large": "body too large",
+}
+
+function errorBody(err: unknown): { status: number; error: string } {
+  if (err instanceof HttpError) return { status: err.status, error: err.message }
+  const type = errorType(err)
+  if (type && bodyErrorMessage[type]) {
+    return { status: type === "entity.too.large" ? 413 : 400, error: bodyErrorMessage[type] }
+  }
+  return { status: 500, error: err instanceof Error ? err.message : "internal error" }
+}
+
+function errorType(err: unknown): string | undefined {
+  if (!err || typeof err !== "object" || !("type" in err) || typeof err.type !== "string") return undefined
+  return err.type
 }
 
 function movieRuntime(): Runtime {
@@ -62,77 +85,29 @@ function movieRuntime(): Runtime {
   return runtime
 }
 
-async function readChat(req: IncomingMessage): Promise<{ messages: Message[]; userId: number }> {
-  let body: { messages?: unknown; userId?: unknown }
-  try {
-    body = JSON.parse(await readBody(req)) as { messages?: unknown; userId?: unknown }
-  } catch (err) {
-    if (httpStatus(err)) throw err
-    throw httpError(400, "invalid request body")
-  }
-  if (!Array.isArray(body.messages) || body.messages.length === 0) {
-    throw httpError(400, "messages cannot be empty")
+function readChat(body: unknown): { messages: Message[]; userId: number } {
+  if (!body || typeof body !== "object") throw new HttpError(400, "invalid request body")
+  const raw = body as { messages?: unknown; userId?: unknown }
+  if (!Array.isArray(raw.messages) || raw.messages.length === 0) {
+    throw new HttpError(400, "messages cannot be empty")
   }
   const messages: Message[] = []
-  for (const item of body.messages) {
-    if (!item || typeof item !== "object") throw httpError(400, "invalid message")
+  for (const item of raw.messages) {
+    if (!item || typeof item !== "object") throw new HttpError(400, "invalid message")
     const role = (item as { role?: unknown }).role
     const content = (item as { content?: unknown }).content
     if ((role !== "user" && role !== "assistant") || typeof content !== "string") {
-      throw httpError(400, "invalid message")
+      throw new HttpError(400, "invalid message")
     }
     messages.push({ role, content })
   }
-  return { messages, userId: readUserID(body.userId) }
+  return { messages, userId: readUserID(raw.userId) }
 }
 
 // userId 由 Go 从登录态填入，用来查这个用户的观影记录。
 function readUserID(value: unknown): number {
   if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw httpError(400, "userId is required")
+    throw new HttpError(400, "userId is required")
   }
   return value
-}
-
-function readBody(req: IncomingMessage): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const chunks: Buffer[] = []
-    let size = 0
-    let settled = false
-    const fail = (err: Error) => {
-      if (settled) return
-      settled = true
-      reject(err)
-    }
-    req.on("data", (chunk: Buffer) => {
-      size += chunk.length
-      if (size > bodyLimit) {
-        fail(httpError(413, "body too large"))
-        req.destroy()
-        return
-      }
-      chunks.push(chunk)
-    })
-    req.on("end", () => {
-      if (settled) return
-      settled = true
-      resolve(Buffer.concat(chunks).toString("utf8"))
-    })
-    req.on("error", fail)
-  })
-}
-
-function json(res: ServerResponse, status: number, body: unknown): void {
-  res.writeHead(status, { "Content-Type": "application/json" })
-  res.end(JSON.stringify(body))
-}
-
-function httpError(status: number, error: string): Error {
-  return Object.assign(new Error(error), { status })
-}
-
-function httpStatus(err: unknown): number | undefined {
-  if (!err || typeof err !== "object" || !("status" in err)) return undefined
-  const status = (err as { status?: unknown }).status
-  return typeof status === "number" ? status : undefined
 }
