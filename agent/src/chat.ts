@@ -29,7 +29,7 @@ export async function streamMovieChat(
     initialState: {
       systemPrompt: buildMoviePrompt(),
       model: runtime.model,
-      tools: movieTools(userId, cfg),
+      tools: movieTools(userId, cfg.server),
       messages: toAgentMessages(messages, runtime.model),
     },
     streamFn: runtime.streamFn,

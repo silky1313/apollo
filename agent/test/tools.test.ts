@@ -6,15 +6,12 @@ import { movieTools } from "../src/tools.ts"
 
 const cfg: Config = {
   port: 3001,
-  apiKey: "",
-  baseURL: "http://example.test/v1",
-  model: "m",
-  serverURL: "http://127.0.0.1:8080",
-  internalToken: "t",
+  ai: { apiKey: "", baseURL: "http://example.test/v1", model: "m" },
+  server: { url: "http://127.0.0.1:8080", token: "t" },
 }
 
 test("userId is not a tool parameter", () => {
-  const tools = movieTools(7, cfg)
+  const tools = movieTools(7, cfg.server)
   assert.deepEqual(
     tools.map((tool) => tool.name).sort(),
     ["get_watch_history", "search_videos"],

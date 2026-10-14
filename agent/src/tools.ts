@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core"
 import { Type } from "@earendil-works/pi-ai"
 
-import type { Config } from "./config.js"
+import type { ServerConfig } from "./config.js"
 
 const searchParams = Type.Object({
   query: Type.String({ minLength: 1, description: "文件名子串，大小写不敏感，至少 1 个字符" }),
@@ -10,11 +10,11 @@ const searchParams = Type.Object({
 
 const historyParams = Type.Object({})
 
-export function movieTools(userId: number, cfg: Config): AgentTool[] {
-  return [searchVideos(cfg), watchHistory(userId, cfg)]
+export function movieTools(userId: number, server: ServerConfig): AgentTool[] {
+  return [searchVideos(server), watchHistory(userId, server)]
 }
 
-function searchVideos(cfg: Config): AgentTool<typeof searchParams> {
+function searchVideos(server: ServerConfig): AgentTool<typeof searchParams> {
   return {
     name: "search_videos",
     label: "搜索片库",
@@ -23,38 +23,38 @@ function searchVideos(cfg: Config): AgentTool<typeof searchParams> {
     execute: async (_toolCallId, params, signal) => {
       const query: Record<string, string> = { query: params.query }
       if (params.limit !== undefined) query.limit = String(params.limit)
-      const text = await internalGet(cfg, "/internal/agent/videos/search", query, signal)
+      const text = await internalGet(server, "/internal/agent/videos/search", query, signal)
       return { content: [{ type: "text", text }], details: undefined }
     },
   }
 }
 
 // userId 只来自这次对话的登录用户，不交给模型填写。
-function watchHistory(userId: number, cfg: Config): AgentTool<typeof historyParams> {
+function watchHistory(userId: number, server: ServerConfig): AgentTool<typeof historyParams> {
   return {
     name: "get_watch_history",
     label: "观影记录",
     description: "读取当前用户的观影记录。watching 是正在看，finished 是已看完，barelyWatched 是点开未看。没有参数。",
     parameters: historyParams,
     execute: async (_toolCallId, _params, signal) => {
-      const text = await internalGet(cfg, "/internal/agent/history", { userId: String(userId) }, signal)
+      const text = await internalGet(server, "/internal/agent/history", { userId: String(userId) }, signal)
       return { content: [{ type: "text", text }], details: undefined }
     },
   }
 }
 
 async function internalGet(
-  cfg: Config,
+  server: ServerConfig,
   path: string,
   query: Record<string, string>,
   signal?: AbortSignal,
 ): Promise<string> {
-  if (!cfg.serverURL) throw new Error("AGENT_SERVER_URL is not set")
-  if (!cfg.internalToken) throw new Error("AGENT_INTERNAL_TOKEN is not set")
-  const url = new URL(path, cfg.serverURL.endsWith("/") ? cfg.serverURL : `${cfg.serverURL}/`)
+  if (!server.url) throw new Error("AGENT_SERVER_URL is not set")
+  if (!server.token) throw new Error("AGENT_INTERNAL_TOKEN is not set")
+  const url = new URL(path, server.url.endsWith("/") ? server.url : `${server.url}/`)
   for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value)
   const res = await fetch(url, {
-    headers: { Authorization: `Bearer ${cfg.internalToken}` },
+    headers: { Authorization: `Bearer ${server.token}` },
     signal,
   })
   const text = await res.text()

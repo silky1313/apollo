@@ -14,11 +14,11 @@ export type Runtime = {
 
 export function createRuntime(cfg: Config): Runtime {
   const model: Model<"openai-completions"> = {
-    id: cfg.model,
-    name: cfg.model,
+    id: cfg.ai.model,
+    name: cfg.ai.model,
     api: "openai-completions",
     provider: providerID,
-    baseUrl: cfg.baseURL,
+    baseUrl: cfg.ai.baseURL,
     reasoning: false,
     input: ["text"],
     // 只填 Model 必填；请求不带 max_tokens，长度仍由服务商决定。
@@ -30,7 +30,7 @@ export function createRuntime(cfg: Config): Runtime {
   models.setProvider(
     createProvider({
       id: providerID,
-      baseUrl: cfg.baseURL,
+      baseUrl: cfg.ai.baseURL,
       auth: {
         apiKey: {
           name: "AI_API_KEY",
@@ -44,13 +44,13 @@ export function createRuntime(cfg: Config): Runtime {
       api: openAICompletionsApi(),
     }),
   )
-  const resolved = models.getModel(providerID, cfg.model)
+  const resolved = models.getModel(providerID, cfg.ai.model)
   if (!resolved || !hasApi(resolved, "openai-completions")) {
     throw new Error("model is not configured")
   }
   return {
     model: resolved,
     streamFn: (model, context, options) => models.streamSimple(model, context, options),
-    getApiKey: () => cfg.apiKey || undefined,
+    getApiKey: () => cfg.ai.apiKey || undefined,
   }
 }
