@@ -3,6 +3,7 @@ services:
   agent:
     environment:
       AGENT_PORT: ${AGENT_PORT}
+      SESSION_DIR: /data/sessions
 
   server:
     environment:

@@ -415,19 +415,81 @@ func TestHistory(t *testing.T) {
 func TestAgentChat(t *testing.T) {
 	c := loggedIn(t)
 
-	t.Run("validation", func(t *testing.T) {
-		r := c.post("/api/agent/movie/chat", map[string]any{"messages": []map[string]string{{"role": "system"}}})
-		expectErr(t, r, 400, "common.invalid_params", "角色必须是 user, assistant 之一；内容为必填字段")
+	t.Run("unauthorized", func(t *testing.T) {
+		guest := newClient(t, baseURL)
+		expectErr(t, guest.get("/api/agent/chats"), 401, "auth.unauthorized", "")
+	})
+
+	var id string
+	t.Run("create and list", func(t *testing.T) {
+		r := c.post("/api/agent/chats", nil)
+		expectStatus(t, r, 200)
+		var created struct {
+			ID string `json:"id"`
+		}
+		r.decode(t, &created)
+		id = created.ID
+		if id == "" {
+			t.Fatal("empty id")
+		}
+		var list []struct {
+			ID    string `json:"id"`
+			Title string `json:"title"`
+		}
+		r = c.get("/api/agent/chats")
+		expectStatus(t, r, 200)
+		r.decode(t, &list)
+		if len(list) != 1 || list[0].ID != id || list[0].Title != "" {
+			t.Fatalf("list = %+v", list)
+		}
 	})
 	t.Run("empty messages", func(t *testing.T) {
-		r := c.post("/api/agent/movie/chat", map[string]any{"messages": []any{}})
-		expectErr(t, r, 400, "common.invalid_params", "消息列表必须至少包含1项")
+		r := c.get("/api/agent/chats/" + id)
+		expectStatus(t, r, 200)
+		var msgs []map[string]string
+		r.decode(t, &msgs)
+		if len(msgs) != 0 {
+			t.Fatalf("messages = %+v", msgs)
+		}
+	})
+	t.Run("validation", func(t *testing.T) {
+		r := c.post("/api/agent/chats/"+id+"/messages", map[string]string{})
+		expectErr(t, r, 400, "common.invalid_params", "内容为必填字段")
+		r = c.post("/api/agent/chats/"+id+"/messages", map[string]string{"content": "  "})
+		expectErr(t, r, 400, "common.invalid_params", "请求参数不合法")
+	})
+	t.Run("missing", func(t *testing.T) {
+		expectErr(t, c.get("/api/agent/chats/not-a-uuid"), 404, "chat.not_found", "")
+	})
+	t.Run("isolated", func(t *testing.T) {
+		other := loggedIn(t)
+		expectErr(t, other.get("/api/agent/chats/"+id), 404, "chat.not_found", "")
+		expectErr(t, other.do(http.MethodDelete, "/api/agent/chats/"+id, nil), 404, "chat.not_found", "")
+	})
+	t.Run("delete", func(t *testing.T) {
+		expectStatus(t, c.do(http.MethodDelete, "/api/agent/chats/"+id, nil), http.StatusNoContent)
+		expectErr(t, c.get("/api/agent/chats/"+id), 404, "chat.not_found", "")
+		var list []struct {
+			ID string `json:"id"`
+		}
+		r := c.get("/api/agent/chats")
+		expectStatus(t, r, 200)
+		r.decode(t, &list)
+		if len(list) != 0 {
+			t.Fatalf("list = %+v", list)
+		}
 	})
 	t.Run("stream", func(t *testing.T) {
 		if os.Getenv("E2E_CHAT") != "1" {
 			t.Skip("会调用真实 LLM，设置 E2E_CHAT=1 开启")
 		}
-		r := c.post("/api/agent/movie/chat", map[string]any{"messages": []map[string]string{{"role": "user", "content": "用一句话推荐一部电影"}}})
+		r := c.post("/api/agent/chats", nil)
+		expectStatus(t, r, 200)
+		var created struct {
+			ID string `json:"id"`
+		}
+		r.decode(t, &created)
+		r = c.post("/api/agent/chats/"+created.ID+"/messages", map[string]string{"content": "用一句话推荐一部电影"})
 		expectStatus(t, r, 200)
 		if !strings.Contains(string(r.body), "data: ") {
 			t.Errorf("chat = %s", r.body)
