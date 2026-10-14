@@ -5,14 +5,14 @@
 tool 定义在 agent 进程里，`execute` 用 HTTP 调内部接口，不走 gRPC。`userId` 放进这次请求的闭包，不作为 tool 参数交给模型。
 
 ```
-浏览器 --SSE--> Go /api/agent/movie/chat --SSE--> agent
+浏览器 --SSE--> Go /api/agent/chats/:id/messages --SSE--> agent /v1/movie/chats/:id/messages
                                               |
                                               | HTTP + AGENT_INTERNAL_TOKEN
                                               v
                                     Go /internal/agent/...
 ```
 
-浏览器只跟 Go 说话，请求体只有 `messages`。Go 从登录态取出 `user_id` 交给 agent。口令只在两个容器之间，不对返回 401。前端 SSE 不变：`data: {"content":"..."}`，工具过程不转给浏览器。
+浏览器只跟 Go 说话，请求体只有 `content`。Go 从登录态取出 `user_id` 交给 agent。口令只在两个容器之间，不对返回 401。前端 SSE 不变：`data: {"content":"..."}`，工具过程不转给浏览器。聊天页和 JSONL 见 `plan/chat-session.md`。
 
 ## 工具
 

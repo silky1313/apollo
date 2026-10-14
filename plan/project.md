@@ -98,7 +98,11 @@ GET    /api/videos/subtitle?path=...   # 字幕文件
 POST   /api/videos/history/open        # 记一次点开，返回续播位置 resumeSec
 POST   /api/videos/history/progress    # 上报播放位置
 GET    /api/videos/history?path=...    # 当前用户的播放记录，path 为空返回全部
-POST   /api/agent/movie/chat           # 电影推荐对话（SSE）
+POST   /api/agent/chats                  # 新建聊天页
+GET    /api/agent/chats                  # 当前用户的聊天页，按更新时间倒序
+GET    /api/agent/chats/:id              # 该页里有正文的用户/助手消息
+DELETE /api/agent/chats/:id              # 删除聊天页
+POST   /api/agent/chats/:id/messages     # 发送一句，响应为 SSE
 ```
 
 文件列表返回结构：

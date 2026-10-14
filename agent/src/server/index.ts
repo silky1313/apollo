@@ -1,8 +1,10 @@
 import express, { type ErrorRequestHandler } from "express"
 
 import { streamMovieChat } from "../agent/chat.js"
+import { HttpError } from "../agent/http.js"
 import { createRuntime, type Runtime } from "../agent/model.js"
-import type { Message } from "../agent/types.js"
+import { claimTurn, deleteSession, readVisibleMessages, validChatID } from "../agent/session.js"
+import { errorEvent } from "../agent/sse.js"
 import { loadConfig, providerReady } from "./config.js"
 
 const bodyLimit = 1 << 20
@@ -16,10 +18,11 @@ app.get("/health", (_req, res) => {
   res.json({ ok: true })
 })
 
-app.post("/v1/movie/chat", async (req, res) => {
+app.post("/v1/movie/chats/:id/messages", async (req, res) => {
   if (!providerReady(cfg)) throw new HttpError(500, "AI provider is not configured")
-
-  const { messages, userId } = readChat(req.body)
+  const chatId = readChatID(req.params.id)
+  const { userId, content } = readSend(req.body)
+  const release = claimTurn(userId, chatId)
   const ac = new AbortController()
   res.on("close", () => {
     if (!res.writableEnded) ac.abort()
@@ -30,10 +33,31 @@ app.post("/v1/movie/chat", async (req, res) => {
     Connection: "keep-alive",
     "X-Accel-Buffering": "no",
   })
-  await streamMovieChat(movieRuntime(), cfg, messages, userId, (chunk) => {
-    res.write(chunk)
-  }, ac.signal)
+  try {
+    await streamMovieChat(movieRuntime(), cfg, chatId, userId, content, (chunk) => {
+      res.write(chunk)
+    }, ac.signal)
+  } catch (err) {
+    if (!ac.signal.aborted && !res.writableEnded) {
+      res.write(errorEvent(err instanceof Error ? err.message : String(err)))
+    }
+  } finally {
+    release()
+  }
   res.end()
+})
+
+app.get("/v1/movie/chats/:id/messages", async (req, res) => {
+  const chatId = readChatID(req.params.id)
+  const userId = readUserID(req.query.userId)
+  res.json(await readVisibleMessages(cfg.session.dir, userId, chatId))
+})
+
+app.delete("/v1/movie/chats/:id", async (req, res) => {
+  const chatId = readChatID(req.params.id)
+  const userId = readUserID(req.query.userId)
+  await deleteSession(cfg.session.dir, userId, chatId)
+  res.status(204).end()
 })
 
 app.use((_req, res) => {
@@ -54,12 +78,6 @@ app.use(onError)
 app.listen(cfg.port, "0.0.0.0", () => {
   console.log(`agent listening on :${cfg.port}`)
 })
-
-class HttpError extends Error {
-  constructor(readonly status: number, message: string) {
-    super(message)
-  }
-}
 
 const bodyErrorMessage: Record<string, string> = {
   "entity.parse.failed": "invalid request body",
@@ -85,29 +103,23 @@ function movieRuntime(): Runtime {
   return runtime
 }
 
-function readChat(body: unknown): { messages: Message[]; userId: number } {
-  if (!body || typeof body !== "object") throw new HttpError(400, "invalid request body")
-  const raw = body as { messages?: unknown; userId?: unknown }
-  if (!Array.isArray(raw.messages) || raw.messages.length === 0) {
-    throw new HttpError(400, "messages cannot be empty")
-  }
-  const messages: Message[] = []
-  for (const item of raw.messages) {
-    if (!item || typeof item !== "object") throw new HttpError(400, "invalid message")
-    const role = (item as { role?: unknown }).role
-    const content = (item as { content?: unknown }).content
-    if ((role !== "user" && role !== "assistant") || typeof content !== "string") {
-      throw new HttpError(400, "invalid message")
-    }
-    messages.push({ role, content })
-  }
-  return { messages, userId: readUserID(raw.userId) }
+function readChatID(value: string | string[]): string {
+  const id = Array.isArray(value) ? value[0] : value
+  if (!validChatID(id)) throw new HttpError(400, "invalid chat id")
+  return id
 }
 
-// userId 由 Go 从登录态填入，用来查这个用户的观影记录。
+function readSend(body: unknown): { userId: number; content: string } {
+  if (!body || typeof body !== "object") throw new HttpError(400, "invalid request body")
+  const content = (body as { content?: unknown }).content
+  if (typeof content !== "string" || content.trim() === "") throw new HttpError(400, "content is required")
+  return { userId: readUserID((body as { userId?: unknown }).userId), content: content.trim() }
+}
+
+// userId 由 Go 从登录态填入，用来定位会话文件和观影记录。
 function readUserID(value: unknown): number {
-  if (typeof value !== "number" || !Number.isSafeInteger(value) || value <= 0) {
-    throw new HttpError(400, "userId is required")
-  }
-  return value
+  const raw = Array.isArray(value) ? value[0] : value
+  const userId = typeof raw === "number" ? raw : typeof raw === "string" ? Number(raw) : Number.NaN
+  if (!Number.isSafeInteger(userId) || userId <= 0) throw new HttpError(400, "userId is required")
+  return userId
 }

@@ -13,6 +13,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       url: (env.AGENT_SERVER_URL ?? "").replace(/\/$/, ""),
       token: env.AGENT_INTERNAL_TOKEN ?? "",
     },
+    session: {
+      dir: env.SESSION_DIR?.trim() || "./data/sessions",
+    },
   }
 }
 

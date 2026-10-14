@@ -8,6 +8,7 @@ const cfg: Config = {
   port: 3001,
   ai: { apiKey: "", baseURL: "http://example.test/v1", model: "m" },
   server: { url: "http://127.0.0.1:8080", token: "t" },
+  session: { dir: "./data/sessions" },
 }
 
 test("userId is not a tool parameter", () => {
