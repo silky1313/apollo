@@ -4,9 +4,10 @@ import (
 	"testing"
 
 	"github.com/silky/apollo/server/internal/agent"
-	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/auth"
+	"github.com/silky/apollo/server/internal/chat"
 	"github.com/silky/apollo/server/internal/history"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/http/i18n"
 	"github.com/silky/apollo/server/internal/scanner"
 	"github.com/silky/apollo/server/internal/user"
@@ -17,6 +18,7 @@ var _ = []*apperr.Error{
 	auth.ErrUnauthorized,
 	user.ErrNotFound, user.ErrUsernameTaken, user.ErrBadCredentials,
 	history.ErrNotFound, history.ErrPositionOutOfRange,
+	chat.ErrNotFound, chat.ErrBusy,
 	scanner.ErrFolderNotFound, scanner.ErrPathForbidden, scanner.ErrNotVideo, scanner.ErrNotSubtitle, scanner.ErrFileNotFound,
 	agent.ErrUnavailable,
 }

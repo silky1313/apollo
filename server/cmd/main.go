@@ -9,6 +9,7 @@ import (
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/agent"
+	"github.com/silky/apollo/server/internal/chat"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/handler"
 	"github.com/silky/apollo/server/internal/history"
@@ -68,6 +69,7 @@ func main() {
 	h := handler.New(cfg, agentClient,
 		user.NewService(user.NewRepo(db)),
 		history.NewService(history.NewRepo(db), cfg.Video.Folders),
+		chat.NewService(chat.NewRepo(db)),
 	)
 	h.RegisterRoutes(r)
 

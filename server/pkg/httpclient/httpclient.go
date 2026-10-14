@@ -23,6 +23,7 @@ type HTTPRequest interface {
 	Head(url string) (*http.Response, error)
 	Get(url string) (*http.Response, error)
 	Post(url string) (*http.Response, error)
+	Delete(url string) (*http.Response, error)
 }
 
 type defaultClient struct {
@@ -90,6 +91,11 @@ func (r *defaultRequest) Get(url string) (*http.Response, error) {
 
 func (r *defaultRequest) Post(url string) (*http.Response, error) {
 	resp, err := r.request.Post(url)
+	return rawResponse(resp, err)
+}
+
+func (r *defaultRequest) Delete(url string) (*http.Response, error) {
+	resp, err := r.request.Delete(url)
 	return rawResponse(resp, err)
 }
 

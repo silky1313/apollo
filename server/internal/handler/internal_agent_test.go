@@ -23,7 +23,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 	h := New(&config.Config{
 		Agent: config.AgentConfig{Token: "secret"},
 		Video: config.MediaConfig{Folders: []config.FolderConfig{{Name: "电影", Path: dir}}},
-	}, nil, nil, nil)
+	}, nil, nil, nil, nil)
 	r := gin.New()
 	r.Use(mid.Errors())
 	h.RegisterRoutes(r)
@@ -37,7 +37,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 	t.Run("empty configured token", func(t *testing.T) {
 		empty := gin.New()
 		empty.Use(mid.Errors())
-		New(&config.Config{Agent: config.AgentConfig{}}, nil, nil, nil).RegisterRoutes(empty)
+		New(&config.Config{Agent: config.AgentConfig{}}, nil, nil, nil, nil).RegisterRoutes(empty)
 		req := httptest.NewRequest(http.MethodGet, "/internal/agent/videos/search?query=keep", nil)
 		req.Header.Set("Authorization", "Bearer ")
 		w := httptest.NewRecorder()

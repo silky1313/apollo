@@ -9,7 +9,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
-	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/http/i18n"
 	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/validate"
@@ -53,10 +52,8 @@ func TestRequestValidation(t *testing.T) {
 		{"progress zero duration", &progressRequest{Path: "a.mp4"}, "总时长必须大于0", "Duration must be greater than 0"},
 		{"progress negative position", &progressRequest{Path: "a.mp4", PositionSec: -1, DurationSec: 1}, "播放位置必须大于或等于0", "Playback position must be greater than or equal to 0"},
 
-		{"chat ok", &chatRequest{[]agent.Message{{Role: "user", Content: "hi"}, {Role: "assistant", Content: "yo"}}}, "", ""},
-		{"chat empty", &chatRequest{[]agent.Message{}}, "消息列表必须至少包含1项", "Messages must contain at least 1 items"},
-		{"chat system role", &chatRequest{[]agent.Message{{Role: "system", Content: "x"}}}, "角色必须是 user, assistant 之一", "Role must be one of user, assistant"},
-		{"chat empty content", &chatRequest{[]agent.Message{{Role: "user"}}}, "内容为必填字段", "Content is required"},
+		{"message ok", &messageRequest{Content: "hi"}, "", ""},
+		{"message empty", &messageRequest{}, "内容为必填字段", "Content is required"},
 	}
 	for _, c := range cases {
 		err := binding.Validator.ValidateStruct(c.req)

@@ -7,6 +7,7 @@ import (
 	"github.com/go-playground/validator/v10"
 	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/auth"
+	"github.com/silky/apollo/server/internal/chat"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/history"
 	"github.com/silky/apollo/server/internal/http/apperr"
@@ -19,10 +20,11 @@ type Handler struct {
 	agent   *agent.Client
 	users   *user.Service
 	history *history.Service
+	chats   *chat.Service
 }
 
-func New(cfg *config.Config, agentClient *agent.Client, users *user.Service, hist *history.Service) *Handler {
-	return &Handler{cfg: cfg, agent: agentClient, users: users, history: hist}
+func New(cfg *config.Config, agentClient *agent.Client, users *user.Service, hist *history.Service, chats *chat.Service) *Handler {
+	return &Handler{cfg: cfg, agent: agentClient, users: users, history: hist, chats: chats}
 }
 
 func (h *Handler) RegisterRoutes(r *gin.Engine) {
@@ -49,7 +51,11 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 		protected.POST("/videos/history/open", h.OpenVideo)
 		protected.POST("/videos/history/progress", h.SaveProgress)
 
-		protected.POST("/agent/movie/chat", h.MovieChat)
+		protected.POST("/agent/chats", h.CreateChat)
+		protected.GET("/agent/chats", h.ListChats)
+		protected.GET("/agent/chats/:id", h.GetChat)
+		protected.DELETE("/agent/chats/:id", h.DeleteChat)
+		protected.POST("/agent/chats/:id/messages", h.SendChatMessage)
 	}
 
 	internal := r.Group("/internal/agent", requireAgentToken(h.cfg.Agent.Token))
