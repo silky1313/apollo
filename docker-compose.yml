@@ -7,8 +7,6 @@ services:
     environment:
       AGENT_SERVER_URL: http://server:${SERVER_PORT}
       SESSION_DIR: /data/sessions
-    ports:
-      - "${AGENT_PORT}:${AGENT_PORT}"
     volumes:
       - session-data:/data/sessions
 
@@ -17,24 +15,20 @@ services:
     env_file:
       - .env
       - .env.local
-    environment:
-      MYSQL_MIGRATIONS_DIR: /app/sqls
-      AGENT_URL: http://agent:${AGENT_PORT}
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
     volumes:
       - ${MEDIA_ROOT}:${MEDIA_ROOT}:ro
-      - ./infra/mysql/sqls:/app/sqls:ro
-    depends_on:
-      - agent
 
   web:
     build: ./web
     environment:
       SERVER_PORT: ${SERVER_PORT}
+      AGENT_PORT: ${AGENT_PORT}
     ports:
       - "${WEB_PORT}:80"
     depends_on:
+      - agent
       - server
 
 volumes:

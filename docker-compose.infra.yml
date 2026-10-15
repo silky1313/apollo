@@ -17,10 +17,29 @@ services:
       timeout: 3s
       retries: 20
 
-  server:
+  flyway:
+    image: flyway/flyway:11.19.1
+    command: migrate
+    environment:
+      FLYWAY_URL: jdbc:mysql://mysql:3306/${MYSQL_DATABASE}?allowPublicKeyRetrieval=true&useSSL=false
+      FLYWAY_USER: ${MYSQL_USER}
+      FLYWAY_PASSWORD: ${MYSQL_PASSWORD}
+      FLYWAY_CONNECT_RETRIES: 60
+    volumes:
+      - ./infra/mysql/sqls:/flyway/sql:ro
     depends_on:
       mysql:
         condition: service_healthy
+
+  agent:
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
+
+  server:
+    depends_on:
+      flyway:
+        condition: service_completed_successfully
 
 volumes:
   mysql-data:
