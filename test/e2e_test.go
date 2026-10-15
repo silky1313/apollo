@@ -24,8 +24,8 @@ const (
 )
 
 var (
-	baseURL = env("E2E_BASE_URL", "http://localhost:18080")
-	webURL  = os.Getenv("E2E_WEB_URL")
+	baseURL = env("E2E_BASE_URL", "http://localhost:15173")
+	webURL  = env("E2E_WEB_URL", baseURL)
 )
 
 func env(key, def string) string {
@@ -509,9 +509,6 @@ func TestRouting(t *testing.T) {
 
 // TestWebProxy 经 web 的 nginx 访问，确认反向代理与 cookie 链路可用。
 func TestWebProxy(t *testing.T) {
-	if webURL == "" {
-		t.Skip("未设置 E2E_WEB_URL")
-	}
 	c := newClient(t, webURL)
 	expectStatus(t, c.get("/"), 200)
 	expectStatus(t, c.post("/api/auth/register", map[string]string{"username": newUsername(), "password": password}), 200)

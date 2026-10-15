@@ -32,6 +32,6 @@ test: ## 后端单元测试
 e2e: ## 拉起独立环境跑端到端测试，结束后清理；E2E_CHAT=1 时测真实对话
 	@test -f .env.local || { echo "缺少 .env.local"; exit 1; }
 	$(E2E_COMPOSE) up --build -d --wait
-	(cd test && E2E_BASE_URL=http://localhost:18080 E2E_WEB_URL=http://localhost:15173 go test -count=1 -v ./...); \
-		status=$$?; [ $$status -eq 0 ] || $(E2E_COMPOSE) logs server agent | tail -50; \
+	(cd test && E2E_BASE_URL=http://localhost:15173 E2E_WEB_URL=http://localhost:15173 go test -count=1 -v ./...); \
+		status=$$?; [ $$status -eq 0 ] || $(E2E_COMPOSE) logs web server agent | tail -50; \
 		$(E2E_COMPOSE) down -v; exit $$status
