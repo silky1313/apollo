@@ -1,5 +1,5 @@
 import assert from "node:assert/strict"
-import { existsSync } from "node:fs"
+import { existsSync, readFileSync } from "node:fs"
 import { mkdtemp } from "node:fs/promises"
 import type { AddressInfo } from "node:net"
 import { tmpdir } from "node:os"
@@ -8,13 +8,13 @@ import test from "node:test"
 
 import express from "express"
 
+import { JSONLSessionStore } from "../src/agent/session.ts"
 import type { Chat, ChatRepository } from "../src/dao/chat.ts"
 import { createChatHandler } from "../src/handler/chat.ts"
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts"
 import { encodeSSE } from "../src/handler/sse.ts"
 import { ChatService, type ChatStreamer } from "../src/service/chat.ts"
 import { TurnLock } from "../src/service/turn-lock.ts"
-import { JSONLSessionStore } from "../src/store/session.ts"
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0"
 
@@ -100,6 +100,10 @@ test("public chat API uses the authenticated user once per request", async () =>
   try {
     let response = await f.request("/api/agent/chats", { method: "POST" })
     assert.deepEqual(await response.json(), { id: chatId })
+    const header = JSON.parse(readFileSync(f.sessions.file(7, chatId), "utf8"))
+    assert.equal(header.type, "session")
+    assert.equal(header.version, 1)
+    assert.equal(header.id, chatId)
 
     response = await f.request("/api/agent/chats")
     assert.deepEqual(await response.json(), [])
@@ -162,7 +166,7 @@ test("validation and chat errors keep codes and localized messages", async () =>
 test("delete removes the database row before the JSONL file", async () => {
   const f = await fixture()
   try {
-    f.sessions.load(7, chatId)
+    f.sessions.create(7, chatId)
     assert.equal(existsSync(f.sessions.file(7, chatId)), true)
     f.chats.onDelete = () => assert.equal(existsSync(f.sessions.file(7, chatId)), true)
     const response = await f.request(`/api/agent/chats/${chatId}`, { method: "DELETE" })

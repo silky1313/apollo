@@ -1,5 +1,7 @@
+import type { AgentMessage } from "@earendil-works/pi-agent-core"
+
+import { SessionFormatError, type SessionStore } from "../agent/session.js"
 import type { ChatRepository } from "../dao/chat.js"
-import { SessionFormatError, type SessionStore, type VisibleMessage } from "../store/session.js"
 import { ApplicationError } from "./errors.js"
 import type { StreamEvent } from "./movie-agent.js"
 import { TurnLock } from "./turn-lock.js"
@@ -21,6 +23,11 @@ export type ChatSummary = {
   updatedAt: Date
 }
 
+export type VisibleMessage = {
+  role: "user" | "assistant"
+  content: string
+}
+
 export class ChatService {
   constructor(
     private readonly chats: ChatRepository,
@@ -30,8 +37,19 @@ export class ChatService {
     private readonly logError: (message: string, error: unknown) => void = (message, error) => console.error(message, error),
   ) {}
 
-  create(userId: number): Promise<string> {
-    return this.chats.create(userId)
+  async create(userId: number): Promise<string> {
+    const chatId = await this.chats.create(userId)
+    try {
+      this.sessions.create(userId, chatId)
+      return chatId
+    } catch (error) {
+      try {
+        await this.chats.delete(userId, chatId)
+      } catch (cleanupError) {
+        this.logError(`failed to roll back chat ${userId}/${chatId}`, cleanupError)
+      }
+      throw error
+    }
   }
 
   async list(userId: number): Promise<ChatSummary[]> {
@@ -42,7 +60,8 @@ export class ChatService {
   async get(userId: number, chatId: string): Promise<VisibleMessage[]> {
     await this.assertOwned(userId, chatId)
     try {
-      return this.sessions.visibleMessages(userId, chatId)
+      const session = this.sessions.get(userId, chatId)
+      return session ? visibleMessages(session.messages()) : []
     } catch (error) {
       if (error instanceof SessionFormatError) throw new ApplicationError("common.invalid_body")
       throw error
@@ -56,7 +75,7 @@ export class ChatService {
         throw new ApplicationError("chat.not_found")
       }
       try {
-        this.sessions.remove(userId, chatId)
+        this.sessions.delete(userId, chatId)
       } catch (error) {
         this.logError(`failed to delete session ${userId}/${chatId}`, error)
       }
@@ -95,4 +114,26 @@ export class ChatService {
       throw new ApplicationError("chat.not_found")
     }
   }
+}
+
+function visibleMessages(messages: AgentMessage[]): VisibleMessage[] {
+  const out: VisibleMessage[] = []
+  for (const message of messages) {
+    if (message.role !== "user" && message.role !== "assistant") continue
+    const content = textOf(message.content)
+    if (content) out.push({ role: message.role, content })
+  }
+  return out
+}
+
+function textOf(content: unknown): string {
+  if (typeof content === "string") return content
+  if (!Array.isArray(content)) return ""
+  return content
+    .map((part) => {
+      if (!part || typeof part !== "object") return ""
+      const block = part as { type?: unknown; text?: unknown }
+      return block.type === "text" && typeof block.text === "string" ? block.text : ""
+    })
+    .join("")
 }

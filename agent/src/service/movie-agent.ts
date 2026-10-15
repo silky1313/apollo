@@ -1,9 +1,9 @@
 import { Agent, type AgentMessage, type AgentTool } from "@earendil-works/pi-agent-core"
 import { Type } from "@earendil-works/pi-ai"
 
+import type { SessionStore } from "../agent/session.js"
 import type { RuntimeProvider } from "../client/ai.js"
 import type { MainServerClient } from "../client/server.js"
-import type { SessionStore } from "../store/session.js"
 
 export type StreamEvent =
   | { type: "content"; content: string }
@@ -24,7 +24,7 @@ export class MovieAgentService {
     emit: (event: StreamEvent) => void,
     signal: AbortSignal,
   ): Promise<void> {
-    const session = this.sessions.load(userId, chatId)
+    const session = this.sessions.get(userId, chatId) ?? this.sessions.create(userId, chatId)
     session.append({ role: "user", content, timestamp: Date.now() })
     const runtime = this.runtime.get()
     const agent = new Agent({

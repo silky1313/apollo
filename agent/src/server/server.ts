@@ -1,5 +1,6 @@
 import express from "express"
 
+import { JSONLSessionStore } from "../agent/session.js"
 import { AIRuntimeProvider } from "../client/ai.js"
 import { HTTPMainServerClient } from "../client/server.js"
 import { loadConfig } from "../config/config.js"
@@ -11,7 +12,6 @@ import { AuthService } from "../service/auth.js"
 import { ChatService } from "../service/chat.js"
 import { MovieAgentService } from "../service/movie-agent.js"
 import { TurnLock } from "../service/turn-lock.js"
-import { JSONLSessionStore } from "../store/session.js"
 
 const bodyLimit = 1 << 20
 
