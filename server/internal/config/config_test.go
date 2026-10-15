@@ -43,9 +43,8 @@ func loadWithEnv(t *testing.T, env map[string]string) (*Config, error) {
 
 func baseEnv() map[string]string {
 	return map[string]string{
-		"AUTH_JWT_SECRET":      "secret",
-		"AUTH_JWT_TTL":         "720h",
-		"MYSQL_MIGRATIONS_DIR": "/app/sqls",
+		"AUTH_JWT_SECRET": "secret",
+		"AUTH_JWT_TTL":    "720h",
 	}
 }
 
@@ -54,7 +53,6 @@ func TestLoad(t *testing.T) {
 	env["SERVER_PORT"] = "9090"
 	env["SERVER_CORS_ALLOWED_ORIGINS"] = "http://a, http://b"
 	env["VIDEO_FOLDERS"] = "电影:/data/a, 纪录片:/data/b,/data/动画"
-	env["AGENT_URL"] = "http://agent:3001"
 	env["AGENT_INTERNAL_TOKEN"] = "s3cret"
 	env["MYSQL_PORT"] = "3306"
 
@@ -77,7 +75,7 @@ func TestLoad(t *testing.T) {
 	if cfg.Server.Port != 9090 || cfg.MySQL.Port != "3306" {
 		t.Errorf("port = %d, mysql port = %q", cfg.Server.Port, cfg.MySQL.Port)
 	}
-	if cfg.Agent.URL != "http://agent:3001" || cfg.Agent.Token != "s3cret" {
+	if cfg.Agent.Token != "s3cret" {
 		t.Errorf("agent = %+v", cfg.Agent)
 	}
 	if cfg.Auth.JWTTTL != 720*time.Hour {

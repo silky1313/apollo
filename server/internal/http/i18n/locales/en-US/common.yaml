@@ -28,9 +28,4 @@ media:
   file_not_found: "File not found"
 
 agent:
-  unavailable: "AI service is temporarily unavailable, please try again later"
   unauthorized: "Invalid internal token"
-
-chat:
-  not_found: "Chat not found"
-  busy: "This chat is still replying"

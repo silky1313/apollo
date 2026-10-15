@@ -1,13 +1,12 @@
 package handler
 
 import (
+	"context"
 	"errors"
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/silky/apollo/server/internal/agent"
 	"github.com/silky/apollo/server/internal/auth"
-	"github.com/silky/apollo/server/internal/chat"
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/history"
 	"github.com/silky/apollo/server/internal/http/apperr"
@@ -15,16 +14,20 @@ import (
 	"github.com/silky/apollo/server/internal/user"
 )
 
-type Handler struct {
-	cfg     *config.Config
-	agent   *agent.Client
-	users   *user.Service
-	history *history.Service
-	chats   *chat.Service
+type userService interface {
+	Register(context.Context, string, string) (*user.User, error)
+	Login(context.Context, string, string) (*user.User, error)
+	Get(context.Context, uint64) (*user.User, error)
 }
 
-func New(cfg *config.Config, agentClient *agent.Client, users *user.Service, hist *history.Service, chats *chat.Service) *Handler {
-	return &Handler{cfg: cfg, agent: agentClient, users: users, history: hist, chats: chats}
+type Handler struct {
+	cfg     *config.Config
+	users   userService
+	history *history.Service
+}
+
+func New(cfg *config.Config, users userService, hist *history.Service) *Handler {
+	return &Handler{cfg: cfg, users: users, history: hist}
 }
 
 func (h *Handler) RegisterRoutes(r *gin.Engine) {
@@ -50,17 +53,12 @@ func (h *Handler) RegisterRoutes(r *gin.Engine) {
 		protected.GET("/videos/history", h.GetHistory)
 		protected.POST("/videos/history/open", h.OpenVideo)
 		protected.POST("/videos/history/progress", h.SaveProgress)
-
-		protected.POST("/agent/chats", h.CreateChat)
-		protected.GET("/agent/chats", h.ListChats)
-		protected.GET("/agent/chats/:id", h.GetChat)
-		protected.DELETE("/agent/chats/:id", h.DeleteChat)
-		protected.POST("/agent/chats/:id/messages", h.SendChatMessage)
 	}
 
-	internal := r.Group("/internal/agent", requireAgentToken(h.cfg.Agent.Token))
-	internal.GET("/videos/search", h.SearchAgentVideos)
-	internal.GET("/history", h.AgentHistory)
+	internal := r.Group("/internal", requireAgentToken(h.cfg.Agent.Token))
+	internal.POST("/auth/verify", auth.Require(h.cfg.Auth.JWTSecret), h.VerifyAuth)
+	internal.GET("/agent/videos/search", h.SearchAgentVideos)
+	internal.GET("/agent/history", h.AgentHistory)
 }
 
 func bindJSON(c *gin.Context, req any) bool {

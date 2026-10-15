@@ -26,6 +26,10 @@ type userResponse struct {
 	Username string `json:"username"`
 }
 
+type verifyAuthResponse struct {
+	UserID uint64 `json:"userId"`
+}
+
 func (h *Handler) Register(c *gin.Context) {
 	var req registerRequest
 	if !bindJSON(c, &req) {
@@ -72,6 +76,19 @@ func (h *Handler) Me(c *gin.Context) {
 		return
 	}
 	c.JSON(http.StatusOK, userResponse{ID: u.ID, Username: u.Username})
+}
+
+func (h *Handler) VerifyAuth(c *gin.Context) {
+	userID := auth.UserID(c)
+	if _, err := h.users.Get(c.Request.Context(), userID); err != nil {
+		if errors.Is(err, user.ErrNotFound) {
+			mid.Fail(c, auth.ErrUnauthorized.Wrap(err))
+			return
+		}
+		mid.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, verifyAuthResponse{UserID: userID})
 }
 
 func (h *Handler) signIn(c *gin.Context, u *user.User) {

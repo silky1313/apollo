@@ -28,9 +28,4 @@ media:
   file_not_found: "文件不存在"
 
 agent:
-  unavailable: "AI 服务暂时不可用，请稍后重试"
   unauthorized: "内部口令不正确"
-
-chat:
-  not_found: "对话不存在"
-  busy: "这条对话正在回复"

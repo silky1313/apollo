@@ -51,9 +51,6 @@ func TestRequestValidation(t *testing.T) {
 		{"progress path too long", &progressRequest{Path: strings.Repeat("a", 513), DurationSec: 1}, "路径长度不能超过512个字符", "Path must be at most 512 characters"},
 		{"progress zero duration", &progressRequest{Path: "a.mp4"}, "总时长必须大于0", "Duration must be greater than 0"},
 		{"progress negative position", &progressRequest{Path: "a.mp4", PositionSec: -1, DurationSec: 1}, "播放位置必须大于或等于0", "Playback position must be greater than or equal to 0"},
-
-		{"message ok", &messageRequest{Content: "hi"}, "", ""},
-		{"message empty", &messageRequest{}, "内容为必填字段", "Content is required"},
 	}
 	for _, c := range cases {
 		err := binding.Validator.ValidateStruct(c.req)

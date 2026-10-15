@@ -38,8 +38,6 @@ type MySQLConfig struct {
 	Database string `mapstructure:"database"`
 	User     string `mapstructure:"user"`
 	Password string `mapstructure:"password"`
-	// MigrationsDir 存放 goose 迁移 SQL，源文件在仓库 infra/mysql/sqls。
-	MigrationsDir string `mapstructure:"migrations_dir"`
 
 	MaxOpenConns    int           `mapstructure:"max_open_conns"`
 	MaxIdleConns    int           `mapstructure:"max_idle_conns"`
@@ -77,7 +75,6 @@ type FolderConfig struct {
 }
 
 type AgentConfig struct {
-	URL string `mapstructure:"url"`
 	// Token 是 agent 调内部接口的口令。空值一律 401。
 	Token string `mapstructure:"internal_token"`
 }
@@ -130,8 +127,6 @@ func (c *Config) validate() error {
 		return fmt.Errorf("auth.jwt_secret is not set")
 	case c.Auth.JWTTTL <= 0:
 		return fmt.Errorf("auth.jwt_ttl must be positive")
-	case c.MySQL.MigrationsDir == "":
-		return fmt.Errorf("mysql.migrations_dir is not set")
 	}
 	switch c.MySQL.LogLevel {
 	case "silent", "error", "warn", "info":
