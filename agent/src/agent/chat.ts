@@ -16,8 +16,8 @@ export async function streamMovieChat(
   write: (chunk: string) => void,
   signal: AbortSignal,
 ): Promise<void> {
-  const session = await loadSession(cfg.session.dir, userId, chatId)
-  await session.append({ role: "user", content, timestamp: Date.now() })
+  const session = loadSession(cfg.session.dir, userId, chatId)
+  session.append({ role: "user", content, timestamp: Date.now() })
 
   const agent = new Agent({
     initialState: {
@@ -31,7 +31,7 @@ export async function streamMovieChat(
   })
 
   // 正文增量不落盘。助手消息在 message_end 才写入，中断不会留下半条。
-  agent.subscribe(async (event) => {
+  agent.subscribe((event) => {
     if (event.type === "message_update" && event.assistantMessageEvent.type === "text_delta") {
       if (signal.aborted || !event.assistantMessageEvent.delta) return
       write(contentEvent(event.assistantMessageEvent.delta))
@@ -47,7 +47,7 @@ export async function streamMovieChat(
     ) {
       write(errorEvent(event.message.errorMessage))
     }
-    await session.append(event.message)
+    session.append(event.message)
   })
 
   const onAbort = () => agent.abort()

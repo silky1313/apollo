@@ -46,16 +46,16 @@ app.post("/v1/movie/chats/:id/messages", async (req, res) => {
   res.end()
 })
 
-app.get("/v1/movie/chats/:id/messages", async (req, res) => {
+app.get("/v1/movie/chats/:id/messages", (req, res) => {
   const chatId = readChatID(req.params.id)
   const userId = readUserID(req.query.userId)
-  res.json(await readVisibleMessages(cfg.session.dir, userId, chatId))
+  res.json(readVisibleMessages(cfg.session.dir, userId, chatId))
 })
 
-app.delete("/v1/movie/chats/:id", async (req, res) => {
+app.delete("/v1/movie/chats/:id", (req, res) => {
   const chatId = readChatID(req.params.id)
   const userId = readUserID(req.query.userId)
-  await deleteSession(cfg.session.dir, userId, chatId)
+  deleteSession(cfg.session.dir, userId, chatId)
   res.status(204).end()
 })
 
@@ -98,6 +98,7 @@ function errorType(err: unknown): string | undefined {
 }
 
 function movieRuntime(): Runtime {
+  // 没有才创建，单例
   runtime ??= createRuntime(cfg)
   return runtime
 }

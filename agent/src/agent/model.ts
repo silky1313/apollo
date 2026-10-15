@@ -13,6 +13,7 @@ export type Runtime = {
 }
 
 export function createRuntime(cfg: Config): Runtime {
+  // 注册一个model
   const model: Model<"openai-completions"> = {
     id: cfg.ai.model,
     name: cfg.ai.model,
@@ -26,6 +27,8 @@ export function createRuntime(cfg: Config): Runtime {
     contextWindow: 128000,
     maxTokens: 8192,
   }
+
+  // 创建一个models设置provider，provider提供model列表
   const models = createModels()
   models.setProvider(
     createProvider({

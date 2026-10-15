@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/server/index.ts",
+    "prebuild": "node scripts/fix-pi-declarations.mjs",
     "build": "tsc",
     "start": "node dist/server/index.js",
     "test": "tsx --test test/*.test.ts"
