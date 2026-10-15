@@ -1,0 +1,29 @@
+---
+description: TypeScript 服务端 src 目录编排与依赖方向
+globs: **/src/**/*.ts
+alwaysApply: false
+---
+
+# TypeScript src 目录编排
+
+`src/` 按技术职责使用单数目录：
+
+```text
+src/
+├── config/       # 配置类型、加载和校验
+├── server/       # 启动入口、生命周期、依赖组装、中间件和路由注册
+├── handler/      # HTTP/RPC 适配、请求校验、响应及错误转换
+├── service/      # 业务规则和用例编排
+├── dao/          # 数据库 CRUD、查询和数据对象转换
+├── client/       # 可复用或复杂的外部 HTTP/RPC/SDK
+└── store/        # 文件等非数据库存储
+```
+
+- 可选 `job/` 放后台任务入口，任务只调用 service。
+- 可选 `subscriber/` 放事件订阅入口，副作用通过 service、client 或 store 完成。
+- 类型默认放在其所属模块；仅跨多个职责共享的纯类型放 `types/`。
+- 入口是组合根：创建连接和实例、注入依赖并启动服务，不调用业务方法。
+- 依赖方向为 `server -> handler -> service -> dao`；service 可依赖 client、store。
+- handler 不直接访问 dao、client 或 store；dao、client、store 不反向依赖上层。
+- 不创建含混的 `helpers/`、`utils/`、`common/`；先按真实职责和所有者归档。
+- 新目录只有在出现独立职责时创建，不为单个简单文件预设抽象层。

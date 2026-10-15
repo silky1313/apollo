@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto"
 import { createPool, type Pool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise"
 
 import type { MySQLConfig } from "../config/config.js"
-import { HttpError } from "../agent/http.js"
 
 export type ChatSummary = {
   id: string
@@ -12,13 +11,13 @@ export type ChatSummary = {
   updatedAt: Date
 }
 
-export interface Chats {
+export interface ChatRepository {
   create(userId: number): Promise<string>
   list(userId: number): Promise<ChatSummary[]>
-  assertOwned(userId: number, chatId: string): Promise<void>
+  owned(userId: number, chatId: string): Promise<boolean>
   setInitialTitle(userId: number, chatId: string, title: string): Promise<void>
   touch(userId: number, chatId: string): Promise<void>
-  delete(userId: number, chatId: string): Promise<void>
+  delete(userId: number, chatId: string): Promise<boolean>
 }
 
 interface ChatRow extends RowDataPacket {
@@ -32,15 +31,12 @@ interface IDRow extends RowDataPacket {
   id: string
 }
 
-export class MySQLChats implements Chats {
+export class MySQLChatRepository implements ChatRepository {
   constructor(private readonly db: Pool) {}
 
   async create(userId: number): Promise<string> {
     const id = randomUUID()
-    await this.db.execute(
-      "INSERT INTO chats (id, user_id) VALUES (?, ?)",
-      [id, userId],
-    )
+    await this.db.execute("INSERT INTO chats (id, user_id) VALUES (?, ?)", [id, userId])
     return id
   }
 
@@ -55,12 +51,12 @@ export class MySQLChats implements Chats {
     return rows.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }))
   }
 
-  async assertOwned(userId: number, chatId: string): Promise<void> {
+  async owned(userId: number, chatId: string): Promise<boolean> {
     const [rows] = await this.db.execute<IDRow[]>(
       "SELECT id FROM chats WHERE id = ? AND user_id = ? LIMIT 1",
       [chatId, userId],
     )
-    if (rows.length === 0) throw new HttpError(404, "chat.not_found")
+    return rows.length > 0
   }
 
   async setInitialTitle(userId: number, chatId: string, title: string): Promise<void> {
@@ -79,12 +75,12 @@ export class MySQLChats implements Chats {
     )
   }
 
-  async delete(userId: number, chatId: string): Promise<void> {
+  async delete(userId: number, chatId: string): Promise<boolean> {
     const [result] = await this.db.execute<ResultSetHeader>(
       "DELETE FROM chats WHERE id = ? AND user_id = ?",
       [chatId, userId],
     )
-    if (result.affectedRows === 0) throw new HttpError(404, "chat.not_found")
+    return result.affectedRows > 0
   }
 }
 

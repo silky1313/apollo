@@ -32,7 +32,7 @@ export type Config = {
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.AGENT_PORT || 3001)
   const mysqlPort = Number(env.MYSQL_PORT || 3306)
-  const cfg: Config = {
+  const config: Config = {
     port: Number.isInteger(port) && port > 0 ? port : 3001,
     ai: {
       apiKey: env.AI_API_KEY ?? "",
@@ -54,13 +54,12 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       password: env.MYSQL_PASSWORD ?? "",
     },
   }
-  // 本地兼容接口可以不带 key。
-  if (cfg.ai.baseURL === "") throw new Error("AI_BASE_URL is not set")
-  if (cfg.ai.model === "") throw new Error("AI_MODEL is not set")
-  if (cfg.server.url === "") throw new Error("AGENT_SERVER_URL is not set")
-  if (cfg.server.token === "") throw new Error("AGENT_INTERNAL_TOKEN is not set")
-  if (cfg.mysql.host === "") throw new Error("MYSQL_HOST is not set")
-  if (cfg.mysql.database === "") throw new Error("MYSQL_DATABASE is not set")
-  if (cfg.mysql.user === "") throw new Error("MYSQL_USER is not set")
-  return cfg
+  if (config.ai.baseURL === "") throw new Error("AI_BASE_URL is not set")
+  if (config.ai.model === "") throw new Error("AI_MODEL is not set")
+  if (config.server.url === "") throw new Error("AGENT_SERVER_URL is not set")
+  if (config.server.token === "") throw new Error("AGENT_INTERNAL_TOKEN is not set")
+  if (config.mysql.host === "") throw new Error("MYSQL_HOST is not set")
+  if (config.mysql.database === "") throw new Error("MYSQL_DATABASE is not set")
+  if (config.mysql.user === "") throw new Error("MYSQL_USER is not set")
+  return config
 }
