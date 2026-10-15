@@ -2,7 +2,7 @@ import type { StreamFn } from "@earendil-works/pi-agent-core"
 import { createModels, createProvider, hasApi, type Model } from "@earendil-works/pi-ai"
 import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy"
 
-import type { Config } from "./config.js"
+import type { Config } from "../config/config.js"
 
 const providerID = "apollo"
 

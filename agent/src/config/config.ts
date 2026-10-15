@@ -1,8 +1,28 @@
-import type { Config } from "../agent/config.js"
+export type AIConfig = {
+  apiKey: string
+  baseURL: string
+  model: string
+}
+
+export type ServerConfig = {
+  url: string
+  token: string
+}
+
+export type SessionConfig = {
+  dir: string
+}
+
+export type Config = {
+  port: number
+  ai: AIConfig
+  server: ServerConfig
+  session: SessionConfig
+}
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const port = Number(env.AGENT_PORT || 3001)
-  return {
+  const cfg: Config = {
     port: Number.isInteger(port) && port > 0 ? port : 3001,
     ai: {
       apiKey: env.AI_API_KEY ?? "",
@@ -17,8 +37,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       dir: env.SESSION_DIR?.trim() || "./data/sessions",
     },
   }
-}
-
-export function providerReady(cfg: Config): boolean {
-  return cfg.ai.baseURL !== "" && cfg.ai.model !== ""
+  // 本地兼容接口可以不带 key。
+  if (cfg.ai.baseURL === "") throw new Error("AI_BASE_URL is not set")
+  if (cfg.ai.model === "") throw new Error("AI_MODEL is not set")
+  return cfg
 }

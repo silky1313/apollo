@@ -1,6 +1,6 @@
 import { Agent, type AgentMessage } from "@earendil-works/pi-agent-core"
 
-import type { Config } from "./config.js"
+import type { Config } from "../config/config.js"
 import type { Runtime } from "./model.js"
 import { buildMoviePrompt } from "./prompt.js"
 import { loadSession } from "./session.js"

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import type { Config } from "../src/agent/config.ts"
+import type { Config } from "../src/config/config.ts"
 import { movieTools } from "../src/agent/tools.ts"
 
 const cfg: Config = {

@@ -1,7 +1,7 @@
 import type { AgentTool } from "@earendil-works/pi-agent-core"
 import { Type } from "@earendil-works/pi-ai"
 
-import type { ServerConfig } from "./config.js"
+import type { ServerConfig } from "../config/config.js"
 
 const searchParams = Type.Object({
   query: Type.String({ minLength: 1, description: "文件名子串，大小写不敏感，至少 1 个字符" }),

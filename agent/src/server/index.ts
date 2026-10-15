@@ -5,7 +5,7 @@ import { HttpError } from "../agent/http.js"
 import { createRuntime, type Runtime } from "../agent/model.js"
 import { claimTurn, deleteSession, readVisibleMessages, validChatID } from "../agent/session.js"
 import { errorEvent } from "../agent/sse.js"
-import { loadConfig, providerReady } from "./config.js"
+import { loadConfig } from "../config/config.js"
 
 const bodyLimit = 1 << 20
 const cfg = loadConfig()
@@ -19,7 +19,6 @@ app.get("/health", (_req, res) => {
 })
 
 app.post("/v1/movie/chats/:id/messages", async (req, res) => {
-  if (!providerReady(cfg)) throw new HttpError(500, "AI provider is not configured")
   const chatId = readChatID(req.params.id)
   const { userId, content } = readSend(req.body)
   const release = claimTurn(userId, chatId)
