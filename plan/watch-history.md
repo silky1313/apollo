@@ -17,19 +17,18 @@ CREATE TABLE playback (
   position_sec    DOUBLE NOT NULL DEFAULT 0,
   duration_sec    DOUBLE NOT NULL DEFAULT 0,
   open_count      INT UNSIGNED NOT NULL DEFAULT 0,
-  first_opened_at DATETIME(3) NOT NULL,
-  last_opened_at  DATETIME(3) NOT NULL,
-  updated_at      DATETIME(3) NOT NULL,
+  first_opened_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  last_opened_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (user_id, path),
-  KEY idx_user_last_opened (user_id, last_opened_at),
-  CONSTRAINT fk_playback_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  KEY idx_user_last_opened (user_id, last_opened_at)
 );
 ```
 
 - `position_sec`：上次播放到的位置，单位秒。5分44秒记为 `344`。
 - `duration_sec`：影片总时长，用来判断是中途停下还是已经看完。
 - `path` 用 `utf8mb4_bin`，文件名区分大小写。最长 512 字节，超过的请求返回 400。
-- 删除用户时，他的播放记录一起删除。
+- 删除用户时，由业务代码一起删除他的播放记录。
 
 位置按秒保存，不存百分比，也不存「正在看 / 已看完」这类状态，读取时再算：
 

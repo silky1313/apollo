@@ -43,7 +43,7 @@ function turnKey(userId: number, chatId: string): string {
 // 同一 chatId 同时只跑一轮。
 export function claimTurn(userId: number, chatId: string): () => void {
   const key = turnKey(userId, chatId)
-  if (running.has(key)) throw new HttpError(409, "chat is busy")
+  if (running.has(key)) throw new HttpError(409, "chat.busy")
   running.add(key)
   return () => {
     running.delete(key)
@@ -68,7 +68,11 @@ export function readVisibleMessages(dir: string, userId: number, chatId: string)
 
 export function deleteSession(dir: string, userId: number, chatId: string): void {
   const key = turnKey(userId, chatId)
-  if (running.has(key)) throw new HttpError(409, "chat is busy")
+  if (running.has(key)) throw new HttpError(409, "chat.busy")
+  removeSession(dir, userId, chatId)
+}
+
+export function removeSession(dir: string, userId: number, chatId: string): void {
   rmSync(sessionFile(dir, userId, chatId), { force: true })
 }
 
@@ -98,8 +102,8 @@ class Session {
 }
 
 export function sessionFile(dir: string, userId: number, chatId: string): string {
-  if (!Number.isSafeInteger(userId) || userId <= 0) throw new HttpError(400, "userId is required")
-  if (!validChatID(chatId)) throw new HttpError(400, "invalid chat id")
+  if (!Number.isSafeInteger(userId) || userId <= 0) throw new HttpError(400, "common.invalid_params")
+  if (!validChatID(chatId)) throw new HttpError(400, "common.invalid_params")
   const userDir = path.join(dir, String(userId))
   mkdirSync(userDir, { recursive: true })
   return path.join(userDir, `${chatId}.jsonl`)
@@ -126,15 +130,15 @@ function readEntries(file: string, chatId: string): MessageLine[] {
 
 function parseEntries(text: string, chatId: string): MessageLine[] {
   const lines = text.split("\n").filter((line) => line.length > 0)
-  if (lines.length === 0) throw new HttpError(400, "invalid session")
+  if (lines.length === 0) throw new HttpError(400, "common.invalid_body")
   let header: SessionHeader
   try {
     header = JSON.parse(lines[0]) as SessionHeader
   } catch {
-    throw new HttpError(400, "invalid session")
+    throw new HttpError(400, "common.invalid_body")
   }
   if (header.type !== "session" || header.version !== sessionVersion || header.id !== chatId) {
-    throw new HttpError(400, "invalid session")
+    throw new HttpError(400, "common.invalid_body")
   }
   const entries: MessageLine[] = []
   for (const line of lines.slice(1)) {
@@ -142,11 +146,11 @@ function parseEntries(text: string, chatId: string): MessageLine[] {
     try {
       entry = JSON.parse(line) as MessageLine
     } catch {
-      throw new HttpError(400, "invalid session")
+      throw new HttpError(400, "common.invalid_body")
     }
-    if (entry.type !== "message" || typeof entry.id !== "string") throw new HttpError(400, "invalid session")
+    if (entry.type !== "message" || typeof entry.id !== "string") throw new HttpError(400, "common.invalid_body")
     const parentId = entries.at(-1)?.id ?? null
-    if (entry.parentId !== parentId) throw new HttpError(400, "invalid session")
+    if (entry.parentId !== parentId) throw new HttpError(400, "common.invalid_body")
     entries.push(entry)
   }
   return entries

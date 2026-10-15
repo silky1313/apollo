@@ -5,18 +5,19 @@
 tool 定义在 agent 进程里，`execute` 用 HTTP 调内部接口，不走 gRPC。`userId` 放进这次请求的闭包，不作为 tool 参数交给模型。
 
 ```
-浏览器 --SSE--> Go /api/agent/chats/:id/messages --SSE--> agent /v1/movie/chats/:id/messages
-                                              |
-                                              | HTTP + AGENT_INTERNAL_TOKEN
-                                              v
-                                    Go /internal/agent/...
+浏览器 --SSE--> Agent /api/agent/chats/:id/messages
+                      |
+                      | HTTP + AGENT_INTERNAL_TOKEN
+                      v
+            Server /internal/auth/verify
+            Server /internal/agent/...
 ```
 
-浏览器只跟 Go 说话，请求体只有 `content`。Go 从登录态取出 `user_id` 交给 agent。口令只在两个容器之间，不对返回 401。前端 SSE 不变：`data: {"content":"..."}`，工具过程不转给浏览器。聊天页和 JSONL 见 `plan/chat-session.md`。
+Web 网关把 `/api/agent/**` 直接转给 Agent，请求体只有 `content`。Agent 把登录 Cookie 交给 Server 验证并取得 `userId`，内部口令只在两个容器之间。前端 SSE 不变：`data: {"content":"..."}`，工具过程不转给浏览器。聊天页和 JSONL 见 `plan/chat-session.md`。
 
 ## 工具
 
-声明在 agent，扫目录和读观影记录在 server。记录规则见 `plan/watch-history.md`。agent 容器没有片库，也不连 MySQL。`execute` 失败就抛错。
+声明在 Agent，扫目录和读观影记录在 Server。记录规则见 `plan/watch-history.md`。Agent 容器没有片库，只访问自己拥有的 `chats` 表。`execute` 失败就抛错。
 
 ### search_videos
 

@@ -7,7 +7,7 @@
 - Server 只保留账号鉴权、电影、观影记录，以及供 Agent 调用的电影内部接口。
 - JWT 密钥只在 Server。Agent 将请求 Cookie 交给 Server 内部鉴权接口，取得可信 `userId`。
 - 客户端不能提交 `userId`。Agent 的所有查询都必须同时限定 `chatId` 和登录用户。
-- `chats` 表继续使用 MySQL，运行时只由 Agent 访问；数据库迁移属于 `infra`，不属于任一业务服务。
+- `chats` 表继续使用 MySQL，运行时只由 Agent 访问；数据库初始化属于 `infra`，不属于任一业务服务。
 
 ## API
 
@@ -62,16 +62,16 @@ Authorization: Bearer <AGENT_INTERNAL_TOKEN>
 3. 新增 `/internal/auth/verify`，复用现有 JWT 解析和用户查询，只接受有效服务口令。
 4. 删除 `AGENT_URL` 配置；保留 `AGENT_INTERNAL_TOKEN`，用于所有 Agent 内部调用。
 5. Server 不再接触 `chats` 表、JSONL、SSE 转发或 Chat 错误映射。
-6. 将数据库初始化从 Server 启动流程移到 `infra` 的一次性任务。
+6. 数据库迁移由 `infra` 的 Flyway 任务执行。
 
-## 数据库初始化
+## 数据库迁移
 
-1. 当前仍在开发阶段，不保留旧库升级路径。
-2. 将现有三个 SQL 合并为一个基线文件，直接创建最终的 `users`、`playback` 和 `chats` 结构。
+1. 使用 Flyway 管理版本，基线为 `V1__baseline.sql`，后续变更追加新的版本文件。
+2. 基线直接创建最终的 `users`、`playback` 和 `chats` 结构。
 3. 所有表都禁止 MySQL 外键；`playback.user_id` 和 `chats.user_id` 只保存用户 ID，引用完整性与级联清理由业务代码负责。
 4. 关联字段保留必要索引；`chats` 保留 `(user_id, updated_at)` 索引和毫秒时间精度。
-5. 删除旧 SQL 后重建本地和 E2E MySQL 数据卷，不编写兼容迁移。
-6. `infra` 初始化任务执行该基线 SQL，Server 和 Agent 等待成功后启动。
+5. 已发布的迁移不修改；结构修复通过新增迁移向前推进。
+6. Server 和 Agent 等待 Flyway 成功后启动。
 
 ## 网关与本地开发
 
@@ -84,7 +84,7 @@ Authorization: Bearer <AGENT_INTERNAL_TOKEN>
 
 ## 实施顺序
 
-1. 合并基线 SQL，建立独立初始化任务，解除 Server 启动时执行迁移。
+1. 合并 Flyway 基线 SQL，增加独立迁移服务。
 2. 在 Server 中增加内部鉴权接口及测试。
 3. 在 Agent 中接入 MySQL、内部鉴权客户端和 Chat repository。
 4. 在 Agent 中实现完整公开 API，并补齐统一错误响应。
@@ -98,7 +98,7 @@ Authorization: Bearer <AGENT_INTERNAL_TOKEN>
 - `npm ci && npm run build && npm test` 通过。
 - `go vet ./... && go test ./...` 通过。
 - Web 构建通过。
-- `infra/mysql/sqls` 只保留一个可从空库创建最终结构的基线 SQL。
+- Flyway 能从空库执行基线，并记录迁移版本。
 - 基线 SQL 不包含 `FOREIGN KEY`、`REFERENCES` 或外键 `CONSTRAINT`。
 - E2E 从 Web 网关验证未登录 401、用户隔离、创建、列表、打开、删除和 SSE。
 - Agent 请求体和查询参数中不再出现 `userId`。

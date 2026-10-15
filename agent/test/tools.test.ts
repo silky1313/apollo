@@ -9,6 +9,7 @@ const cfg: Config = {
   ai: { apiKey: "", baseURL: "http://example.test/v1", model: "m" },
   server: { url: "http://127.0.0.1:8080", token: "t" },
   session: { dir: "./data/sessions" },
+  mysql: { host: "mysql", port: 3306, database: "apollo", user: "apollo", password: "secret" },
 }
 
 test("userId is not a tool parameter", () => {

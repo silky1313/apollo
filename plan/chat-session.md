@@ -1,25 +1,25 @@
 # 聊天记录
 
-正文是 agent 上的一份 JSONL。聊天页是 MySQL 的 `chats` 一行。浏览器只留当前打开的页，刷新后重新拉取。
+正文是 Agent 上的一份 JSONL，聊天页是 MySQL 的 `chats` 一行，两者都由 Agent 管理。浏览器只留当前打开的页，刷新后重新拉取。
 
-agent 读写文件，不连 MySQL。Go 读写 `chats`，不解析 JSONL。浏览器只跟 Go 说话。传输改掉 `plan/agent.md` 里的 `/api/agent/movie/chat` 和请求体 `messages`。工具和提示词仍按那份。
+Web 网关把 `/api/agent/**` 直接转给 Agent。Agent 把登录 Cookie 交给 Server 的内部鉴权接口取得 `userId`，客户端不提交 `userId`。
 
 ## 一次询问
 
-用户 42 在页 `6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0` 发送「有没有诺兰的片子」。还没有页时，浏览器先 `POST /api/agent/chats`，Go 只插入一行并返回 `id`，不叫 agent。
+用户 42 在页 `6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0` 发送「有没有诺兰的片子」。还没有页时，浏览器先 `POST /api/agent/chats`，Agent 插入一行并返回 `id`。
 
 1. 浏览器画出用户句和一条空的助手消息，`POST /api/agent/chats/:id/messages`，体只有 `{ "content" }`。登录态在 Cookie 里。
-2. Go 认出用户 42，确认这行属于他，否则 404。标题为空则写成这句去掉首尾空白后的前 40 个字符，并更新 `updated_at`。然后 `POST /v1/movie/chats/:id/messages`，体是 `{ "userId": 42, "content" }`。请求体一次发完。
-3. agent 打开 `/data/sessions/42/6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0.jsonl`。路径必须仍在 `SESSION_DIR` 下，头上的 `id` 必须等于 `chatId`。这个 `chatId` 已有一轮在跑则 409。没有文件就先写 `session` 头。调用模型之前追加这条 `user`。上下文是文件里已有的 `user`、`assistant`、`toolResult`。系统提示当场重拼，不进文件。
-4. 模型要查片库或观影记录时，agent 在 `message_end` 把 `toolCall` 写入文件，再调 Go 现有的 `/internal/agent/videos/search` 或 `/internal/agent/history`。Go 验口令后返回 JSON，agent 写入 `toolResult`，然后继续问模型。正文增量只写成 `data: {"content":"..."}`，不落盘。
-5. 最后一条助手正文在 `message_end` 写入文件，然后写 `data: [DONE]` 并关闭响应。文件先写完。
-6. Go 把 SSE 原样转回浏览器。浏览器把每个 `content` 追加到那条助手消息上，读到 `[DONE]` 停止。Go 读到 `[DONE]` 再更新一次 `updated_at`。连接先断、没有 `[DONE]`，不更新。
+2. Agent 调 Server 的 `/internal/auth/verify` 验证 Cookie，取得用户 42。
+3. Agent 获取该 Chat 的执行锁并确认归属。标题为空时写入正文前 40 个字符，然后打开 `/data/sessions/42/6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0.jsonl`。
+4. 没有文件就先写 `session` 头，调用模型前追加 `user`。上下文是文件里的 `user`、`assistant`、`toolResult`，系统提示不进文件。
+5. 模型需要片库或观影记录时，Agent 写入 `toolCall`，再调用 Server 的 `/internal/agent/videos/search` 或 `/internal/agent/history`，随后写入 `toolResult`。
+6. 最终助手消息写入文件后，Agent 输出 `data: [DONE]` 并更新 `updated_at`。连接中断时不更新。
 
 中断后文件里有用户消息，没有半条助手消息。
 
 ## 打开
 
-浏览器 `GET /api/agent/chats/:id`。Go 确认归属后请求 `GET /v1/movie/chats/:id/messages?userId=42`。agent 只返回有正文的 `user` / `assistant`。纯工具调用和 `toolResult` 留在文件里。文件不存在时返回 `[]`。
+浏览器 `GET /api/agent/chats/:id`。Agent 鉴权并确认归属后，只返回有正文的 `user` / `assistant`。纯工具调用和 `toolResult` 留在文件里，文件不存在时返回 `[]`。
 
 上一节那次询问打开后是：
 
@@ -32,7 +32,7 @@ agent 读写文件，不连 MySQL。Go 读写 `chats`，不解析 JSONL。浏览
 
 ## 文件
 
-`{SESSION_DIR}/{userId}/{chatId}.jsonl`。一行一个 JSON，只追加。`chatId` 是 Go 生成的 UUID。`message` 原样保存 pi 的 `UserMessage`、`AssistantMessage`、`ToolResultMessage`。
+`{SESSION_DIR}/{userId}/{chatId}.jsonl`。一行一个 JSON，只追加。`chatId` 是 Agent 生成的 UUID。`message` 原样保存 pi 的 `UserMessage`、`AssistantMessage`、`ToolResultMessage`。
 
 卷 `session-data` 挂到 agent 的 `/data/sessions`。本地默认 `./data/sessions`。
 
@@ -62,11 +62,10 @@ CREATE TABLE chats (
   id         CHAR(36)        NOT NULL,
   user_id    BIGINT UNSIGNED NOT NULL,
   title      VARCHAR(80)     NOT NULL DEFAULT '',
-  created_at DATETIME(3)     NOT NULL,
-  updated_at DATETIME(3)     NOT NULL,
+  created_at DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  updated_at DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   PRIMARY KEY (id),
-  KEY idx_user_updated (user_id, updated_at),
-  CONSTRAINT fk_chats_user FOREIGN KEY (user_id) REFERENCES users (id) ON DELETE CASCADE
+  KEY idx_user_updated (user_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 ```
 
@@ -76,24 +75,18 @@ CREATE TABLE chats (
 POST   /api/agent/chats                  建页
 GET    /api/agent/chats                  当前用户，updated_at 倒序
 GET    /api/agent/chats/:id              页面消息
-DELETE /api/agent/chats/:id              先删文件，再删行
+DELETE /api/agent/chats/:id              先删数据库行，再删文件
 POST   /api/agent/chats/:id/messages     { "content" }，响应为 SSE
 ```
 
 ```
-POST   /v1/movie/chats/:id/messages      { "userId", "content" }
-GET    /v1/movie/chats/:id/messages?userId=
-DELETE /v1/movie/chats/:id?userId=       文件不存在也成功
+POST   /internal/auth/verify              验证登录 Cookie，返回 userId
+GET    /internal/agent/videos/search      搜索片库
+GET    /internal/agent/history            读取观影记录
 ```
 
-删除时文件已去掉但删行失败，留下空页，再删一次即可。流式进行中不允许删除。
+删除时先删数据库行，再删 JSONL。文件删除失败只留下不可访问的孤儿文件并记录错误。流式进行中不允许删除。
 
 ## 页面
 
 AI 推荐页左侧是聊天列表和「新对话」。进入时拉列表，有记录则打开最近一条。没有当前页时，发送先建页再发。退出清掉内存里的当前页。
-
-## 实现顺序
-
-1. 迁移、`chats` 仓储、agent 的 JSONL 读写。
-2. 上述接口替换现有单次对话。Compose 与 e2e 挂上 `SESSION_DIR`。
-3. 推荐页改为列表加打开记录。
