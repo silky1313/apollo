@@ -8,7 +8,7 @@ import test from "node:test"
 
 import express from "express"
 
-import type { ChatRepository, ChatSummary } from "../src/dao/chat.ts"
+import type { Chat, ChatRepository } from "../src/dao/chat.ts"
 import { createChatHandler } from "../src/handler/chat.ts"
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts"
 import { encodeSSE } from "../src/handler/sse.ts"
@@ -20,7 +20,7 @@ const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0"
 
 class FakeChats implements ChatRepository {
   calls: string[] = []
-  summaries: ChatSummary[] = []
+  chats: Chat[] = []
   onDelete?: () => void
 
   async create(userId: number): Promise<string> {
@@ -28,12 +28,12 @@ class FakeChats implements ChatRepository {
     return chatId
   }
 
-  async list(userId: number): Promise<ChatSummary[]> {
+  async list(userId: number): Promise<Chat[]> {
     this.calls.push(`list:${userId}`)
-    return this.summaries
+    return this.chats
   }
 
-  async owned(userId: number, id: string): Promise<boolean> {
+  async isOwned(userId: number, id: string): Promise<boolean> {
     this.calls.push(`owned:${userId}:${id}`)
     return true
   }

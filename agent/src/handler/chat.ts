@@ -14,6 +14,7 @@ export function createChatHandler(auth: AuthService, chats: ChatService): Router
     res.json({ id: await chats.create(userID(res.locals.userId)) })
   })
 
+  // 获取userId所有对话
   router.get("/", async (_req, res) => {
     res.json(await chats.list(userID(res.locals.userId)))
   })

@@ -1,4 +1,4 @@
-import type { ChatRepository, ChatSummary } from "../dao/chat.js"
+import type { ChatRepository } from "../dao/chat.js"
 import { SessionFormatError, type SessionStore, type VisibleMessage } from "../store/session.js"
 import { ApplicationError } from "./errors.js"
 import type { StreamEvent } from "./movie-agent.js"
@@ -14,6 +14,13 @@ export interface ChatStreamer {
   ): Promise<void>
 }
 
+export type ChatSummary = {
+  id: string
+  title: string
+  createdAt: Date
+  updatedAt: Date
+}
+
 export class ChatService {
   constructor(
     private readonly chats: ChatRepository,
@@ -27,8 +34,9 @@ export class ChatService {
     return this.chats.create(userId)
   }
 
-  list(userId: number): Promise<ChatSummary[]> {
-    return this.chats.list(userId)
+  async list(userId: number): Promise<ChatSummary[]> {
+    const chats = await this.chats.list(userId)
+    return chats.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }))
   }
 
   async get(userId: number, chatId: string): Promise<VisibleMessage[]> {
@@ -83,7 +91,7 @@ export class ChatService {
   }
 
   private async assertOwned(userId: number, chatId: string): Promise<void> {
-    if (!await this.chats.owned(userId, chatId)) {
+    if (!await this.chats.isOwned(userId, chatId)) {
       throw new ApplicationError("chat.not_found")
     }
   }

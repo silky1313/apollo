@@ -3,7 +3,8 @@ import express from "express"
 import { AIRuntimeProvider } from "../client/ai.js"
 import { HTTPMainServerClient } from "../client/server.js"
 import { loadConfig } from "../config/config.js"
-import { createChatPool, MySQLChatRepository } from "../dao/chat.js"
+import { MySQLChatRepository } from "../dao/chat.js"
+import { createDatabase } from "../dao/database.js"
 import { createChatHandler } from "../handler/chat.js"
 import { errorHandler, notFoundHandler } from "../handler/errors.js"
 import { AuthService } from "../service/auth.js"
@@ -27,7 +28,7 @@ function createApp(auth: AuthService, chats: ChatService): express.Express {
 }
 
 const cfg = loadConfig()
-const pool = createChatPool(cfg.mysql)
+const db = createDatabase(cfg.mysql)
 const sessions = new JSONLSessionStore(cfg.session.dir)
 const agent = new MovieAgentService(
   sessions,
@@ -37,7 +38,7 @@ const agent = new MovieAgentService(
 const app = createApp(
   new AuthService(cfg.server),
   new ChatService(
-    new MySQLChatRepository(pool),
+    new MySQLChatRepository(db),
     sessions,
     agent,
     new TurnLock(),

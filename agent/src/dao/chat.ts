@@ -1,96 +1,80 @@
 import { randomUUID } from "node:crypto"
+import { sql, type Kysely, type Selectable } from "kysely"
 
-import { createPool, type Pool, type ResultSetHeader, type RowDataPacket } from "mysql2/promise"
+import type { ChatTable, Database } from "./database.js"
 
-import type { MySQLConfig } from "../config/config.js"
-
-export type ChatSummary = {
-  id: string
-  title: string
-  createdAt: Date
-  updatedAt: Date
-}
+export type Chat = Selectable<ChatTable>
 
 export interface ChatRepository {
   create(userId: number): Promise<string>
-  list(userId: number): Promise<ChatSummary[]>
-  owned(userId: number, chatId: string): Promise<boolean>
+  list(userId: number): Promise<Chat[]>
+  isOwned(userId: number, chatId: string): Promise<boolean>
   setInitialTitle(userId: number, chatId: string, title: string): Promise<void>
   touch(userId: number, chatId: string): Promise<void>
   delete(userId: number, chatId: string): Promise<boolean>
 }
 
-interface ChatRow extends RowDataPacket {
-  id: string
-  title: string
-  createdAt: Date
-  updatedAt: Date
-}
-
-interface IDRow extends RowDataPacket {
-  id: string
-}
-
 export class MySQLChatRepository implements ChatRepository {
-  constructor(private readonly db: Pool) {}
+  constructor(private readonly db: Kysely<Database>) {}
 
   async create(userId: number): Promise<string> {
     const id = randomUUID()
-    await this.db.execute("INSERT INTO chats (id, user_id) VALUES (?, ?)", [id, userId])
+    await this.db
+      .insertInto("chats")
+      .values({ id, userId })
+      .executeTakeFirstOrThrow()
     return id
   }
 
-  async list(userId: number): Promise<ChatSummary[]> {
-    const [rows] = await this.db.execute<ChatRow[]>(
-      `SELECT id, title, created_at AS createdAt, updated_at AS updatedAt
-       FROM chats
-       WHERE user_id = ?
-       ORDER BY updated_at DESC`,
-      [userId],
-    )
-    return rows.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }))
+  async list(userId: number): Promise<Chat[]> {
+    return this.db
+      .selectFrom("chats")
+      .selectAll()
+      .where("userId", "=", userId)
+      .orderBy("updatedAt", "desc")
+      .execute()
   }
 
-  async owned(userId: number, chatId: string): Promise<boolean> {
-    const [rows] = await this.db.execute<IDRow[]>(
-      "SELECT id FROM chats WHERE id = ? AND user_id = ? LIMIT 1",
-      [chatId, userId],
-    )
-    return rows.length > 0
+  async isOwned(userId: number, chatId: string): Promise<boolean> {
+    const row = await this.db
+      .selectFrom("chats")
+      .select("id")
+      .where("id", "=", chatId)
+      .where("userId", "=", userId)
+      .executeTakeFirst()
+    return row !== undefined
   }
 
   async setInitialTitle(userId: number, chatId: string, title: string): Promise<void> {
-    await this.db.execute<ResultSetHeader>(
-      `UPDATE chats
-       SET title = ?, updated_at = CURRENT_TIMESTAMP(3)
-       WHERE id = ? AND user_id = ? AND title = ''`,
-      [titleFrom(title), chatId, userId],
-    )
+    await this.db
+      .updateTable("chats")
+      .set({
+        title: titleFrom(title),
+        updatedAt: sql<Date>`CURRENT_TIMESTAMP(3)`,
+      })
+      .where("id", "=", chatId)
+      .where("userId", "=", userId)
+      .where("title", "=", "")
+      .execute()
   }
 
   async touch(userId: number, chatId: string): Promise<void> {
-    await this.db.execute<ResultSetHeader>(
-      "UPDATE chats SET updated_at = CURRENT_TIMESTAMP(3) WHERE id = ? AND user_id = ?",
-      [chatId, userId],
-    )
+    await this.db
+      .updateTable("chats")
+      .set({ updatedAt: sql<Date>`CURRENT_TIMESTAMP(3)` })
+      .where("id", "=", chatId)
+      .where("userId", "=", userId)
+      .execute()
   }
 
   async delete(userId: number, chatId: string): Promise<boolean> {
-    const [result] = await this.db.execute<ResultSetHeader>(
-      "DELETE FROM chats WHERE id = ? AND user_id = ?",
-      [chatId, userId],
-    )
-    return result.affectedRows > 0
+    const result = await this.db
+      .deleteFrom("chats")
+      .where("id", "=", chatId)
+      .where("userId", "=", userId)
+      .executeTakeFirst()
+    return result.numDeletedRows > 0n
   }
-}
-
-export function createChatPool(config: MySQLConfig): Pool {
-  return createPool({
-    ...config,
-    waitForConnections: true,
-    connectionLimit: 10,
-    timezone: "Z",
-  })
 }
 
 export function titleFrom(content: string): string {
