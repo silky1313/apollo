@@ -1,13 +1,16 @@
 {
+  "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "target": "ES2022",
-    "module": "Node16",
-    "moduleResolution": "Node16",
-    "outDir": "dist",
-    "rootDir": "src",
-    "strict": true,
-    "skipLibCheck": true,
-    "types": ["node"]
+    "noEmit": true,
+    "paths": {
+      "@apollo/ai": ["./packages/ai/src/index.ts"],
+      "@apollo/agent": ["./packages/agent/src/index.ts"],
+      "@apollo/telemetry": ["./packages/telemetry/src/index.ts"]
+    }
   },
-  "include": ["src"]
+  "include": [
+    "packages/*/src/**/*.ts",
+    "packages/*/test/**/*.ts"
+  ],
+  "exclude": ["**/dist/**"]
 }

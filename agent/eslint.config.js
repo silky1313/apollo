@@ -5,9 +5,9 @@ import tseslint from "typescript-eslint"
 import { defineConfig, globalIgnores } from "eslint/config"
 
 export default defineConfig([
-  globalIgnores(["dist", "node_modules"]),
+  globalIgnores(["packages/*/dist", "node_modules"]),
   {
-    files: ["src/**/*.ts", "test/**/*.ts"],
+    files: ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"],
     extends: [js.configs.recommended, tseslint.configs.recommended, eslintConfigPrettier],
     languageOptions: {
       ecmaVersion: "latest",

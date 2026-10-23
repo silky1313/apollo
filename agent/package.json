@@ -3,13 +3,17 @@
   "private": true,
   "version": "0.0.0",
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "tsx watch src/server/server.ts",
-    "build": "tsc",
-    "start": "node dist/server/server.js",
-    "test": "tsx --test test/*.test.ts",
-    "lint": "eslint \"src/**/*.ts\" \"test/**/*.ts\" && prettier --check \"src/**/*.ts\" \"test/**/*.ts\"",
-    "format": "prettier --write \"src/**/*.ts\" \"test/**/*.ts\""
+    "dev": "npm run dev --workspace=@apollo/server",
+    "build": "npm run build --workspace=@apollo/telemetry && npm run build --workspace=@apollo/ai && npm run build --workspace=@apollo/agent && npm run build --workspace=@apollo/server",
+    "start": "npm run start --workspace=@apollo/server",
+    "check": "tsc --noEmit",
+    "test": "npm run test --workspaces --if-present",
+    "lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/test/**/*.ts\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/test/**/*.ts\"",
+    "format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/test/**/*.ts\""
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
@@ -20,15 +24,7 @@
     "globals": "^17.13.0",
     "prettier": "^3.9.10",
     "tsx": "^4.19.3",
-    "typescript": "~5.6.3",
+    "typescript": "6.0.3",
     "typescript-eslint": "^8.72.0"
-  },
-  "dependencies": {
-    "@earendil-works/pi-agent-core": "^1.2.0",
-    "@earendil-works/pi-ai": "^1.2.0",
-    "cookie": "^1.1.1",
-    "express": "^5.3.0",
-    "kysely": "^0.29.6",
-    "mysql2": "^3.24.6"
   }
 }

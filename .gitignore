@@ -7,6 +7,7 @@ web/dist/
 web/node_modules/
 agent/dist/
 agent/node_modules/
+agent/packages/*/dist/
 
 # 本机会话
 data/
