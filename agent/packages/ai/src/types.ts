@@ -18,6 +18,21 @@ import type {
 import type { TSchema } from "typebox";
 import type { AssistantMessageDiagnostic } from "./utils/diagnostics.ts";
 import type { TelemetryContext } from "@apollo/telemetry";
+import type { AssistantMessageEventStream } from "./utils/event-stream.ts";
+
+export type {
+	ChatTemplateKwargValue,
+	OpenAICompletionsCompat,
+	ThinkingTokenBudgetField,
+} from "./providers/compat-schema.ts";
+export type {
+	CacheRetention,
+	ModelCost,
+	ModelCostRates,
+	ModelThinkingLevel,
+	ThinkingLevel,
+} from "./providers/model-schema.ts";
+export type { AssistantMessageEventStream } from "./utils/event-stream.ts";
 
 // 判断T是为any类型
 type IsAny<T> = 0 extends 1 & T ? true : false;
@@ -115,6 +130,9 @@ export type KnownProvider =
 
 export type Api = KnownApi | (string & {});
 
+export type ImageApi = string;
+export type ClassifierApi = string;
+
 export type KnownApi =
 	| "openai-completions"
 	| "mistral-conversations"
@@ -163,8 +181,17 @@ export interface Model<TApi extends Api> extends BaseModel<TApi> {
 	promptCache?: ModelPromptCache;
 	contextWindow: number;
 	maxTokens: number;
+	/**
+	 * 模型所有请求的默认采样参数，用于透传 top_p、top_k 等未单独建模的厂商字段。
+	 * 例如 { top_p: 0.9, top_k: 40 }，表示每次请求默认使用这两个采样参数。
+	 * 仅 OpenAI 兼容 API 生效，同名字段会被推理级别参数和请求级参数依次覆盖。
+	 */
 	samplingParams?: SamplingParams;
-	/** Sampling parameter overrides selected by the effective pi thinking level. */
+	/**
+	 * 按校正后的最终推理级别选择采样参数，用于为 high、max 等级设置不同参数。
+	 * 例如 { high: { top_p: 0.8 }, max: { top_p: 0.7, top_k: 20 } }。
+	 * 其同名字段覆盖 samplingParams，但仍可被本次请求的 samplingParams 覆盖。
+	 */
 	samplingParamsByThinkingLevel?: SamplingParamsByThinkingLevel;
 	/** 兼容xx协议的兼容性配置，如果未设置，则自动从baseUrl检测 */
 	compat?: TApi extends "openai-completions"
@@ -179,6 +206,25 @@ export interface Model<TApi extends Api> extends BaseModel<TApi> {
 						? MistralConversationsCompat
 						: never;
 }
+
+export interface ImageModel<TApi extends ImageApi> extends BaseModel<TApi> {
+	type: "image";
+	output: ("text" | "image")[];
+}
+
+export interface ClassifierModel<TApi extends ClassifierApi> extends BaseModel<TApi> {
+	type: "classifier";
+	contextWindow: number;
+}
+
+export interface ModelTypeMap {
+	chat: Model<Api>;
+	image: ImageModel<ImageApi>;
+	classifier: ClassifierModel<ClassifierApi>;
+}
+
+export type ModelType = keyof ModelTypeMap;
+export type AnyModel = ModelTypeMap[ModelType];
 
 /** OpenAI grammar variants for constrained sampling. */
 export type GrammarFormat = "openai_lark" | "openai_regex";
@@ -620,3 +666,30 @@ export interface SimpleStreamOptions extends StreamOptions {
 	/** Custom token budgets for thinking levels (token-based providers only) */
 	thinkingBudgets?: ThinkingBudgets;
 }
+
+export interface DeferredFetchOptions extends ProviderRequestOptions<Model<Api>> {
+	wait?: number;
+}
+
+export type DeferredCancelOptions = ProviderRequestOptions<Model<Api>>;
+
+export interface ProviderStreams {
+	stream(model: Model<Api>, context: TranscriptContext, options?: StreamOptions): AssistantMessageEventStream;
+	streamSimple(
+		model: Model<Api>,
+		context: TranscriptContext,
+		options?: SimpleStreamOptions,
+	): AssistantMessageEventStream;
+	fetchDeferred?(
+		model: Model<Api>,
+		handle: DeferredHandle,
+		options?: DeferredFetchOptions,
+	): AssistantMessageEventStream;
+	cancelDeferred?(model: Model<Api>, handle: DeferredHandle, options?: DeferredCancelOptions): Promise<void>;
+}
+
+export type StreamFunction<TApi extends Api = Api, TOptions extends StreamOptions = StreamOptions> = (
+	model: Model<TApi>,
+	context: TranscriptContext,
+	options?: TOptions,
+) => AssistantMessageEventStream;

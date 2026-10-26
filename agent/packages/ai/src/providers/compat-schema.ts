@@ -11,11 +11,7 @@ export const SessionAffinityFormatSchema = sessionAffinityFormat({
 
 function thinkingTokenBudgetField(options?: TSchemaOptions) {
 	return Type.Union(
-		[
-			Type.Literal("thinking_token_budget"),
-			Type.Literal("thinking_budget"),
-			Type.Literal("thinking_budget_tokens"),
-		],
+		[Type.Literal("thinking_token_budget"), Type.Literal("thinking_budget"), Type.Literal("thinking_budget_tokens")],
 		options,
 	);
 }
@@ -99,9 +95,7 @@ export const OpenRouterRoutingSchema = Type.Object(
 					Type.String(),
 					Type.Object({
 						by: Type.Optional(
-							Type.String({
-								description: 'The sorting metric, such as "price", "throughput", or "latency".',
-							}),
+							Type.String({ description: 'The sorting metric, such as "price", "throughput", or "latency".' }),
 						),
 						partition: Type.Optional(
 							Type.Union([Type.String(), Type.Null()], {
@@ -124,13 +118,9 @@ export const OpenRouterRoutingSchema = Type.Object(
 						Type.Union([Type.Number(), Type.String()], { description: "Price per million prompt tokens." }),
 					),
 					completion: Type.Optional(
-						Type.Union([Type.Number(), Type.String()], {
-							description: "Price per million completion tokens.",
-						}),
+						Type.Union([Type.Number(), Type.String()], { description: "Price per million completion tokens." }),
 					),
-					image: Type.Optional(
-						Type.Union([Type.Number(), Type.String()], { description: "Price per image." }),
-					),
+					image: Type.Optional(Type.Union([Type.Number(), Type.String()], { description: "Price per image." })),
 					audio: Type.Optional(
 						Type.Union([Type.Number(), Type.String()], { description: "Price per audio unit." }),
 					),
@@ -231,9 +221,7 @@ export const OpenAICompletionsCompatSchema = Type.Object(
 			}),
 		),
 		requiresToolResultName: Type.Optional(
-			Type.Boolean({
-				description: "Whether tool results require the name field. Default: auto-detected from URL.",
-			}),
+			Type.Boolean({ description: "Whether tool results require the name field. Default: auto-detected from URL." }),
 		),
 		requiresAssistantAfterToolResult: Type.Optional(
 			Type.Boolean({
@@ -398,15 +386,13 @@ export const OpenAIResponsesCompatSchema = Type.Object(
 		),
 		supportsToolSearch: Type.Optional(
 			Type.Boolean({
-				description:
-					"Whether the model supports client-executed tool search for transcript-anchored additions.",
+				description: "Whether the model supports client-executed tool search for transcript-anchored additions.",
 				default: false,
 			}),
 		),
 		supportsExplicitPromptCacheMode: Type.Optional(
 			Type.Boolean({
-				description:
-					"Whether the model accepts prompt_cache_options. Older OpenAI models reject the parameter.",
+				description: "Whether the model accepts prompt_cache_options. Older OpenAI models reject the parameter.",
 				default: false,
 			}),
 		),

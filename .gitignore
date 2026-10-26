@@ -11,6 +11,8 @@ agent/packages/*/dist/
 
 # 本机会话
 data/
+!agent/packages/ai/src/providers/data/
+!agent/packages/ai/src/providers/data/deepseek.json
 
 # IDE
 .idea/

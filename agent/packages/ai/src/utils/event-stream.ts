@@ -1,4 +1,4 @@
-import type { AssistantMessageEvent, AssistantMessage } from "../types.ts";
+import type { AssistantMessage, AssistantMessageEvent } from "../types.ts";
 
 class FifoQueue<T> {
 	private incoming: T[] = [];
@@ -24,13 +24,13 @@ class FifoQueue<T> {
 
 // Generic event stream class for async iteration
 export class EventStream<T, R = T> implements AsyncIterable<T> {
-	private queue = new FifoQueue<T>(); // event队列
-	private waiting = new FifoQueue<(value: IteratorResult<T>) => void>(); // 等待的队列
-	protected done = false; // 是否完成
-	private finalResultPromise: Promise<R>; // 最终结果的promise
-	private resolveFinalResult!: (result: R) => void; // finalResultPromise的resolve，调用完成finalResultPromise
-	private isComplete: (event: T) => boolean; // 判断事件是否完成
-	private extractResult: (event: T) => R; // 提取事件结果
+	private queue = new FifoQueue<T>();
+	private waiting = new FifoQueue<(value: IteratorResult<T>) => void>();
+	protected done = false;
+	private finalResultPromise: Promise<R>;
+	private resolveFinalResult!: (result: R) => void;
+	private isComplete: (event: T) => boolean;
+	private extractResult: (event: T) => R;
 
 	constructor(isComplete: (event: T) => boolean, extractResult: (event: T) => R) {
 		this.isComplete = isComplete;
@@ -93,7 +93,6 @@ export class EventStream<T, R = T> implements AsyncIterable<T> {
  * the result passed to `end()`) gets `durationMs`, measured with a monotonic clock from the stream's creation, unless
  * the message already has one or its `timestamp` predates the stream. A stream that forwards a response which started
  * elsewhere, such as a deferred result fetched later, therefore leaves it untimed.
- * 增加了一点时间监控，用于计算响应时间
  */
 export class AssistantMessageEventStream extends EventStream<AssistantMessageEvent, AssistantMessage> {
 	readonly #startedAt = Date.now();
@@ -128,4 +127,9 @@ export class AssistantMessageEventStream extends EventStream<AssistantMessageEve
 		if (this.done || message.durationMs !== undefined || message.timestamp < this.#startedAt) return;
 		message.durationMs = Math.max(0, Math.round(performance.now() - this.#startedAtMonotonic));
 	}
+}
+
+/** Factory function for AssistantMessageEventStream (for use in extensions) */
+export function createAssistantMessageEventStream(): AssistantMessageEventStream {
+	return new AssistantMessageEventStream();
 }
