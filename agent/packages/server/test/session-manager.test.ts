@@ -5,9 +5,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@apollo/agent";
 
-import { SessionFormatError, SessionManager } from "../src/store/session-manager.ts";
+import { SessionFormatError, SessionManager } from "../src/harness/session/session-manager.ts";
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
 

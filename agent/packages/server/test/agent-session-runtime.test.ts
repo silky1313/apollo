@@ -5,12 +5,12 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
 
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@apollo/agent";
 
-import { AgentSessionRuntime } from "../src/agent/agent-session-runtime.ts";
-import type { TurnRequest, TurnResult } from "../src/agent/agent-session.ts";
+import { AgentSessionRuntime } from "../src/harness/session/agent-session-runtime.ts";
+import type { TurnRequest, TurnResult } from "../src/harness/session/agent-session.ts";
+import { SessionManager } from "../src/harness/session/session-manager.ts";
 import { loadConfig } from "../src/config/config.ts";
-import { SessionManager } from "../src/store/session-manager.ts";
 
 const chatA = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
 const chatB = "7a2d1b3f-4c55-4e2b-af88-1d6b9c3e22a1";
@@ -129,8 +129,7 @@ async function fixture(
 
 test("loads runtime config with defaults and validates numeric overrides", () => {
 	const required = {
-		AI_BASE_URL: "http://ai",
-		AI_MODEL: "model",
+		AI_MODEL: "deepseek-flash",
 		AGENT_SERVER_URL: "http://server",
 		AGENT_INTERNAL_TOKEN: "token",
 		MYSQL_HOST: "mysql",

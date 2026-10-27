@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Agent, AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
+import type { Agent, AgentEvent, AgentMessage } from "@apollo/agent";
 
-import { AgentSession, type StreamEvent } from "../src/agent/agent-session.ts";
-import type { SessionManager } from "../src/store/session-manager.ts";
+import { AgentSession, type StreamEvent } from "../src/harness/session/agent-session.ts";
+import type { SessionManager } from "../src/harness/session/session-manager.ts";
 
 class FakeSessionManager {
 	readonly appended: AgentMessage[] = [];

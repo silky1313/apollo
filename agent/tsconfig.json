@@ -1,16 +1,12 @@
 {
-  "extends": "./tsconfig.base.json",
-  "compilerOptions": {
-    "noEmit": true,
-    "paths": {
-      "@apollo/ai": ["./packages/ai/src/index.ts"],
-      "@apollo/agent": ["./packages/agent/src/index.ts"],
-      "@apollo/telemetry": ["./packages/telemetry/src/index.ts"]
-    }
-  },
-  "include": [
-    "packages/*/src/**/*.ts",
-    "packages/*/test/**/*.ts"
-  ],
-  "exclude": ["**/dist/**"]
+	"extends": "./tsconfig.base.json",
+	"compilerOptions": {
+		"noEmit": true,
+		"paths": {
+			"@apollo/agent": ["./packages/agent/src/index.ts"],
+			"@apollo/telemetry": ["./packages/telemetry/src/index.ts"]
+		}
+	},
+	"include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"],
+	"exclude": ["**/dist/**"]
 }

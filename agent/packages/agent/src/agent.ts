@@ -30,7 +30,7 @@ import {
 	toToolDeclaration,
 	getCurrentSystemPrompt,
 	getCurrentSystemMessage,
-} from "@apollo/ai";
+} from "@earendil-works/pi-ai";
 
 /**
  * Controls how many queued user messages are injected when the agent loop reaches a queue drain point.

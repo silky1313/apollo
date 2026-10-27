@@ -13,7 +13,7 @@ import type {
 	SimpleStreamOptions,
 	AssistantMessageEventStream,
 	AssistantMessage,
-} from "@apollo/ai";
+} from "@earendil-works/pi-ai";
 import type { Static, TSchema } from "typebox";
 
 export type ThinkingLevel = "off" | "minimal" | "low" | "medium" | "high" | "xhigh" | "max";

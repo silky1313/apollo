@@ -1,12 +1,12 @@
 import express from "express";
 
-import { AgentSessionFactory } from "../agent/agent-session-factory.js";
-import { AgentSessionRuntime } from "../agent/agent-session-runtime.js";
 import { AIRuntimeProvider } from "../client/ai.js";
 import { HTTPMainServerClient } from "../client/server.js";
 import { loadConfig } from "../config/config.js";
 import { MySQLChatRepository } from "../dao/chat.js";
 import { createDatabase } from "../dao/database.js";
+import { AgentSessionFactory } from "../harness/session/agent-session-factory.js";
+import { AgentSessionRuntime } from "../harness/session/agent-session-runtime.js";
 import { createChatHandler } from "../handler/chat.js";
 import { errorHandler, notFoundHandler } from "../handler/errors.js";
 import { AuthService } from "../service/auth.js";

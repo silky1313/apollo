@@ -1,4 +1,4 @@
-import type { StreamEvent } from "../agent/agent-session.js";
+import type { StreamEvent } from "../harness/session/agent-session.js";
 
 export function encodeSSE(event: StreamEvent): string {
 	if (event.type === "content") return `data: ${JSON.stringify({ content: event.content })}\n\n`;

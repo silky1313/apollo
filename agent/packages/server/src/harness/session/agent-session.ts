@@ -1,6 +1,6 @@
-import type { Agent, AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
+import type { Agent, AgentEvent, AgentMessage } from "@apollo/agent";
 
-import type { SessionManager } from "../store/session-manager.js";
+import type { SessionManager } from "./session-manager.js";
 
 export type StreamEvent = { type: "content"; content: string } | { type: "error"; error: string } | { type: "done" };
 

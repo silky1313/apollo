@@ -1,7 +1,9 @@
+import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models";
+
 export type AIConfig = {
 	apiKey: string;
 	baseURL: string;
-	model: string;
+	model: keyof typeof DEEPSEEK_MODELS;
 };
 
 export type ServerConfig = {
@@ -42,12 +44,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 	const idleTtlMs = Number(env.AGENT_SESSION_IDLE_TTL_MS || 1_800_000);
 	const maxIdle = Number(env.AGENT_SESSION_MAX_IDLE || 100);
 	const sweepIntervalMs = Number(env.AGENT_SESSION_SWEEP_INTERVAL_MS || 60_000);
+	const aiModel = env.AI_MODEL?.trim() ?? "";
+	if (aiModel === "") throw new Error("AI_MODEL is not set");
+	if (!isDeepSeekModel(aiModel)) throw new Error(`Unknown DeepSeek model: ${aiModel}`);
 	const config: Config = {
 		port: Number.isInteger(port) && port > 0 ? port : 3001,
 		ai: {
 			apiKey: env.AI_API_KEY ?? "",
 			baseURL: (env.AI_BASE_URL ?? "").replace(/\/$/, ""),
-			model: env.AI_MODEL ?? "",
+			model: aiModel,
 		},
 		server: {
 			url: (env.AGENT_SERVER_URL ?? "").replace(/\/$/, ""),
@@ -69,12 +74,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 			password: env.MYSQL_PASSWORD ?? "",
 		},
 	};
-	if (config.ai.baseURL === "") throw new Error("AI_BASE_URL is not set");
-	if (config.ai.model === "") throw new Error("AI_MODEL is not set");
 	if (config.server.url === "") throw new Error("AGENT_SERVER_URL is not set");
 	if (config.server.token === "") throw new Error("AGENT_INTERNAL_TOKEN is not set");
 	if (config.mysql.host === "") throw new Error("MYSQL_HOST is not set");
 	if (config.mysql.database === "") throw new Error("MYSQL_DATABASE is not set");
 	if (config.mysql.user === "") throw new Error("MYSQL_USER is not set");
 	return config;
+}
+
+function isDeepSeekModel(model: string): model is keyof typeof DEEPSEEK_MODELS {
+	return Object.hasOwn(DEEPSEEK_MODELS, model);
 }

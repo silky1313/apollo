@@ -21,7 +21,7 @@ import {
 	type AssistantMessage,
 	normalizeContext,
 	validateToolArguments,
-} from "@apollo/ai";
+} from "@earendil-works/pi-ai";
 
 export type AgentEventSink = (event: AgentEvent) => Promise<void> | void;
 const NO_CHANGES: ToolStateChanges = { toolsAdded: [], toolsRemoved: [] };

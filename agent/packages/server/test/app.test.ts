@@ -9,11 +9,11 @@ import test from "node:test";
 import express from "express";
 
 import type { Chat, ChatRepository } from "../src/dao/chat.ts";
+import { SessionManager } from "../src/harness/session/session-manager.ts";
 import { createChatHandler } from "../src/handler/chat.ts";
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts";
 import { encodeSSE } from "../src/handler/sse.ts";
 import { ChatService, type Runtime } from "../src/service/chat.ts";
-import { SessionManager } from "../src/store/session-manager.ts";
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
 const otherChatId = "90709c22-f24f-40c0-8e5b-a50cab0ad7dc";

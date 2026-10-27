@@ -1,12 +1,12 @@
-import type { AgentMessage } from "@earendil-works/pi-agent-core";
+import type { AgentMessage } from "@apollo/agent";
 
-import type { SessionClosing } from "../agent/agent-session-runtime.js";
-import type { StreamEvent, TurnRequest, TurnResult } from "../agent/agent-session.js";
 import type { ChatRepository } from "../dao/chat.js";
-import { SessionFormatError, SessionManager } from "../store/session-manager.js";
+import type { SessionClosing } from "../harness/session/agent-session-runtime.js";
+import type { StreamEvent, TurnRequest, TurnResult } from "../harness/session/agent-session.js";
+import { SessionFormatError, SessionManager } from "../harness/session/session-manager.js";
 import { ApplicationError } from "./errors.js";
 
-export type { StreamEvent } from "../agent/agent-session.js";
+export type { StreamEvent } from "../harness/session/agent-session.js";
 
 export interface Runtime {
 	create(userId: number, chatId: string): Promise<unknown>;

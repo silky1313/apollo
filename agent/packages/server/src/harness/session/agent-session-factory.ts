@@ -1,10 +1,10 @@
-import { Agent } from "@earendil-works/pi-agent-core";
+import { Agent } from "@apollo/agent";
 
-import type { RuntimeProvider } from "../client/ai.js";
-import type { MainServerClient } from "../client/server.js";
-import type { SessionManager } from "../store/session-manager.js";
+import type { RuntimeProvider } from "../../client/ai.js";
+import type { MainServerClient } from "../../client/server.js";
 import { AgentSession } from "./agent-session.js";
-import { createMovieTools } from "./tool/index.js";
+import type { SessionManager } from "./session-manager.js";
+import { createMovieTools } from "../tool/index.js";
 
 export class AgentSessionFactory {
 	constructor(

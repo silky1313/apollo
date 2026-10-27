@@ -1,4 +1,4 @@
-import type { AgentTool } from "@earendil-works/pi-agent-core";
+import type { AgentTool } from "@apollo/agent";
 
 import type { MainServerClient } from "../../client/server.js";
 import { createSearchVideosTool } from "./search-videos.js";

@@ -1,8 +1,11 @@
-import type { StreamFn } from "@earendil-works/pi-agent-core";
-import { createModels, createProvider, hasApi, type Model } from "@earendil-works/pi-ai";
-import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completions.lazy";
+import type { StreamFn } from "@apollo/agent";
+import type { Model } from "@earendil-works/pi-ai";
+import { deepseekProvider } from "@earendil-works/pi-ai/providers/deepseek";
+import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models";
 
 import type { AIConfig } from "../config/config.js";
+
+const DEEPSEEK_PROVIDER = deepseekProvider();
 
 export type AIRuntime = {
 	model: Model<"openai-completions">;
@@ -24,46 +27,15 @@ export class AIRuntimeProvider implements RuntimeProvider {
 	}
 }
 
+// TODO: 当前先仅支持deepseek，后续再支持更多模型
 function createRuntime(config: AIConfig): AIRuntime {
-	const providerID = "apollo";
-	const model: Model<"openai-completions"> = {
-		id: config.model,
-		name: config.model,
-		api: "openai-completions",
-		provider: providerID,
-		baseUrl: config.baseURL,
-		reasoning: false,
-		input: ["text"],
-		cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 },
-		contextWindow: 128000,
-		maxTokens: 8192,
-	};
-
-	const models = createModels();
-	models.setProvider(
-		createProvider({
-			id: providerID,
-			baseUrl: config.baseURL,
-			auth: {
-				apiKey: {
-					name: "AI_API_KEY",
-					resolve: async ({ credential }) => {
-						const apiKey = credential?.key;
-						return apiKey ? { auth: { apiKey } } : { auth: {} };
-					},
-				},
-			},
-			models: [model],
-			api: openAICompletionsApi(),
-		}),
-	);
-	const resolved = models.getModel(providerID, config.model);
-	if (!resolved || !hasApi(resolved, "openai-completions")) {
-		throw new Error("model is not configured");
-	}
+	const catalogModel = DEEPSEEK_MODELS[config.model];
+	if (!catalogModel) throw new Error(`Unknown DeepSeek model: ${config.model}`);
+	const model = config.baseURL ? { ...catalogModel, baseUrl: config.baseURL } : catalogModel;
 	return {
-		model: resolved,
-		streamFn: (selected, context, options) => models.streamSimple(selected, context, options),
+		model,
+		// Server 只会注入 DeepSeek Chat Completions 模型，收窄 Agent 的通用 StreamFn。
+		streamFn: DEEPSEEK_PROVIDER.streamSimple as StreamFn,
 		getApiKey: () => config.apiKey || undefined,
 	};
 }
