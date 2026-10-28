@@ -1,5 +1,12 @@
+import type { StreamMessage } from "../service/chat-message.js";
+
+export type ToolUseStatus = "running" | "success" | "error";
+
 export type StreamEvent =
-	| { type: "content"; content: string }
+	| { type: "message_start"; streamId: string; parentId: string | null; createdAt: string }
+	| { type: "message_end"; streamId: string; message: StreamMessage }
+	| { type: "content"; content: string; streamId: string }
+	| { type: "tool"; toolCallId: string; toolName: string; status: ToolUseStatus; streamId: string }
 	| { type: "error"; error: string }
 	| { type: "done"; userMessageId: string; assistantMessageId: string };
 

@@ -1,10 +1,34 @@
 import { useEffect, useRef, useState } from 'react'
 import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
+import { AgentMessage } from '../components/AgentMessage'
+import { groupConversation } from '../components/agent-conversation'
 import { useChatStore } from '../store'
-import type { ChatSummary } from '../types'
+import { failChatStream } from '../store/chat-stream'
+import type { ChatMessage, ChatSummary } from '../types'
 
 function chatTitle(chat: ChatSummary): string {
   return chat.title || '新对话'
+}
+
+function selectChatUrl(id: string | null) {
+  const url = new URL(window.location.href)
+  if (id) url.searchParams.set('chat', id)
+  else url.searchParams.delete('chat')
+  window.history.replaceState(null, '', url)
+}
+
+function MessageBubble({ message, generating = false, showTools = true, showContent = true }: { message: ChatMessage; generating?: boolean; showTools?: boolean; showContent?: boolean }) {
+  return (
+    <div className={`flex ${message.role === 'user' ? 'justify-end' : 'justify-start'}`}>
+      <div className={`max-w-[70%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
+        message.role === 'user'
+          ? 'bg-[var(--accent)] text-white'
+          : 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
+      }`}>
+        <AgentMessage message={message} generating={generating} showTools={showTools} showContent={showContent} />
+      </div>
+    </div>
+  )
 }
 
 export function AgentPage() {
@@ -14,8 +38,7 @@ export function AgentPage() {
   const setChats = useChatStore((s) => s.setChats)
   const open = useChatStore((s) => s.open)
   const addMessage = useChatStore((s) => s.addMessage)
-  const updateLast = useChatStore((s) => s.updateLast)
-  const completeTurn = useChatStore((s) => s.completeTurn)
+  const applyStreamEvent = useChatStore((s) => s.applyStreamEvent)
 
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
@@ -31,51 +54,63 @@ export function AgentPage() {
   }, [messages])
 
   useEffect(() => {
-    const token = ++listGen.current
+    const token = ++gen.current
+    const listToken = ++listGen.current
     let cancelled = false
     fetchChats()
       .then(async (list) => {
-        if (cancelled || listGen.current !== token) return
-        setChats(list)
-        if (!list[0]) return
-        const history = await fetchChat(list[0].id)
-        if (cancelled || listGen.current !== token) return
-        open(list[0].id, history)
+        if (cancelled || gen.current !== token) return
+        if (listGen.current === listToken) setChats(list)
+        const id = new URLSearchParams(window.location.search).get('chat') || useChatStore.getState().currentId || list[0]?.id
+        if (!id) return
+        open(id, [])
+        selectChatUrl(id)
+        const history = await fetchChat(id)
+        if (!cancelled && gen.current === token && useChatStore.getState().currentId === id) open(id, history)
       })
       .catch((err: Error) => {
-        if (!cancelled && listGen.current === token) setError(err.message || '加载对话失败')
+        if (!cancelled && gen.current === token) setError(err.message || '加载对话失败')
       })
       .finally(() => {
-        if (!cancelled) setLoading(false)
+        if (!cancelled && gen.current === token) setLoading(false)
       })
     return () => {
       cancelled = true
       gen.current += 1
+      listGen.current += 1
       abortRef.current?.abort()
     }
   }, [open, setChats])
 
   const openChat = async (id: string) => {
-    if (id === currentId) return
-    gen.current += 1
+    if (id === useChatStore.getState().currentId && !loading) return
+    const token = ++gen.current
     listGen.current += 1
     abortRef.current?.abort()
     setStreaming(false)
+    setLoading(true)
     setError('')
+    open(id, [])
+    selectChatUrl(id)
     try {
       const history = await fetchChat(id)
-      open(id, history)
+      if (gen.current === token && useChatStore.getState().currentId === id) open(id, history)
     } catch (err) {
-      setError((err as Error).message || '加载对话失败')
+      if (gen.current === token) setError((err as Error).message || '加载对话失败')
+    } finally {
+      if (gen.current === token) setLoading(false)
     }
   }
 
   const startNew = () => {
     gen.current += 1
+    listGen.current += 1
     abortRef.current?.abort()
     setStreaming(false)
+    setLoading(false)
     setError('')
     open(null, [])
+    selectChatUrl(null)
   }
 
   const removeChat = async (id: string) => {
@@ -87,105 +122,94 @@ export function AgentPage() {
       if (listGen.current !== token) return
       const list = useChatStore.getState().chats.filter((chat) => chat.id !== id)
       setChats(list)
-      if (currentId !== id) return
-      if (!list[0]) {
-        open(null, [])
-        return
-      }
-      const history = await fetchChat(list[0].id)
-      if (listGen.current !== token) return
-      open(list[0].id, history)
+      if (useChatStore.getState().currentId !== id) return
+      if (list[0]) await openChat(list[0].id)
+      else startNew()
     } catch (err) {
-      setError((err as Error).message || '删除对话失败')
+      if (listGen.current === token) setError((err as Error).message || '删除对话失败')
     }
   }
 
   const handleSend = async () => {
     const msg = input.trim()
-    if (!msg || streaming) return
+    if (!msg || streaming || loading) return
     const my = ++gen.current
     listGen.current += 1
     setInput('')
     setError('')
     setStreaming(true)
-    abortRef.current = new AbortController()
-    let accumulated = ''
-    let id = currentId
+    const controller = new AbortController()
+    const streamIds = new Set<string>()
+    abortRef.current = controller
+    let id = useChatStore.getState().currentId
+    const isCurrent = () => gen.current === my && useChatStore.getState().currentId === id
     try {
       if (!id) {
         const created = await createChat()
+        if (!isCurrent()) return
         id = created.id
         open(id, [])
+        selectChatUrl(id)
         setChats([{ id, title: '', createdAt: '', updatedAt: '' }, ...useChatStore.getState().chats.filter((chat) => chat.id !== id)])
       }
-      const parentId = [...messages].reverse().find((message) => message.id !== null)?.id ?? null
-      const createdAt = new Date().toISOString()
-      addMessage({ id: null, parentId, role: 'user', content: msg, createdAt })
-      addMessage({ id: null, parentId: null, role: 'assistant', content: '', createdAt })
-      const result = await sendChatMessage(id, msg, parentId, (chunk) => {
-        if (gen.current !== my) return
-        accumulated += chunk
-        updateLast(accumulated)
-      }, abortRef.current.signal)
-      if (gen.current === my) {
-        completeTurn(result)
-        if (result.error) throw new Error(result.error)
-      }
+      if (!isCurrent()) return
+      const parentId = useChatStore.getState().messages.findLast((message) => message.id !== null)?.id ?? null
+      addMessage({ id: null, parentId, role: 'user', content: msg, createdAt: new Date().toISOString() })
+      const result = await sendChatMessage(id, msg, parentId, (event) => {
+        if (!isCurrent()) return
+        streamIds.add(event.streamId)
+        applyStreamEvent(event)
+      }, controller.signal)
+      if (isCurrent() && result.error) throw new Error(result.error)
     } catch (err) {
-      if (gen.current !== my) return
-      if (id) {
+      if (!isCurrent()) return
+      const reason = (err as Error).name === 'AbortError' ? 'aborted' : 'error'
+      const message = reason === 'aborted' ? '生成已中断' : (err as Error).message || '发送失败'
+      open(id, failChatStream(useChatStore.getState().messages, streamIds, reason, message))
+      setError(message)
+    } finally {
+      if (isCurrent() && id) {
         try {
           const history = await fetchChat(id)
-          if (gen.current === my) open(id, history)
+          if (isCurrent()) open(id, history)
         } catch {
-          // 刷新失败时保留当前消息，后续重新打开会话会再次从服务端加载。
+          // 加载失败时保留流式消息，不用空历史覆盖当前回复。
         }
       }
-      if ((err as Error).name !== 'AbortError') setError((err as Error).message || '发送失败')
-    } finally {
-      if (gen.current === my) {
+      if (isCurrent()) {
         setStreaming(false)
-        abortRef.current = null
+        if (abortRef.current === controller) abortRef.current = null
         const token = ++listGen.current
         fetchChats()
           .then((list) => {
-            if (listGen.current === token) setChats(list)
+            if (gen.current === my && listGen.current === token) setChats(list)
           })
           .catch(() => {})
       }
     }
   }
 
+  const groups = groupConversation(messages, streaming)
+
   return (
     <div className="flex h-full min-h-0">
       <aside className="flex w-60 shrink-0 flex-col border-r border-black/5 bg-[var(--bg-secondary)]">
         <div className="p-3">
-          <button
-            onClick={startNew}
-            className="w-full rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
-          >
+          <button onClick={startNew} className="w-full rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]">
             新对话
           </button>
         </div>
         <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-3">
           {chats.map((chat) => (
             <div key={chat.id} className="flex items-center gap-1">
-              <button
-                onClick={() => openChat(chat.id)}
-                className={`min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-left text-sm ${
-                  chat.id === currentId
-                    ? 'bg-[var(--bg-tertiary)] text-[var(--accent)]'
-                    : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                }`}
-              >
+              <button onClick={() => openChat(chat.id)} className={`min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-left text-sm ${
+                chat.id === currentId
+                  ? 'bg-[var(--bg-tertiary)] text-[var(--accent)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              }`}>
                 {chatTitle(chat)}
               </button>
-              <button
-                onClick={() => removeChat(chat.id)}
-                disabled={streaming && chat.id === currentId}
-                aria-label="删除对话"
-                className="shrink-0 px-1 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] disabled:opacity-30"
-              >
+              <button onClick={() => removeChat(chat.id)} disabled={streaming && chat.id === currentId} aria-label="删除对话" className="shrink-0 px-1 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] disabled:opacity-30">
                 ×
               </button>
             </div>
@@ -194,51 +218,52 @@ export function AgentPage() {
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col p-6">
-        <h1 className="mb-4 text-2xl font-bold">🎬 AI 电影推荐</h1>
+        <h1 className="mb-4 text-2xl font-bold">AI 电影推荐</h1>
         {error && <p className="mb-3 text-sm text-red-500">{error}</p>}
         <div className="flex-1 space-y-4 overflow-y-auto pb-4">
+          {loading && <p className="text-sm text-[var(--text-secondary)]">正在加载对话…</p>}
           {!loading && messages.length === 0 && (
             <div className="flex h-full items-center justify-center">
-              <div className="text-center">
-                <p className="mb-2 text-4xl">🎬</p>
-                <p className="text-[var(--text-secondary)]">告诉我你的心情或偏好，我来推荐电影</p>
-              </div>
+              <p className="text-[var(--text-secondary)]">告诉我你的心情或偏好，我来推荐电影</p>
             </div>
           )}
-          {messages.map((msg, i) => (
-            <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
-              <div
-                className={`max-w-[70%] rounded-2xl px-4 py-2.5 text-sm leading-relaxed ${
-                  msg.role === 'user'
-                    ? 'bg-[var(--accent)] text-white'
-                    : 'bg-[var(--bg-tertiary)] text-[var(--text-primary)]'
-                }`}
-              >
-                <div className="whitespace-pre-wrap">{msg.content || '...'}</div>
+          {groups.map((group, index) => {
+            const final = group.assistants.at(-1)
+            const process = group.assistants.slice(0, -1)
+            const hasProcess = process.length > 0 || !!final?.tools?.length
+            return (
+              <div key={group.user?.id ?? group.user?.streamId ?? group.assistants[0]?.id ?? group.assistants[0]?.streamId ?? `pending-${index}`} className="space-y-4">
+                {group.user && <MessageBubble message={group.user} />}
+                {group.completed && final ? (
+                  <>
+                    {hasProcess && (
+                      <details className="text-sm text-[var(--text-secondary)]">
+                        <summary className="cursor-pointer py-1">执行过程</summary>
+                        <div className="mt-2 space-y-3">
+                          {process.map((message) => <MessageBubble key={message.id ?? message.streamId} message={message} />)}
+                          {!!final.tools?.length && <MessageBubble message={final} showContent={false} />}
+                        </div>
+                      </details>
+                    )}
+                    <MessageBubble message={final} showTools={false} />
+                  </>
+                ) : group.assistants.map((message) => (
+                  <MessageBubble key={message.id ?? message.streamId} message={message} generating={group.generating} />
+                ))}
               </div>
-            </div>
-          ))}
+            )
+          })}
           <div ref={endRef} />
         </div>
         <div className="flex gap-3 border-t border-black/5 pt-4">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                handleSend()
-              }
-            }}
-            placeholder="想看什么类型的电影？"
-            className="flex-1 rounded-xl border border-black/10 bg-[var(--bg-tertiary)] px-4 py-3 text-sm outline-none transition-colors placeholder:text-[var(--text-secondary)] focus:border-[var(--accent)]"
-          />
-          <button
-            onClick={handleSend}
-            disabled={streaming || !input.trim()}
-            className="rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
-          >
-            {streaming ? '...' : '发送'}
+          <input value={input} onChange={(e) => setInput(e.target.value)} onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault()
+              handleSend()
+            }
+          }} placeholder="想看什么类型的电影？" className="flex-1 rounded-xl border border-black/10 bg-[var(--bg-tertiary)] px-4 py-3 text-sm outline-none transition-colors placeholder:text-[var(--text-secondary)] focus:border-[var(--accent)]" />
+          <button onClick={handleSend} disabled={streaming || loading || !input.trim()} className="rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40">
+            {streaming ? '生成中…' : '发送'}
           </button>
         </div>
       </div>

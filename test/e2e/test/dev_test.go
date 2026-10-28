@@ -43,6 +43,15 @@ func TestMain(m *testing.M) {
 
 func TestDevFeatures(t *testing.T) {
 	client, user := loginTestUser(t, devConfig)
+	seededHistory := make(map[string]fixtureVideo)
+	for _, video := range fixtures.All {
+		if video.DurationSec > 0 {
+			seededHistory[video.Path] = video
+		}
+	}
+	if len(seededHistory) != 16 {
+		t.Fatalf("history fixture count=%d, want 16", len(seededHistory))
+	}
 
 	t.Run("auth", func(t *testing.T) {
 		response := client.get("/api/auth/me")
@@ -118,14 +127,19 @@ func TestDevFeatures(t *testing.T) {
 				resume   float64
 			}{position: record.PositionSec, resume: record.ResumeSec}
 		}
-		if len(byPath) != 16 {
-			t.Errorf("seeded history count=%d, want 16", len(byPath))
-		}
-		if got := byPath[fixtures.GameOfThrones.Path]; got.position != 1500 || got.resume != 1500 {
-			t.Errorf("Game of Thrones history=%+v", got)
-		}
-		if got := byPath[fixtures.Shameless.Path]; got.position != 3600 || got.resume != 0 {
-			t.Errorf("Shameless history=%+v", got)
+		for path, video := range seededHistory {
+			got, ok := byPath[path]
+			if !ok {
+				t.Errorf("missing seeded history %s", path)
+				continue
+			}
+			resume := video.PositionSec
+			if video.Ended || video.PositionSec < 5 {
+				resume = 0
+			}
+			if got.position != video.PositionSec || got.resume != resume {
+				t.Errorf("history %s=%+v, want position=%v resume=%v", path, got, video.PositionSec, resume)
+			}
 		}
 	})
 
@@ -144,8 +158,41 @@ func TestDevFeatures(t *testing.T) {
 			BarelyWatched []map[string]any `json:"barelyWatched"`
 		}
 		response.decode(t, &history)
-		if len(history.Watching) != 6 || len(history.Finished) != 6 || len(history.BarelyWatched) != 4 {
-			t.Fatalf("history tool data=%s", response.body)
+		byPath := make(map[string]string)
+		counts := make(map[string]int)
+		for bucket, records := range map[string][]map[string]any{
+			"watching":      history.Watching,
+			"finished":      history.Finished,
+			"barelyWatched": history.BarelyWatched,
+		} {
+			for _, record := range records {
+				path, _ := record["path"].(string)
+				if _, seeded := seededHistory[path]; !seeded {
+					continue
+				}
+				if previous, duplicate := byPath[path]; duplicate {
+					t.Errorf("duplicate seeded history %s in %s and %s", path, previous, bucket)
+				}
+				byPath[path] = bucket
+				counts[bucket]++
+			}
+		}
+		for path, video := range seededHistory {
+			want := "watching"
+			if video.Ended {
+				want = "finished"
+			} else if video.PositionSec < 30 {
+				want = "barelyWatched"
+			}
+			got, ok := byPath[path]
+			if !ok {
+				t.Errorf("missing seeded tool history %s", path)
+			} else if got != want {
+				t.Errorf("tool history %s bucket=%s, want %s", path, got, want)
+			}
+		}
+		if counts["watching"] != 6 || counts["finished"] != 6 || counts["barelyWatched"] != 4 {
+			t.Errorf("seeded history tool counts=%v, want watching=6 finished=6 barelyWatched=4", counts)
 		}
 
 		for _, keyword := range []string{"星际穿越", "奥本海默", "真探", "盗梦空间", "千与千寻"} {

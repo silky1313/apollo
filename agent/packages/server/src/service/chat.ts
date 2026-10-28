@@ -1,10 +1,12 @@
-import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
+import type { ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
 import type { AgentClosing } from "../harness/agent-job-manager.js";
 import type { AgentRequestInput, AgentRequestResult, StreamEvent } from "../harness/agent-request-queue.js";
+import { visibleMessages, type VisibleMessage } from "./chat-message.js";
 import { ApplicationError } from "./errors.js";
 
 export type { StreamEvent } from "../harness/agent-request-queue.js";
+export type { ToolUse, VisibleMessage } from "./chat-message.js";
 
 export interface AgentJobs {
 	submit(request: AgentRequestInput): Promise<AgentRequestResult>;
@@ -16,14 +18,6 @@ export type ChatSummary = {
 	title: string;
 	createdAt: Date;
 	updatedAt: Date;
-};
-
-export type VisibleMessage = {
-	id: string;
-	parentId: string | null;
-	role: "user" | "assistant";
-	content: string;
-	createdAt: Date;
 };
 
 export class ChatService {
@@ -76,42 +70,4 @@ export class ChatService {
 	): Promise<void> {
 		await this.jobs.submit({ userId, chatId, content, parentId, ready, emit, signal });
 	}
-}
-
-function visibleMessages(messages: ChatMessage[]): VisibleMessage[] {
-	const out: VisibleMessage[] = [];
-	const nearestVisible = new Map<string, string | null>();
-	for (const message of messages) {
-		const parentId = message.parentId === null ? null : nearestVisible.get(message.parentId);
-		if (parentId === undefined) throw new Error(`chat message ${message.id} has an invalid parent`);
-
-		const payload = message.payload;
-		const content = textOf(payload.content);
-		const visible = payload.role === "user" || (payload.role === "assistant" && content !== "");
-		if (!visible) {
-			nearestVisible.set(message.id, parentId);
-			continue;
-		}
-		out.push({
-			id: message.id,
-			parentId,
-			role: payload.role,
-			content,
-			createdAt: message.createdAt,
-		});
-		nearestVisible.set(message.id, message.id);
-	}
-	return out;
-}
-
-function textOf(content: unknown): string {
-	if (typeof content === "string") return content;
-	if (!Array.isArray(content)) return "";
-	return content
-		.map((part) => {
-			if (!part || typeof part !== "object") return "";
-			const block = part as { type?: unknown; text?: unknown };
-			return block.type === "text" && typeof block.text === "string" ? block.text : "";
-		})
-		.join("");
 }

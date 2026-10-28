@@ -34,7 +34,7 @@ func newMediaFixtures(cfg testConfig) mediaFixtures {
 		{Category: "美剧", Name: "权力的游戏.S01E01.mp4", PositionSec: 1500, DurationSec: 3600},
 		{Category: "美剧", Name: "无耻之徒.S01E01.mp4", PositionSec: 3600, DurationSec: 3600, Ended: true},
 		{Category: "美剧", Name: "绝命毒师.S01E01.mp4", PositionSec: 10, DurationSec: 3600},
-		{Category: "美剧", Name: "真探.S01E01.mp4"},
+		{Category: "美剧", Name: "真探.S01E01.mp4", DurationSec: 3600},
 		{Category: "美剧", Name: "苍穹浩瀚.S01E01.mp4", PositionSec: 1800, DurationSec: 3600},
 		{Category: "美剧", Name: "西部世界.S01E01.mp4"},
 		{Category: "诺兰", Name: "盗梦空间.2010.mp4", PositionSec: 8880, DurationSec: 8880, Ended: true},

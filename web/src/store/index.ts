@@ -1,5 +1,6 @@
 import { create } from 'zustand'
-import type { ChatMessage, ChatSummary, ChatTurnResult, NavSection, User } from '../types'
+import type { ChatMessage, ChatStreamEvent, ChatSummary, NavSection, User } from '../types'
+import { applyChatStreamEvent } from './chat-stream'
 
 interface ChatState {
   chats: ChatSummary[]
@@ -8,8 +9,7 @@ interface ChatState {
   setChats: (chats: ChatSummary[]) => void
   open: (id: string | null, messages: ChatMessage[]) => void
   addMessage: (msg: ChatMessage) => void
-  updateLast: (content: string) => void
-  completeTurn: (result: ChatTurnResult) => void
+  applyStreamEvent: (event: ChatStreamEvent) => void
   reset: () => void
 }
 
@@ -20,27 +20,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setChats: (chats) => set({ chats }),
   open: (id, messages) => set({ currentId: id, messages }),
   addMessage: (msg) => set({ messages: [...get().messages, msg] }),
-  updateLast: (content) => {
-    const messages = [...get().messages]
-    const last = messages[messages.length - 1]
-    if (last?.role === 'assistant') {
-      messages[messages.length - 1] = { ...last, content }
-      set({ messages })
-    }
-  },
-  completeTurn: ({ userMessageId, assistantMessageId }) => {
-    const messages = [...get().messages]
-    const assistant = messages.at(-1)
-    const user = messages.at(-2)
-    if (user?.role !== 'user' || assistant?.role !== 'assistant') return
-    messages[messages.length - 2] = { ...user, id: userMessageId }
-    messages[messages.length - 1] = {
-      ...assistant,
-      id: assistantMessageId,
-      parentId: userMessageId,
-    }
-    set({ messages })
-  },
+  applyStreamEvent: (event) => set((state) => ({ messages: applyChatStreamEvent(state.messages, event) })),
   reset: () => set({ chats: [], currentId: null, messages: [] }),
 }))
 

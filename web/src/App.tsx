@@ -21,6 +21,7 @@ export default function App() {
 
   useEffect(() => {
     if (status !== 'authed') setVideoPath(null)
+    else if (new URLSearchParams(window.location.search).has('chat')) useNavStore.getState().setSection('agent')
   }, [status])
 
   if (status === 'loading') {

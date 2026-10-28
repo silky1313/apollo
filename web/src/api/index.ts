@@ -1,6 +1,7 @@
 import type {
   FileItem,
   ChatMessage,
+  ChatStreamEvent,
   ChatSummary,
   ChatTurnResult,
   User,
@@ -129,7 +130,7 @@ export async function sendChatMessage(
   id: string,
   content: string,
   parentId: string | null,
-  onChunk: (text: string) => void,
+  onEvent: (event: ChatStreamEvent) => void,
   signal?: AbortSignal,
 ): Promise<ChatTurnResult> {
   const res = await request(`/api/agent/chats/${id}/messages`, {
@@ -147,19 +148,16 @@ export async function sendChatMessage(
   let buffer = ''
   let streamError: string | undefined
 
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) break
+  try {
+    while (true) {
+      const { done, value } = await reader.read()
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
+      const lines = buffer.split('\n')
+      buffer = done ? '' : lines.pop() || ''
 
-    buffer += decoder.decode(value, { stream: true })
-    const lines = buffer.split('\n')
-    buffer = lines.pop() || ''
-
-    for (const line of lines) {
-      if (!line.startsWith('data: ')) continue
-      const data = line.slice(6)
-      try {
-        const parsed = JSON.parse(data)
+      for (const line of lines) {
+        if (!line.startsWith('data:')) continue
+        const parsed = JSON.parse(line.slice(5).trim())
         if (typeof parsed.error === 'string') {
           streamError = parsed.error
           continue
@@ -175,17 +173,37 @@ export async function sendChatMessage(
             error: streamError,
           }
         }
-        const text = parsed.content || parsed.choices?.[0]?.delta?.content || ''
-        if (text) onChunk(text)
-      } catch (err) {
-        if (err instanceof SyntaxError) {
-          if (data.trim()) onChunk(data)
-          continue
+        if (typeof parsed.streamId !== 'string') continue
+        if (
+          parsed.type === 'message_start' &&
+          (parsed.parentId === null || typeof parsed.parentId === 'string') &&
+          typeof parsed.createdAt === 'string'
+        ) {
+          onEvent({ type: 'message_start', streamId: parsed.streamId, parentId: parsed.parentId, createdAt: parsed.createdAt })
+        } else if (
+          parsed.type === 'message_end' && parsed.message &&
+          typeof parsed.message.id === 'string' &&
+          (parsed.message.parentId === null || typeof parsed.message.parentId === 'string') &&
+          (parsed.message.role === 'user' || parsed.message.role === 'assistant') &&
+          typeof parsed.message.content === 'string' &&
+          typeof parsed.message.createdAt === 'string'
+        ) {
+          onEvent({ type: 'message_end', streamId: parsed.streamId, message: parsed.message })
+        } else if (
+          parsed.tool && typeof parsed.tool.id === 'string' &&
+          typeof parsed.tool.name === 'string' &&
+          ['running', 'success', 'error'].includes(parsed.tool.status)
+        ) {
+          onEvent({ type: 'tool', streamId: parsed.streamId, tool: parsed.tool })
+        } else if (typeof parsed.content === 'string') {
+          onEvent({ type: 'content', streamId: parsed.streamId, content: parsed.content })
         }
-        throw err
       }
+      if (done) break
     }
+    throw new Error(streamError || '响应未正常结束')
+  } finally {
+    await reader.cancel().catch(() => {})
+    reader.releaseLock()
   }
-  if (streamError) throw new Error(streamError)
-  throw new Error('响应未正常结束')
 }

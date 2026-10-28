@@ -31,8 +31,8 @@ make e2e-dev
 
 1. 调用 `get_watch_history`；
 2. 调用 `search_videos` 搜索银翼杀手 2049、敦刻尔克、西部世界和幽灵公主；
-3. 根据工具结果给出推荐。
+3. 根据工具结果给出 Markdown 推荐。
 
-SSE 不包含工具事件，因此测试读取 `chat_messages.payload`，确认两个 tool 都实际执行且返回非空数据；推荐文案会输出到 `go test -v` 日志并保留在对话中。
+测试断言 SSE 工具生命周期、历史 API 中持久化的工具状态和 Markdown 原文，并读取 `chat_messages.payload` 确认两个 tool 都实际执行且返回非空数据。推荐文案会输出到 `go test -v` 日志并保留在对话中。
 
 模型文案不稳定，测试不固定推荐片名，只验证工具调用、工具数据、最终回复和消息持久化。设置 `E2E_AGENT=0` 可跳过真实 Agent 测试。
