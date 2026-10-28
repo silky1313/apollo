@@ -29,7 +29,7 @@ export class MySQLChatMessageRepository implements ChatMessageRepository {
 			.where("userId", "=", userId)
 			.where("chatId", "=", chatId)
 			.where("deletedAt", "is", null)
-			.orderBy("id", "asc")
+			.orderBy("chatMessages.id", "asc")
 			.execute();
 	}
 

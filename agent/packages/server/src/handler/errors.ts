@@ -47,6 +47,9 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
 		next(error);
 		return;
 	}
+	if (!(error instanceof ApplicationError)) {
+		console.error(`${req.method} ${req.path} failed`, error);
+	}
 	const normalized = normalizeError(error);
 	res.status(statuses[normalized.code]).json({
 		code: normalized.code,

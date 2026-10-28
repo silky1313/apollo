@@ -1,0 +1,38 @@
+# Dev E2E
+
+每次清空并重建当前 dev 环境，导入 `test/testdata` 的固定数据后执行测试。测试结束不清理，便于手动检查。
+
+## 运行
+
+```bash
+make e2e-dev
+```
+
+执行顺序：
+
+1. 删除 dev 容器和数据库卷；
+2. 从当前代码重建全部服务；
+3. 将 `test/testdata/media` 挂载为「电影」片库；
+4. 导入 `test/testdata/fixtures.sql`；
+5. 执行功能和真实 Agent 测试。
+
+## 固定数据
+
+- 账号：`apollo_e2e_dev` / `password123`，ID 为 1
+- 媒体：`test/testdata/media`，共 25 部，分为科幻、历史、美剧、诺兰、宫崎骏
+- 观看记录：6 部在看、6 部已看完、4 部点开未看
+- 未观看候选：银翼杀手 2049、敦刻尔克、西部世界、幽灵公主等
+
+测试结束后可访问 `http://localhost:5173` 手动检查。再次运行会先删除上一次的全部 dev 数据。
+
+## Agent 对话测试
+
+`TestAgentRecommendation` 调用真实模型，会产生 API 费用。测试明确要求 Agent：
+
+1. 调用 `get_watch_history`；
+2. 调用 `search_videos` 搜索银翼杀手 2049、敦刻尔克、西部世界和幽灵公主；
+3. 根据工具结果给出推荐。
+
+SSE 不包含工具事件，因此测试读取 `chat_messages.payload`，确认两个 tool 都实际执行且返回非空数据；推荐文案会输出到 `go test -v` 日志并保留在对话中。
+
+模型文案不稳定，测试不固定推荐片名，只验证工具调用、工具数据、最终回复和消息持久化。设置 `E2E_AGENT=0` 可跳过真实 Agent 测试。
