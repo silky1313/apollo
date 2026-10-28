@@ -7,7 +7,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/user"
+	"github.com/silky/apollo/server/internal/service"
 )
 
 type registerRequest struct {
@@ -65,7 +65,7 @@ func (h *Handler) Logout(c *gin.Context) {
 
 func (h *Handler) Me(c *gin.Context) {
 	u, err := h.users.Get(c.Request.Context(), auth.UserID(c))
-	if errors.Is(err, user.ErrNotFound) {
+	if errors.Is(err, service.ErrUserNotFound) {
 		// token 有效但账号已删除，清掉 cookie 让前端回到登录页。
 		auth.ClearCookie(c)
 		mid.Fail(c, auth.ErrUnauthorized.Wrap(err))
@@ -81,7 +81,7 @@ func (h *Handler) Me(c *gin.Context) {
 func (h *Handler) VerifyAuth(c *gin.Context) {
 	userID := auth.UserID(c)
 	if _, err := h.users.Get(c.Request.Context(), userID); err != nil {
-		if errors.Is(err, user.ErrNotFound) {
+		if errors.Is(err, service.ErrUserNotFound) {
 			mid.Fail(c, auth.ErrUnauthorized.Wrap(err))
 			return
 		}
@@ -91,7 +91,7 @@ func (h *Handler) VerifyAuth(c *gin.Context) {
 	c.JSON(http.StatusOK, verifyAuthResponse{UserID: userID})
 }
 
-func (h *Handler) signIn(c *gin.Context, u *user.User) {
+func (h *Handler) signIn(c *gin.Context, u *service.User) {
 	token, err := auth.Generate(h.cfg.Auth.JWTSecret, h.cfg.Auth.JWTTTL, u.ID)
 	if err != nil {
 		mid.Fail(c, err)

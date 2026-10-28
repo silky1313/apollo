@@ -1,4 +1,4 @@
-package auth
+package service
 
 import (
 	"crypto/rand"
@@ -10,7 +10,6 @@ import (
 	"golang.org/x/crypto/argon2"
 )
 
-// Argon2id 参数取 OWASP 推荐的最低配置：19 MiB 内存、2 轮、单线程。
 const (
 	argonMemoryKiB = 19 * 1024
 	argonTime      = 2
@@ -21,8 +20,7 @@ const (
 
 var b64 = base64.RawStdEncoding
 
-// HashPassword 返回 PHC 格式的 Argon2id 哈希：$argon2id$v=19$m=..,t=..,p=..$salt$key。
-func HashPassword(password string) (string, error) {
+func hashPassword(password string) (string, error) {
 	salt := make([]byte, argonSaltLen)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
@@ -32,8 +30,7 @@ func HashPassword(password string) (string, error) {
 		argon2.Version, argonMemoryKiB, argonTime, argonThreads, b64.EncodeToString(salt), b64.EncodeToString(key)), nil
 }
 
-// CheckPassword 按哈希里记录的参数重算并比对，调整参数后旧哈希仍可校验。
-func CheckPassword(hash, password string) bool {
+func checkPassword(hash, password string) bool {
 	parts := strings.Split(hash, "$")
 	if len(parts) != 6 || parts[1] != "argon2id" {
 		return false

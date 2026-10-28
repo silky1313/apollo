@@ -5,16 +5,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/auth"
-	"github.com/silky/apollo/server/internal/history"
 	"github.com/silky/apollo/server/internal/http/mid"
+	"github.com/silky/apollo/server/internal/service"
 )
 
 type playbackResponse struct {
-	history.Record
+	service.Record
 	ResumeSec float64 `json:"resumeSec"`
 }
 
-func newPlaybackResponse(rec *history.Record) playbackResponse {
+func newPlaybackResponse(rec *service.Record) playbackResponse {
 	return playbackResponse{Record: *rec, ResumeSec: rec.ResumeSec()}
 }
 

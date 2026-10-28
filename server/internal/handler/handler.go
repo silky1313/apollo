@@ -6,59 +6,42 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/config"
-	"github.com/silky/apollo/server/internal/history"
 	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/user"
+	"github.com/silky/apollo/server/internal/service"
 )
 
-type userService interface {
-	Register(context.Context, string, string) (*user.User, error)
-	Login(context.Context, string, string) (*user.User, error)
-	Get(context.Context, uint64) (*user.User, error)
+type UserService interface {
+	Register(context.Context, string, string) (*service.User, error)
+	Login(context.Context, string, string) (*service.User, error)
+	Get(context.Context, uint64) (*service.User, error)
+}
+
+type HistoryService interface {
+	Open(context.Context, uint64, string) (*service.Record, error)
+	SaveProgress(context.Context, uint64, string, float64, float64, bool) error
+	Get(context.Context, uint64, string) (*service.Record, error)
+	List(context.Context, uint64) ([]service.Record, error)
+	AgentHistory(context.Context, uint64) (service.AgentHistory, error)
+}
+
+type MediaService interface {
+	ListVideos(string) ([]service.FileInfo, error)
+	OpenVideo(string) (*service.OpenedMedia, error)
+	ReadSubtitle(string) (*service.Subtitle, error)
+	SearchVideos(string, int) ([]service.VideoHit, error)
 }
 
 type Handler struct {
 	cfg     *config.Config
-	users   userService
-	history *history.Service
+	users   UserService
+	history HistoryService
+	media   MediaService
 }
 
-func New(cfg *config.Config, users userService, hist *history.Service) *Handler {
-	return &Handler{cfg: cfg, users: users, history: hist}
-}
-
-func (h *Handler) RegisterRoutes(r *gin.Engine) {
-	r.NoRoute(mid.NotFound)
-	r.NoMethod(mid.MethodNotAllowed)
-
-	api := r.Group("/api")
-
-	api.POST("/auth/register", h.Register)
-	api.POST("/auth/login", h.Login)
-	api.POST("/auth/logout", h.Logout)
-
-	protected := api.Group("", auth.Require(h.cfg.Auth.JWTSecret))
-	{
-		protected.GET("/auth/me", h.Me)
-
-		protected.GET("/config", h.GetConfig)
-
-		protected.GET("/videos", h.ListVideos)
-		protected.GET("/videos/stream", h.StreamVideo)
-		protected.GET("/videos/subtitle", h.GetSubtitle)
-
-		protected.GET("/videos/history", h.GetHistory)
-		protected.POST("/videos/history/open", h.OpenVideo)
-		protected.POST("/videos/history/progress", h.SaveProgress)
-	}
-
-	internal := r.Group("/internal", requireAgentToken(h.cfg.Agent.Token))
-	internal.POST("/auth/verify", auth.Require(h.cfg.Auth.JWTSecret), h.VerifyAuth)
-	internal.GET("/agent/videos/search", h.SearchAgentVideos)
-	internal.GET("/agent/history", h.AgentHistory)
+func New(cfg *config.Config, users UserService, history HistoryService, media MediaService) *Handler {
+	return &Handler{cfg: cfg, users: users, history: history, media: media}
 }
 
 func bindJSON(c *gin.Context, req any) bool {

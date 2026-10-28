@@ -4,15 +4,12 @@ import (
 	"fmt"
 	"io"
 	"net/http"
-	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/scanner"
 )
 
 type pathQuery struct {
@@ -20,95 +17,29 @@ type pathQuery struct {
 }
 
 func (h *Handler) ListVideos(c *gin.Context) {
-	h.listMedia(c, h.cfg.Video.Folders, scanner.FileTypeVideo)
-}
-
-func (h *Handler) listMedia(c *gin.Context, folders []config.FolderConfig, fileType scanner.FileType) {
-	queryPath := c.Query("path")
-
-	// No path => return folder list (collections)
-	if queryPath == "" {
-		var items []scanner.FileInfo
-		for _, f := range folders {
-			items = append(items, scanner.FileInfo{
-				Name:         f.Name,
-				Path:         f.Name,
-				IsDir:        true,
-				IsCollection: true,
-			})
-		}
-		c.JSON(http.StatusOK, items)
-		return
-	}
-
-	baseDir, subPath, err := scanner.Resolve(folders, queryPath)
+	files, err := h.media.ListVideos(c.Query("path"))
 	if err != nil {
 		mid.Fail(c, err)
 		return
 	}
-
-	if _, err := scanner.WithinDir(baseDir, subPath); err != nil {
-		mid.Fail(c, err)
-		return
-	}
-
-	files, err := scanner.ScanDir(baseDir, subPath, fileType)
-	if err != nil {
-		mid.Fail(c, err)
-		return
-	}
-
-	// Prefix paths with folder name for the frontend
-	folderName := strings.SplitN(queryPath, "/", 2)[0]
-	for i := range files {
-		files[i].Path = folderName + "/" + files[i].Path
-	}
-
 	c.JSON(http.StatusOK, files)
 }
 
 func (h *Handler) StreamVideo(c *gin.Context) {
-	h.streamMedia(c, h.cfg.Video.Folders)
-}
-
-func (h *Handler) streamMedia(c *gin.Context, folders []config.FolderConfig) {
 	var q pathQuery
 	if !bindQuery(c, &q) {
 		return
 	}
 
-	baseDir, subPath, err := scanner.Resolve(folders, q.Path)
+	media, err := h.media.OpenVideo(q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
 	}
+	defer media.Reader.Close()
 
-	fullPath, err := scanner.WithinDir(baseDir, subPath)
-	if err != nil {
-		mid.Fail(c, err)
-		return
-	}
-
-	if !scanner.IsVideoFile(fullPath) {
-		mid.Fail(c, scanner.ErrNotVideo)
-		return
-	}
-
-	file, err := os.Open(fullPath)
-	if err != nil {
-		mid.Fail(c, scanner.ErrFileNotFound.Wrap(err))
-		return
-	}
-	defer file.Close()
-
-	stat, err := file.Stat()
-	if err != nil {
-		mid.Fail(c, err)
-		return
-	}
-
-	fileSize := stat.Size()
-	contentType := detectContentType(fullPath)
+	fileSize := media.Size
+	contentType := detectContentType(media.Path)
 
 	rangeHeader := c.GetHeader("Range")
 	if rangeHeader == "" {
@@ -116,7 +47,7 @@ func (h *Handler) streamMedia(c *gin.Context, folders []config.FolderConfig) {
 		c.Header("Content-Length", strconv.FormatInt(fileSize, 10))
 		c.Header("Accept-Ranges", "bytes")
 		c.Status(http.StatusOK)
-		io.Copy(c.Writer, file)
+		_, _ = io.Copy(c.Writer, media.Reader)
 		return
 	}
 
@@ -148,7 +79,10 @@ func (h *Handler) streamMedia(c *gin.Context, folders []config.FolderConfig) {
 
 	contentLength := end - start + 1
 
-	file.Seek(start, io.SeekStart)
+	if _, err := media.Reader.Seek(start, io.SeekStart); err != nil {
+		mid.Fail(c, err)
+		return
+	}
 
 	c.Header("Content-Type", contentType)
 	c.Header("Content-Length", strconv.FormatInt(contentLength, 10))
@@ -156,7 +90,7 @@ func (h *Handler) streamMedia(c *gin.Context, folders []config.FolderConfig) {
 	c.Header("Accept-Ranges", "bytes")
 	c.Status(http.StatusPartialContent)
 
-	io.CopyN(c.Writer, file, contentLength)
+	_, _ = io.CopyN(c.Writer, media.Reader, contentLength)
 }
 
 func (h *Handler) GetSubtitle(c *gin.Context) {
@@ -165,39 +99,22 @@ func (h *Handler) GetSubtitle(c *gin.Context) {
 		return
 	}
 
-	baseDir, subPath, err := scanner.Resolve(h.cfg.Video.Folders, q.Path)
+	subtitle, err := h.media.ReadSubtitle(q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
 	}
 
-	fullPath, err := scanner.WithinDir(baseDir, subPath)
-	if err != nil {
-		mid.Fail(c, err)
-		return
-	}
-
-	if !scanner.IsSubtitleFile(fullPath) {
-		mid.Fail(c, scanner.ErrNotSubtitle)
-		return
-	}
-
-	data, err := os.ReadFile(fullPath)
-	if err != nil {
-		mid.Fail(c, scanner.ErrFileNotFound.Wrap(err))
-		return
-	}
-
-	ext := strings.ToLower(filepath.Ext(fullPath))
+	ext := strings.ToLower(filepath.Ext(subtitle.Path))
 	switch ext {
 	case ".vtt":
-		c.Data(http.StatusOK, "text/vtt; charset=utf-8", data)
+		c.Data(http.StatusOK, "text/vtt; charset=utf-8", subtitle.Data)
 	case ".srt":
-		c.Data(http.StatusOK, "application/x-subrip; charset=utf-8", data)
+		c.Data(http.StatusOK, "application/x-subrip; charset=utf-8", subtitle.Data)
 	case ".ass":
-		c.Data(http.StatusOK, "text/x-ssa; charset=utf-8", data)
+		c.Data(http.StatusOK, "text/x-ssa; charset=utf-8", subtitle.Data)
 	default:
-		c.Data(http.StatusOK, "text/plain; charset=utf-8", data)
+		c.Data(http.StatusOK, "text/plain; charset=utf-8", subtitle.Data)
 	}
 }
 

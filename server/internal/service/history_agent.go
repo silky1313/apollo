@@ -1,4 +1,4 @@
-package history
+package service
 
 import (
 	"context"
@@ -29,15 +29,13 @@ type BarelyItem struct {
 	LastOpened string `json:"lastOpened"`
 }
 
-// AgentHistory 是给推荐工具的三类记录。不在片库里的 path 不出现。
 type AgentHistory struct {
 	Watching      []WatchingItem `json:"watching"`
 	Finished      []FinishedItem `json:"finished"`
 	BarelyWatched []BarelyItem   `json:"barelyWatched"`
 }
 
-// AgentHistory 读取并分类当前用户的记录。读表失败返回错误。
-func (s *Service) AgentHistory(ctx context.Context, userID uint64) (AgentHistory, error) {
+func (s *HistoryService) AgentHistory(ctx context.Context, userID uint64) (AgentHistory, error) {
 	recs, err := s.List(ctx, userID)
 	if err != nil {
 		return AgentHistory{}, err
@@ -45,13 +43,13 @@ func (s *Service) AgentHistory(ctx context.Context, userID uint64) (AgentHistory
 	return s.groupHistory(recs), nil
 }
 
-func (s *Service) groupHistory(recs []Record) AgentHistory {
+func (s *HistoryService) groupHistory(recs []Record) AgentHistory {
 	return classifyRecords(recs, func(path string) bool {
-		return s.checkVideoFile(path) == nil
+		return s.media.ValidateVideo(path) == nil
 	})
 }
 
-func classifyRecords(recs []Record, keep func(path string) bool) AgentHistory {
+func classifyRecords(recs []Record, keep func(string) bool) AgentHistory {
 	out := AgentHistory{
 		Watching:      make([]WatchingItem, 0),
 		Finished:      make([]FinishedItem, 0),
@@ -70,7 +68,9 @@ func classifyRecords(recs []Record, keep func(path string) bool) AgentHistory {
 			}
 		case rec.BarelyWatched():
 			if len(out.BarelyWatched) < maxBarelyInPrompt {
-				out.BarelyWatched = append(out.BarelyWatched, BarelyItem{Path: rec.Path, OpenCount: rec.OpenCount, LastOpened: day})
+				out.BarelyWatched = append(out.BarelyWatched, BarelyItem{
+					Path: rec.Path, OpenCount: rec.OpenCount, LastOpened: day,
+				})
 			}
 		default:
 			if len(out.Watching) < maxWatchingInPrompt {
@@ -86,7 +86,6 @@ func classifyRecords(recs []Record, keep func(path string) bool) AgentHistory {
 	return out
 }
 
-// formatSeconds 把 344 格式化为「5分44秒」。
 func formatSeconds(sec float64) string {
 	total := int(sec)
 	h, m, s := total/3600, total%3600/60, total%60

@@ -4,19 +4,17 @@ import (
 	"testing"
 
 	"github.com/silky/apollo/server/internal/auth"
-	"github.com/silky/apollo/server/internal/history"
 	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/http/i18n"
-	"github.com/silky/apollo/server/internal/scanner"
-	"github.com/silky/apollo/server/internal/user"
+	"github.com/silky/apollo/server/internal/service"
 )
 
 // 拉齐各包的哨兵错误注册后再对照文案表。
 var _ = []*apperr.Error{
-	auth.ErrUnauthorized,
-	user.ErrNotFound, user.ErrUsernameTaken, user.ErrBadCredentials,
-	history.ErrNotFound, history.ErrPositionOutOfRange,
-	scanner.ErrFolderNotFound, scanner.ErrPathForbidden, scanner.ErrNotVideo, scanner.ErrNotSubtitle, scanner.ErrFileNotFound,
+	auth.ErrUnauthorized, auth.ErrAgentUnauthorized,
+	service.ErrUserNotFound, service.ErrUsernameTaken, service.ErrBadCredentials,
+	service.ErrHistoryNotFound, service.ErrPositionOutOfRange,
+	service.ErrFolderNotFound, service.ErrPathForbidden, service.ErrNotVideo, service.ErrNotSubtitle, service.ErrFileNotFound,
 }
 
 func TestCodesHaveTranslations(t *testing.T) {

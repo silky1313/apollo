@@ -1,4 +1,4 @@
-package scanner
+package service
 
 import (
 	"errors"
@@ -18,8 +18,9 @@ func TestSearchVideosRecursive(t *testing.T) {
 	writeVideo(t, filepath.Join(movies, ".hidden", "secret.mp4"), "hidden")
 	writeVideo(t, filepath.Join(movies, ".dot.mp4"), "dot")
 	writeVideo(t, filepath.Join(movies, "note.txt"), "text")
+	media := newTestMedia(movies)
 
-	hits, err := SearchVideos([]config.FolderConfig{{Name: "电影", Path: movies}}, "nested", 20)
+	hits, err := media.SearchVideos("nested", 20)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,12 +29,12 @@ func TestSearchVideosRecursive(t *testing.T) {
 	}
 
 	for _, query := range []string{"secret", "dot", "note", "no-such"} {
-		hits, err = SearchVideos([]config.FolderConfig{{Name: "电影", Path: movies}}, query, 20)
+		hits, err = media.SearchVideos(query, 20)
 		if err != nil || hits == nil || len(hits) != 0 {
 			t.Fatalf("query %s: hits = %#v, err = %v", query, hits, err)
 		}
 	}
-	if _, err := SearchVideos([]config.FolderConfig{{Name: "电影", Path: movies}}, "", 20); !errors.Is(err, apperr.ErrInvalidParams) {
+	if _, err := media.SearchVideos("", 20); !errors.Is(err, apperr.ErrInvalidParams) {
 		t.Fatalf("empty query err = %v", err)
 	}
 }
@@ -44,9 +45,9 @@ func TestSearchVideosLimit(t *testing.T) {
 	for i := 0; i < 31; i++ {
 		writeVideo(t, filepath.Join(movies, filename(i)), "x")
 	}
-	folders := []config.FolderConfig{{Name: "电影", Path: movies}}
+	media := newTestMedia(movies)
 
-	hits, err := SearchVideos(folders, "m", 0)
+	hits, err := media.SearchVideos("m", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -54,7 +55,7 @@ func TestSearchVideosLimit(t *testing.T) {
 		t.Fatalf("default limit hits = %d %+v", len(hits), hits)
 	}
 
-	hits, err = SearchVideos(folders, "m", 2)
+	hits, err = media.SearchVideos("m", 2)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +63,7 @@ func TestSearchVideosLimit(t *testing.T) {
 		t.Fatalf("hits = %+v", hits)
 	}
 
-	hits, err = SearchVideos(folders, "m", 100)
+	hits, err = media.SearchVideos("m", 100)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -87,23 +88,27 @@ func TestSearchVideosStaysInConfiguredDirs(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(movies, "linked-dir")); err != nil {
 		t.Fatal(err)
 	}
+	media := newTestMedia(movies)
 
-	folders := []config.FolderConfig{{Name: "电影", Path: movies}}
 	for _, query := range []string{"secret", "escape", "lost", "linked"} {
-		hits, err := SearchVideos(folders, query, 20)
+		hits, err := media.SearchVideos(query, 20)
 		if err != nil || len(hits) != 0 {
 			t.Fatalf("query %s: hits = %+v, err = %v", query, hits, err)
 		}
 	}
 
-	hits, err := SearchVideos(folders, "keep", 20)
+	hits, err := media.SearchVideos("keep", 20)
 	if err != nil || len(hits) != 1 || hits[0].Path != "电影/keep.mp4" {
 		t.Fatalf("hits = %+v, err = %v", hits, err)
 	}
 
-	if _, err := SearchVideos(folders, outsideFile, 20); !errors.Is(err, ErrPathForbidden) {
+	if _, err := media.SearchVideos(outsideFile, 20); !errors.Is(err, ErrPathForbidden) {
 		t.Fatalf("absolute query err = %v", err)
 	}
+}
+
+func newTestMedia(path string) *MediaService {
+	return NewMediaService([]config.FolderConfig{{Name: "电影", Path: path}})
 }
 
 func writeVideo(t *testing.T, path, body string) {

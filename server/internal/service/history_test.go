@@ -1,4 +1,4 @@
-package history
+package service
 
 import (
 	"errors"
@@ -35,7 +35,6 @@ func TestNormalizeProgress(t *testing.T) {
 }
 
 func TestClassifyRecords(t *testing.T) {
-	// gone 放在正在看的最前；没丢掉的话会占住第一条。
 	recs := []Record{{Path: "gone.mp4", PositionSec: 100, DurationSec: 1000}}
 	for i := 0; i < 51; i++ {
 		recs = append(recs, Record{Path: fmt.Sprintf("done-%02d.mp4", i), PositionSec: 900, DurationSec: 1000, LastOpenedAt: time.Unix(int64(1000-i), 0)})

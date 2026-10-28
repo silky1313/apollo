@@ -1,4 +1,4 @@
-package handler
+package server
 
 import (
 	"context"
@@ -13,9 +13,8 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/silky/apollo/server/internal/auth"
 	"github.com/silky/apollo/server/internal/config"
-	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/scanner"
-	"github.com/silky/apollo/server/internal/user"
+	"github.com/silky/apollo/server/internal/handler"
+	"github.com/silky/apollo/server/internal/service"
 )
 
 func TestInternalAgentRoutes(t *testing.T) {
@@ -24,13 +23,12 @@ func TestInternalAgentRoutes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "keep.mp4"), []byte("abc"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	h := New(&config.Config{
+	cfg := &config.Config{
 		Agent: config.AgentConfig{Token: "secret"},
 		Video: config.MediaConfig{Folders: []config.FolderConfig{{Name: "电影", Path: dir}}},
-	}, nil, nil)
-	r := gin.New()
-	r.Use(mid.Errors())
-	h.RegisterRoutes(r)
+	}
+	media := service.NewMediaService(cfg.Video.Folders)
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, media))
 
 	t.Run("missing token", func(t *testing.T) {
 		expectInternal(t, r, "/internal/agent/videos/search?query=keep", "", http.StatusUnauthorized, "agent.unauthorized")
@@ -39,9 +37,8 @@ func TestInternalAgentRoutes(t *testing.T) {
 		expectInternal(t, r, "/internal/agent/videos/search?query=keep", "nope", http.StatusUnauthorized, "agent.unauthorized")
 	})
 	t.Run("empty configured token", func(t *testing.T) {
-		empty := gin.New()
-		empty.Use(mid.Errors())
-		New(&config.Config{Agent: config.AgentConfig{}}, nil, nil).RegisterRoutes(empty)
+		emptyCfg := &config.Config{}
+		empty := NewRouter(emptyCfg, handler.New(emptyCfg, nil, nil, service.NewMediaService(nil)))
 		req := httptest.NewRequest(http.MethodGet, "/internal/agent/videos/search?query=keep", nil)
 		req.Header.Set("Authorization", "Bearer ")
 		w := httptest.NewRecorder()
@@ -58,7 +55,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
 		}
-		var hits []scanner.VideoHit
+		var hits []service.VideoHit
 		if err := json.Unmarshal(w.Body.Bytes(), &hits); err != nil {
 			t.Fatal(err)
 		}
@@ -72,18 +69,18 @@ func TestInternalAgentRoutes(t *testing.T) {
 }
 
 type stubUsers struct {
-	get func(context.Context, uint64) (*user.User, error)
+	get func(context.Context, uint64) (*service.User, error)
 }
 
-func (s stubUsers) Register(context.Context, string, string) (*user.User, error) {
+func (s stubUsers) Register(context.Context, string, string) (*service.User, error) {
 	panic("unexpected Register call")
 }
 
-func (s stubUsers) Login(context.Context, string, string) (*user.User, error) {
+func (s stubUsers) Login(context.Context, string, string) (*service.User, error) {
 	panic("unexpected Login call")
 }
 
-func (s stubUsers) Get(ctx context.Context, id uint64) (*user.User, error) {
+func (s stubUsers) Get(ctx context.Context, id uint64) (*service.User, error) {
 	return s.get(ctx, id)
 }
 
@@ -99,19 +96,17 @@ func TestInternalAuthVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	newRouter := func(get func(context.Context, uint64) (*user.User, error)) *gin.Engine {
-		r := gin.New()
-		r.Use(mid.Errors())
-		New(&config.Config{
+	newRouter := func(get func(context.Context, uint64) (*service.User, error)) *gin.Engine {
+		cfg := &config.Config{
 			Agent: config.AgentConfig{Token: internalToken},
 			Auth:  config.AuthConfig{JWTSecret: jwtSecret},
-		}, stubUsers{get: get}, nil).RegisterRoutes(r)
-		return r
+		}
+		return NewRouter(cfg, handler.New(cfg, stubUsers{get: get}, nil, nil))
 	}
 
 	t.Run("valid", func(t *testing.T) {
-		r := newRouter(func(_ context.Context, id uint64) (*user.User, error) {
-			return &user.User{ID: id}, nil
+		r := newRouter(func(_ context.Context, id uint64) (*service.User, error) {
+			return &service.User{ID: id}, nil
 		})
 		w := doVerify(r, internalToken, token)
 		if w.Code != http.StatusOK || w.Body.String() != `{"userId":42}` {
@@ -122,18 +117,18 @@ func TestInternalAuthVerify(t *testing.T) {
 	tests := []struct {
 		name  string
 		token string
-		get   func(context.Context, uint64) (*user.User, error)
+		get   func(context.Context, uint64) (*service.User, error)
 	}{
-		{name: "missing cookie", get: func(context.Context, uint64) (*user.User, error) {
+		{name: "missing cookie", get: func(context.Context, uint64) (*service.User, error) {
 			t.Fatal("user lookup should not run")
 			return nil, nil
 		}},
-		{name: "invalid cookie", token: "invalid", get: func(context.Context, uint64) (*user.User, error) {
+		{name: "invalid cookie", token: "invalid", get: func(context.Context, uint64) (*service.User, error) {
 			t.Fatal("user lookup should not run")
 			return nil, nil
 		}},
-		{name: "user deleted", token: token, get: func(context.Context, uint64) (*user.User, error) {
-			return nil, user.ErrNotFound
+		{name: "user deleted", token: token, get: func(context.Context, uint64) (*service.User, error) {
+			return nil, service.ErrUserNotFound
 		}},
 	}
 	for _, tt := range tests {

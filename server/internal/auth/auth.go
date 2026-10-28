@@ -18,8 +18,9 @@ const (
 )
 
 var (
-	ErrInvalidToken = errors.New("invalid token")
-	ErrUnauthorized = apperr.New(http.StatusUnauthorized, "auth.unauthorized")
+	ErrInvalidToken      = errors.New("invalid token")
+	ErrUnauthorized      = apperr.New(http.StatusUnauthorized, "auth.unauthorized")
+	ErrAgentUnauthorized = apperr.New(http.StatusUnauthorized, "agent.unauthorized")
 )
 
 func Generate(secret string, ttl time.Duration, userID uint64) (string, error) {
