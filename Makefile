@@ -1,4 +1,4 @@
-.PHONY: help up down logs-server logs-web logs-agent test e2e-dev
+.PHONY: help up down logs-server logs-nginx logs-agent test e2e-dev
 
 COMPOSE := docker compose --env-file .env --env-file .env.local
 E2E_DEV_MEDIA_ROOT := $(CURDIR)/test/testdata/media
@@ -17,8 +17,8 @@ down: ## 停止并移除容器
 logs-server: ## 查看后端日志
 	$(COMPOSE) logs -f server
 
-logs-web: ## 查看前端日志
-	$(COMPOSE) logs -f web
+logs-nginx: ## 查看 nginx 日志
+	$(COMPOSE) logs -f nginx
 
 logs-agent: ## 查看 agent 日志
 	$(COMPOSE) logs -f agent

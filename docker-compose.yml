@@ -19,8 +19,10 @@ services:
     volumes:
       - ${MEDIA_ROOT}:${MEDIA_ROOT}:ro
 
-  web:
-    build: ./web
+  nginx:
+    build:
+      context: .
+      dockerfile: web/Dockerfile
     environment:
       SERVER_PORT: ${SERVER_PORT}
       AGENT_PORT: ${AGENT_PORT}
