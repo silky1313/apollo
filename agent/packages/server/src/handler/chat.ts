@@ -36,6 +36,7 @@ export function createChatHandler(auth: Authenticator, chats: ChatService): Rout
 		const userId = userID(res.locals.userId);
 		const chatId = readChatID(req.params.id);
 		const content = readContent(req.body);
+		const parentId = readParentID(req.body);
 		const abort = new AbortController();
 
 		res.on("close", () => {
@@ -46,6 +47,7 @@ export function createChatHandler(auth: Authenticator, chats: ChatService): Rout
 				userId,
 				chatId,
 				content,
+				parentId,
 				() => {
 					res.writeHead(200, {
 						"Content-Type": "text/event-stream",
@@ -60,9 +62,6 @@ export function createChatHandler(auth: Authenticator, chats: ChatService): Rout
 			);
 		} catch (error) {
 			if (!res.headersSent) throw error;
-			if (!abort.signal.aborted && !res.writableEnded) {
-				res.write(encodeSSE({ type: "error", error: error instanceof Error ? error.message : String(error) }));
-			}
 		}
 		res.end();
 	});
@@ -98,6 +97,16 @@ function readContent(body: unknown): string {
 		throw new ApplicationError("common.invalid_params");
 	}
 	return content.trim();
+}
+
+function readParentID(body: unknown): string | null {
+	if (!body || typeof body !== "object") throw new ApplicationError("common.invalid_body");
+	const parentId = (body as { parentId?: unknown }).parentId;
+	if (parentId === null) return null;
+	if (typeof parentId !== "string" || !/^[1-9]\d*$/.test(parentId)) {
+		throw new ApplicationError("common.invalid_params");
+	}
+	return parentId;
 }
 
 function userID(value: unknown): number {

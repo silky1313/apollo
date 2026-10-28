@@ -1,4 +1,12 @@
-import type { FileItem, ChatMessage, ChatSummary, User, PlaybackRecord, ProgressReport } from '../types'
+import type {
+  FileItem,
+  ChatMessage,
+  ChatSummary,
+  ChatTurnResult,
+  User,
+  PlaybackRecord,
+  ProgressReport,
+} from '../types'
 import { useAuthStore } from '../store'
 
 export class ApiError extends Error {
@@ -120,22 +128,24 @@ export async function deleteChat(id: string): Promise<void> {
 export async function sendChatMessage(
   id: string,
   content: string,
+  parentId: string | null,
   onChunk: (text: string) => void,
   signal?: AbortSignal,
-): Promise<void> {
+): Promise<ChatTurnResult> {
   const res = await request(`/api/agent/chats/${id}/messages`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ content }),
+    body: JSON.stringify({ content, parentId }),
     signal,
   })
   if (!res.ok) throw await errorFrom(res, '发送失败')
 
   const reader = res.body?.getReader()
-  if (!reader) return
+  if (!reader) throw new Error('响应不支持流式读取')
 
   const decoder = new TextDecoder()
   let buffer = ''
+  let streamError: string | undefined
 
   while (true) {
     const { done, value } = await reader.read()
@@ -148,10 +158,23 @@ export async function sendChatMessage(
     for (const line of lines) {
       if (!line.startsWith('data: ')) continue
       const data = line.slice(6)
-      if (data === '[DONE]') return
       try {
         const parsed = JSON.parse(data)
-        if (parsed.error) throw new Error(parsed.error)
+        if (typeof parsed.error === 'string') {
+          streamError = parsed.error
+          continue
+        }
+        if (
+          parsed.done === true &&
+          typeof parsed.userMessageId === 'string' &&
+          typeof parsed.assistantMessageId === 'string'
+        ) {
+          return {
+            userMessageId: parsed.userMessageId,
+            assistantMessageId: parsed.assistantMessageId,
+            error: streamError,
+          }
+        }
         const text = parsed.content || parsed.choices?.[0]?.delta?.content || ''
         if (text) onChunk(text)
       } catch (err) {
@@ -163,4 +186,6 @@ export async function sendChatMessage(
       }
     }
   }
+  if (streamError) throw new Error(streamError)
+  throw new Error('响应未正常结束')
 }

@@ -26,6 +26,20 @@ CREATE TABLE chats (
   title      VARCHAR(80)     NOT NULL DEFAULT '',
   created_at DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at DATETIME(3)     NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  deleted_at DATETIME(3)         NULL,
   PRIMARY KEY (id),
-  KEY idx_user_updated (user_id, updated_at)
+  KEY idx_user_deleted_updated (user_id, deleted_at, updated_at)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
+
+CREATE TABLE chat_messages (
+  id             BIGINT UNSIGNED   NOT NULL AUTO_INCREMENT,
+  parent_id      BIGINT UNSIGNED       NULL,
+  user_id        BIGINT UNSIGNED   NOT NULL,
+  chat_id        CHAR(36)          NOT NULL,
+  format_version SMALLINT UNSIGNED NOT NULL DEFAULT 1,
+  payload        JSON              NOT NULL,
+  created_at     DATETIME(3)       NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  deleted_at     DATETIME(3)           NULL,
+  PRIMARY KEY (id),
+  KEY idx_user_chat_deleted_id (user_id, chat_id, deleted_at, id)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;

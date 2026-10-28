@@ -489,7 +489,10 @@ func TestAgentChat(t *testing.T) {
 			ID string `json:"id"`
 		}
 		r.decode(t, &created)
-		r = c.post("/api/agent/chats/"+created.ID+"/messages", map[string]string{"content": "用一句话推荐一部电影"})
+		r = c.post("/api/agent/chats/"+created.ID+"/messages", map[string]any{
+			"content":  "用一句话推荐一部电影",
+			"parentId": nil,
+		})
 		expectStatus(t, r, 200)
 		if !strings.Contains(string(r.body), "data: ") {
 			t.Errorf("chat = %s", r.body)

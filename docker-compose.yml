@@ -6,9 +6,6 @@ services:
       - .env.local
     environment:
       AGENT_SERVER_URL: http://server:${SERVER_PORT}
-      SESSION_DIR: /data/sessions
-    volumes:
-      - session-data:/data/sessions
 
   server:
     build: ./server
@@ -30,6 +27,3 @@ services:
     depends_on:
       - agent
       - server
-
-volumes:
-  session-data:

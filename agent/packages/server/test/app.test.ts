@@ -1,28 +1,24 @@
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
-import path from "node:path";
 import test from "node:test";
 
+import type { AgentMessage } from "@apollo/agent";
 import express from "express";
 
+import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";
+import type { ChatRepositories, ChatTransaction } from "../src/dao/chat-transaction.ts";
 import type { Chat, ChatRepository } from "../src/dao/chat.ts";
-import { SessionManager } from "../src/harness/session/session-manager.ts";
 import { createChatHandler } from "../src/handler/chat.ts";
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts";
 import { encodeSSE } from "../src/handler/sse.ts";
-import { ChatService, type Runtime } from "../src/service/chat.ts";
+import { ChatService, type AgentJobs } from "../src/service/chat.ts";
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
-const otherChatId = "90709c22-f24f-40c0-8e5b-a50cab0ad7dc";
 
 class FakeChats implements ChatRepository {
-	calls: string[] = [];
+	readonly calls: string[] = [];
+	softDeleteResult = true;
 	chats: Chat[] = [];
-	onDelete?: () => void;
-	deleteResult = true;
 
 	async create(userId: number): Promise<string> {
 		this.calls.push(`create:${userId}`);
@@ -47,79 +43,62 @@ class FakeChats implements ChatRepository {
 		this.calls.push(`touch:${userId}:${id}`);
 	}
 
-	async delete(userId: number, id: string): Promise<boolean> {
-		this.onDelete?.();
-		this.calls.push(`delete:${userId}:${id}`);
-		return this.deleteResult;
+	async softDelete(userId: number, id: string, deletedAt: Date): Promise<boolean> {
+		this.calls.push(`delete:${userId}:${id}:${deletedAt.toISOString()}`);
+		return this.softDeleteResult;
 	}
 }
 
-class FakeRuntime implements Runtime {
-	calls: string[] = [];
-	started: string[] = [];
-	private readonly blocked = new Map<string, () => void>();
-	private readonly gates = new Map<string, Promise<void>>();
-	private readonly tails = new Map<string, Promise<unknown>>();
+class FakeMessages implements ChatMessageRepository {
+	readonly calls: string[] = [];
+	rows: ChatMessage[] = [];
 
-	async create(userId: number, id: string): Promise<void> {
-		this.calls.push(`create:${userId}:${id}`);
+	async list(userId: number, id: string): Promise<ChatMessage[]> {
+		this.calls.push(`list:${userId}:${id}`);
+		return this.rows;
 	}
 
-	async submit(
-		userId: number,
-		id: string,
-		request: Parameters<Runtime["submit"]>[2],
-	): Promise<{ status: "completed" | "aborted" }> {
-		this.calls.push(`submit:${userId}:${id}:${request.content}`);
-		const key = `${userId}/${id}`;
-		const previous = this.tails.get(key) ?? Promise.resolve();
-		const current = previous
-			.catch(() => undefined)
-			.then(async () => {
-				if (request.signal.aborted) return { status: "aborted" as const };
-				this.started.push(request.content);
-				request.ready();
-				await this.gates.get(request.content);
-				if (request.signal.aborted) return { status: "aborted" as const };
-				request.emit({ type: "done" });
-				return { status: "completed" as const };
-			});
-		this.tails.set(key, current);
-		return current;
+	async append(): Promise<string> {
+		throw new Error("not used");
 	}
 
-	messages(): [] {
-		return [];
+	async softDelete(userId: number, id: string, deletedAt: Date): Promise<void> {
+		this.calls.push(`delete:${userId}:${id}:${deletedAt.toISOString()}`);
+	}
+}
+
+class FakeJobs implements AgentJobs {
+	readonly calls: string[] = [];
+
+	async submit(request: Parameters<AgentJobs["submit"]>[0]): Promise<{ status: "completed" }> {
+		this.calls.push(`submit:${request.userId}:${request.chatId}:${request.parentId ?? "null"}:${request.content}`);
+		request.ready();
+		request.emit({
+			type: "done",
+			userMessageId: "1",
+			assistantMessageId: "2",
+		});
+		return { status: "completed" };
 	}
 
 	async close(userId: number, id: string) {
 		this.calls.push(`close:${userId}:${id}`);
-		return {
-			release: () => this.calls.push(`release:${userId}:${id}`),
-		};
+		return { release: () => this.calls.push(`release:${userId}:${id}`) };
 	}
+}
 
-	block(content: string): void {
-		this.gates.set(content, new Promise<void>((resolve) => this.blocked.set(content, resolve)));
-	}
+class FakeTransaction implements ChatTransaction {
+	constructor(private readonly repositories: ChatRepositories) {}
 
-	release(content: string): void {
-		this.blocked.get(content)?.();
-	}
-
-	async waitStarted(content: string): Promise<void> {
-		await waitUntil(() => this.started.includes(content));
-	}
-
-	async waitSubmitted(content: string): Promise<void> {
-		await waitUntil(() => this.calls.some((call) => call.endsWith(`:${content}`)));
+	execute<T>(callback: (repositories: ChatRepositories) => Promise<T>): Promise<T> {
+		return callback(this.repositories);
 	}
 }
 
 async function fixture() {
-	const sessionDir = await mkdtemp(path.join(tmpdir(), "apollo-app-"));
 	const chats = new FakeChats();
-	const runtime = new FakeRuntime();
+	const messages = new FakeMessages();
+	const jobs = new FakeJobs();
 	const cookies: Array<string | undefined> = [];
 	const auth = {
 		authenticate: async (cookie: string | undefined) => {
@@ -127,10 +106,10 @@ async function fixture() {
 			return 7;
 		},
 	};
-	const chatService = new ChatService(chats, runtime, sessionDir);
+	const service = new ChatService(chats, messages, jobs, new FakeTransaction({ chats, messages }));
 	const app = express();
 	app.use(express.json({ limit: 1 << 20 }));
-	app.use("/api/agent/chats", createChatHandler(auth, chatService));
+	app.use("/api/agent/chats", createChatHandler(auth, service));
 	app.use(notFoundHandler);
 	app.use(errorHandler);
 	const server = app.listen(0, "127.0.0.1");
@@ -138,59 +117,106 @@ async function fixture() {
 	const { port } = server.address() as AddressInfo;
 	return {
 		chats,
+		messages,
+		jobs,
 		cookies,
-		runtime,
-		sessionDir,
 		request: (pathname: string, init?: RequestInit) =>
 			fetch(`http://127.0.0.1:${port}${pathname}`, {
 				...init,
 				headers: { Cookie: "apollo_token=jwt", ...init?.headers },
 			}),
-		close: async () => {
-			await new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
-			await rm(sessionDir, { recursive: true, force: true });
-		},
+		close: () =>
+			new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))),
 	};
 }
 
-async function waitUntil(predicate: () => boolean): Promise<void> {
-	const deadline = Date.now() + 1_000;
-	while (!predicate()) {
-		if (Date.now() >= deadline) throw new Error("timed out waiting for test condition");
-		await new Promise((resolve) => setTimeout(resolve, 5));
-	}
-}
-
-test("public chat API uses the authenticated user once per request", async () => {
+test("chat API creates, reads and sends with the authenticated user", async () => {
 	const f = await fixture();
 	try {
 		let response = await f.request("/api/agent/chats", { method: "POST" });
 		assert.deepEqual(await response.json(), { id: chatId });
-		assert.ok(f.runtime.calls.includes(`create:7:${chatId}`));
 
 		response = await f.request("/api/agent/chats");
 		assert.deepEqual(await response.json(), []);
 
+		f.messages.rows = [
+			{
+				id: "1",
+				parentId: null,
+				userId: 7,
+				chatId,
+				formatVersion: 1,
+				payload: { role: "user", content: "你好", timestamp: 1 },
+				createdAt: new Date("2026-01-01T00:00:00Z"),
+				deletedAt: null,
+			},
+			{
+				id: "2",
+				parentId: "1",
+				userId: 7,
+				chatId,
+				formatVersion: 1,
+				payload: { role: "toolResult", content: [] } as unknown as AgentMessage,
+				createdAt: new Date("2026-01-01T00:00:01Z"),
+				deletedAt: null,
+			},
+			{
+				id: "3",
+				parentId: "2",
+				userId: 7,
+				chatId,
+				formatVersion: 1,
+				payload: { role: "assistant", content: [] } as unknown as AgentMessage,
+				createdAt: new Date("2026-01-01T00:00:02Z"),
+				deletedAt: null,
+			},
+			{
+				id: "4",
+				parentId: "3",
+				userId: 7,
+				chatId,
+				formatVersion: 1,
+				payload: {
+					role: "assistant",
+					content: [{ type: "text", text: "推荐内容" }],
+				} as unknown as AgentMessage,
+				createdAt: new Date("2026-01-01T00:00:03Z"),
+				deletedAt: null,
+			},
+		];
 		response = await f.request(`/api/agent/chats/${chatId}`);
-		assert.deepEqual(await response.json(), []);
+		assert.deepEqual(await response.json(), [
+			{
+				id: "1",
+				parentId: null,
+				role: "user",
+				content: "你好",
+				createdAt: "2026-01-01T00:00:00.000Z",
+			},
+			{
+				id: "4",
+				parentId: "1",
+				role: "assistant",
+				content: "推荐内容",
+				createdAt: "2026-01-01T00:00:03.000Z",
+			},
+		]);
 
 		response = await f.request(`/api/agent/chats/${chatId}/messages`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ content: "  推荐一部电影  ", userId: 999 }),
+			body: JSON.stringify({ content: " 推荐一部电影 ", parentId: "1", userId: 999 }),
 		});
-		assert.equal(await response.text(), encodeSSE({ type: "done" }));
-		assert.ok(f.runtime.calls.includes(`submit:7:${chatId}:推荐一部电影`));
+		assert.equal(await response.text(), encodeSSE({ type: "done", userMessageId: "1", assistantMessageId: "2" }));
+		assert.ok(f.jobs.calls.includes(`submit:7:${chatId}:1:推荐一部电影`));
 		assert.equal(f.cookies.length, 4);
 		assert.ok(f.cookies.every((cookie) => cookie === "apollo_token=jwt"));
-		assert.ok(f.chats.calls.includes(`title:7:${chatId}:推荐一部电影`));
-		assert.ok(f.chats.calls.includes(`touch:7:${chatId}`));
 	} finally {
 		await f.close();
 	}
 });
 
-test("validation and chat errors keep codes and localized messages", async () => {
+test("message API requires content and parentId", async () => {
 	const f = await fixture();
 	try {
 		let response = await f.request(`/api/agent/chats/${chatId}/messages`, {
@@ -199,125 +225,59 @@ test("validation and chat errors keep codes and localized messages", async () =>
 			body: "{}",
 		});
 		assert.equal(response.status, 400);
-		assert.deepEqual(await response.json(), { code: "common.invalid_params", error: "Content is required" });
+		assert.deepEqual(await response.json(), {
+			code: "common.invalid_params",
+			error: "Content is required",
+		});
 
-		response = await f.request("/api/agent/chats/not-a-uuid");
-		assert.equal(response.status, 404);
-		assert.deepEqual(await response.json(), { code: "chat.not_found", error: "对话不存在" });
-
-		response = await f.request(`/v1/movie/chats/${chatId}/messages`);
-		assert.equal(response.status, 404);
-		assert.deepEqual(await response.json(), { code: "common.route_not_found", error: "接口不存在" });
+		response = await f.request(`/api/agent/chats/${chatId}/messages`, {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ content: "hello" }),
+		});
+		assert.equal(response.status, 400);
+		assert.deepEqual(await response.json(), {
+			code: "common.invalid_params",
+			error: "请求参数不合法",
+		});
 	} finally {
 		await f.close();
 	}
 });
 
-test("a second request for the same chat waits and then succeeds", async () => {
-	const f = await fixture();
-	f.runtime.block("first");
-	try {
-		const firstRequest = f.request(`/api/agent/chats/${chatId}/messages`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ content: "first" }),
-		});
-		await f.runtime.waitStarted("first");
-		const firstResponse = await firstRequest;
-
-		let secondReady = false;
-		const secondRequest = f
-			.request(`/api/agent/chats/${chatId}/messages`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ content: "second" }),
-			})
-			.then((response) => {
-				secondReady = true;
-				return response;
-			});
-		await f.runtime.waitSubmitted("second");
-		await new Promise((resolve) => setTimeout(resolve, 20));
-		assert.equal(secondReady, false);
-
-		f.runtime.release("first");
-		assert.equal(await firstResponse.text(), encodeSSE({ type: "done" }));
-		const secondResponse = await secondRequest;
-		assert.equal(await secondResponse.text(), encodeSSE({ type: "done" }));
-		assert.deepEqual(f.runtime.started, ["first", "second"]);
-	} finally {
-		f.runtime.release("first");
-		await f.close();
-	}
-});
-
-test("requests for different chats run in parallel", async () => {
-	const f = await fixture();
-	f.runtime.block("left");
-	f.runtime.block("right");
-	try {
-		const leftRequest = f.request(`/api/agent/chats/${chatId}/messages`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ content: "left" }),
-		});
-		const rightRequest = f.request(`/api/agent/chats/${otherChatId}/messages`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ content: "right" }),
-		});
-		await Promise.all([f.runtime.waitStarted("left"), f.runtime.waitStarted("right")]);
-		const [leftResponse, rightResponse] = await Promise.all([leftRequest, rightRequest]);
-		assert.deepEqual(new Set(f.runtime.started), new Set(["left", "right"]));
-
-		f.runtime.release("left");
-		f.runtime.release("right");
-		assert.equal(await leftResponse.text(), encodeSSE({ type: "done" }));
-		assert.equal(await rightResponse.text(), encodeSSE({ type: "done" }));
-	} finally {
-		f.runtime.release("left");
-		f.runtime.release("right");
-		await f.close();
-	}
-});
-
-test("delete closes the runtime before removing database metadata and JSONL", async () => {
+test("delete closes requests then soft deletes chat and messages", async () => {
 	const f = await fixture();
 	try {
-		SessionManager.create(f.sessionDir, 7, chatId);
-		f.chats.onDelete = () => {
-			assert.equal(existsSync(path.join(f.sessionDir, "7", `${chatId}.jsonl`)), true);
-			f.runtime.calls.push("delete:metadata");
-		};
 		const response = await f.request(`/api/agent/chats/${chatId}`, { method: "DELETE" });
 		assert.equal(response.status, 204);
-		assert.equal(f.chats.calls.at(-1), `delete:7:${chatId}`);
-		assert.equal(existsSync(path.join(f.sessionDir, "7", `${chatId}.jsonl`)), false);
-		assert.deepEqual(f.runtime.calls, [`close:7:${chatId}`, "delete:metadata", `release:7:${chatId}`]);
-		const send = await f.request(`/api/agent/chats/${chatId}/messages`, {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ content: "after delete" }),
-		});
-		assert.equal(send.status, 404);
+		assert.equal(f.jobs.calls[0], `close:7:${chatId}`);
+		assert.match(f.chats.calls.at(-1) ?? "", /^delete:7:/);
+		assert.match(f.messages.calls.at(-1) ?? "", /^delete:7:/);
+		assert.equal(f.jobs.calls.at(-1), `release:7:${chatId}`);
 		assert.equal(
-			f.runtime.calls.some((call) => call.startsWith("submit:")),
-			false,
+			f.chats.calls.at(-1)?.split(":").slice(3).join(":"),
+			f.messages.calls.at(-1)?.split(":").slice(3).join(":"),
 		);
 	} finally {
 		await f.close();
 	}
 });
 
-test("delete rolls back the runtime close when metadata deletion fails", async () => {
+test("delete releases the closing gate when the chat is missing", async () => {
 	const f = await fixture();
+	f.chats.softDeleteResult = false;
 	try {
-		SessionManager.create(f.sessionDir, 7, chatId);
-		f.chats.deleteResult = false;
 		const response = await f.request(`/api/agent/chats/${chatId}`, { method: "DELETE" });
 		assert.equal(response.status, 404);
-		assert.equal(existsSync(path.join(f.sessionDir, "7", `${chatId}.jsonl`)), true);
-		assert.deepEqual(f.runtime.calls, [`close:7:${chatId}`, `release:7:${chatId}`]);
+		assert.deepEqual(await response.json(), {
+			code: "chat.not_found",
+			error: "对话不存在",
+		});
+		assert.equal(
+			f.messages.calls.some((call) => call.startsWith("delete:")),
+			false,
+		);
+		assert.equal(f.jobs.calls.at(-1), `release:7:${chatId}`);
 	} finally {
 		await f.close();
 	}

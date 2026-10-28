@@ -8,8 +8,17 @@ export interface FileItem {
 }
 
 export interface ChatMessage {
+  id: string | null
+  parentId: string | null
   role: 'user' | 'assistant'
   content: string
+  createdAt: string
+}
+
+export interface ChatTurnResult {
+  userMessageId: string
+  assistantMessageId: string
+  error?: string
 }
 
 export interface ChatSummary {

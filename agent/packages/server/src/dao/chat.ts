@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql, type Kysely, type Selectable } from "kysely";
+import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
 
 import type { ChatTable, Database } from "./database.js";
 
@@ -11,11 +11,11 @@ export interface ChatRepository {
 	isOwned(userId: number, chatId: string): Promise<boolean>;
 	setInitialTitle(userId: number, chatId: string, title: string): Promise<void>;
 	touch(userId: number, chatId: string): Promise<void>;
-	delete(userId: number, chatId: string): Promise<boolean>;
+	softDelete(userId: number, chatId: string, deletedAt: Date): Promise<boolean>;
 }
 
 export class MySQLChatRepository implements ChatRepository {
-	constructor(private readonly db: Kysely<Database>) {}
+	constructor(private readonly db: Kysely<Database> | Transaction<Database>) {}
 
 	async create(userId: number): Promise<string> {
 		const id = randomUUID();
@@ -28,6 +28,7 @@ export class MySQLChatRepository implements ChatRepository {
 			.selectFrom("chats")
 			.selectAll()
 			.where("userId", "=", userId)
+			.where("deletedAt", "is", null)
 			.orderBy("updatedAt", "desc")
 			.execute();
 	}
@@ -38,6 +39,7 @@ export class MySQLChatRepository implements ChatRepository {
 			.select("id")
 			.where("id", "=", chatId)
 			.where("userId", "=", userId)
+			.where("deletedAt", "is", null)
 			.executeTakeFirst();
 		return row !== undefined;
 	}
@@ -51,6 +53,7 @@ export class MySQLChatRepository implements ChatRepository {
 			})
 			.where("id", "=", chatId)
 			.where("userId", "=", userId)
+			.where("deletedAt", "is", null)
 			.where("title", "=", "")
 			.execute();
 	}
@@ -61,16 +64,19 @@ export class MySQLChatRepository implements ChatRepository {
 			.set({ updatedAt: sql<Date>`CURRENT_TIMESTAMP(3)` })
 			.where("id", "=", chatId)
 			.where("userId", "=", userId)
+			.where("deletedAt", "is", null)
 			.execute();
 	}
 
-	async delete(userId: number, chatId: string): Promise<boolean> {
+	async softDelete(userId: number, chatId: string, deletedAt: Date): Promise<boolean> {
 		const result = await this.db
-			.deleteFrom("chats")
+			.updateTable("chats")
+			.set({ deletedAt })
 			.where("id", "=", chatId)
 			.where("userId", "=", userId)
+			.where("deletedAt", "is", null)
 			.executeTakeFirst();
-		return result.numDeletedRows > 0n;
+		return result.numUpdatedRows > 0n;
 	}
 }
 

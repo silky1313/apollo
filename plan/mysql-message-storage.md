@@ -108,10 +108,9 @@ AgentRequest 出队时创建一个 AgentJob：
 AgentJobManager 为有任务的 Chat 临时维护一个 FIFO：
 
 - `pending` 保存等待执行的 AgentRequest。
-- `current` 保存正在执行的 AgentRequest。
 - 同 Chat 一次只执行一个 AgentRequest。
 - 不同 Chat 的 AgentRequest 并行执行。
-- 队列为空后立即删除。
+- 队列只保存等待执行的 AgentRequest，以 `running` 标记是否有 AgentJob 正在执行。
 - 不缓存已持久化消息。
 
 ## 新增组件
@@ -129,6 +128,7 @@ AgentJobManager 为有任务的 Chat 临时维护一个 FIFO：
 
 - 管理 `userId/chatId -> AgentRequestQueue | ClosingGate`，AgentRequest 出队时创建 AgentJob。
 - AgentRequestQueue 负责同 Chat FIFO 和排队取消；运行中取消通过 AgentRequest 的 AbortSignal 传给 AgentJob。
+- 每 5 分钟清理一次闲置 AgentRequestQueue。
 - 不执行 AgentJob 的业务逻辑，不保存长期 Session、Agent 或消息副本。
 
 ### AgentFactory
@@ -165,7 +165,7 @@ AgentJobManager 为有任务的 Chat 临时维护一个 FIFO：
 13. 最终 assistant 的 `message_end` 写入成功后，`agent.prompt` 才结束。
 14. 若任一写入失败，AgentJob 通过当前 HTTP 请求的 SSE 向客户端发送 `error`，不发送 `done`；AgentRequestQueue 进入 broken 并使排队 AgentRequest 失败。
 15. 全部写入成功后发送 `done`，其中包含 user message id 和最终 assistant message id；随后更新 Chat 时间并释放 Agent。
-16. 队列为空，AgentJobManager 删除 AgentRequestQueue。
+16. 队列为空后保持闲置，由 AgentJobManager 的定时任务清理。
 
 服务重启后流程不变，因为 Chat 和消息完全从 MySQL 恢复。
 

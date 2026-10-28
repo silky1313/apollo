@@ -11,16 +11,6 @@ export type ServerConfig = {
 	token: string;
 };
 
-export type SessionConfig = {
-	dir: string;
-};
-
-export type AgentRuntimeConfig = {
-	idleTtlMs: number; // 会话空闲时间
-	maxIdle: number; // 最大空闲会话数
-	sweepIntervalMs: number; // 清理过期会话间隔时间
-};
-
 export type MySQLConfig = {
 	host: string;
 	port: number;
@@ -33,17 +23,12 @@ export type Config = {
 	port: number;
 	ai: AIConfig;
 	server: ServerConfig;
-	session: SessionConfig;
-	agentRuntime: AgentRuntimeConfig;
 	mysql: MySQLConfig;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 	const port = Number(env.AGENT_PORT || 3001);
 	const mysqlPort = Number(env.MYSQL_PORT || 3306);
-	const idleTtlMs = Number(env.AGENT_SESSION_IDLE_TTL_MS || 1_800_000);
-	const maxIdle = Number(env.AGENT_SESSION_MAX_IDLE || 100);
-	const sweepIntervalMs = Number(env.AGENT_SESSION_SWEEP_INTERVAL_MS || 60_000);
 	const aiModel = env.AI_MODEL?.trim() ?? "";
 	if (aiModel === "") throw new Error("AI_MODEL is not set");
 	if (!isDeepSeekModel(aiModel)) throw new Error(`Unknown DeepSeek model: ${aiModel}`);
@@ -57,14 +42,6 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 		server: {
 			url: (env.AGENT_SERVER_URL ?? "").replace(/\/$/, ""),
 			token: env.AGENT_INTERNAL_TOKEN ?? "",
-		},
-		session: {
-			dir: env.SESSION_DIR?.trim() || "./data/sessions",
-		},
-		agentRuntime: {
-			idleTtlMs: Number.isSafeInteger(idleTtlMs) && idleTtlMs > 0 ? idleTtlMs : 1_800_000,
-			maxIdle: Number.isSafeInteger(maxIdle) && maxIdle >= 0 ? maxIdle : 100,
-			sweepIntervalMs: Number.isSafeInteger(sweepIntervalMs) && sweepIntervalMs > 0 ? sweepIntervalMs : 60_000,
 		},
 		mysql: {
 			host: env.MYSQL_HOST?.trim() ?? "",

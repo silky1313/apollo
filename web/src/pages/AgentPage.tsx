@@ -15,6 +15,7 @@ export function AgentPage() {
   const open = useChatStore((s) => s.open)
   const addMessage = useChatStore((s) => s.addMessage)
   const updateLast = useChatStore((s) => s.updateLast)
+  const completeTurn = useChatStore((s) => s.completeTurn)
 
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
@@ -109,28 +110,38 @@ export function AgentPage() {
     setStreaming(true)
     abortRef.current = new AbortController()
     let accumulated = ''
+    let id = currentId
     try {
-      let id = currentId
       if (!id) {
         const created = await createChat()
         id = created.id
         open(id, [])
         setChats([{ id, title: '', createdAt: '', updatedAt: '' }, ...useChatStore.getState().chats.filter((chat) => chat.id !== id)])
       }
-      addMessage({ role: 'user', content: msg })
-      addMessage({ role: 'assistant', content: '' })
-      await sendChatMessage(id, msg, (chunk) => {
+      const parentId = [...messages].reverse().find((message) => message.id !== null)?.id ?? null
+      const createdAt = new Date().toISOString()
+      addMessage({ id: null, parentId, role: 'user', content: msg, createdAt })
+      addMessage({ id: null, parentId: null, role: 'assistant', content: '', createdAt })
+      const result = await sendChatMessage(id, msg, parentId, (chunk) => {
         if (gen.current !== my) return
         accumulated += chunk
         updateLast(accumulated)
       }, abortRef.current.signal)
-    } catch (err) {
-      if (gen.current !== my || (err as Error).name === 'AbortError') return
-      if (useChatStore.getState().messages.at(-1)?.role === 'assistant') {
-        updateLast(accumulated || (err as Error).message || '抱歉，请求失败了，请稍后重试。')
-      } else {
-        setError((err as Error).message || '发送失败')
+      if (gen.current === my) {
+        completeTurn(result)
+        if (result.error) throw new Error(result.error)
       }
+    } catch (err) {
+      if (gen.current !== my) return
+      if (id) {
+        try {
+          const history = await fetchChat(id)
+          if (gen.current === my) open(id, history)
+        } catch {
+          // 刷新失败时保留当前消息，后续重新打开会话会再次从服务端加载。
+        }
+      }
+      if ((err as Error).name !== 'AbortError') setError((err as Error).message || '发送失败')
     } finally {
       if (gen.current === my) {
         setStreaming(false)

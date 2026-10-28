@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatMessage, ChatSummary, NavSection, User } from '../types'
+import type { ChatMessage, ChatSummary, ChatTurnResult, NavSection, User } from '../types'
 
 interface ChatState {
   chats: ChatSummary[]
@@ -9,6 +9,7 @@ interface ChatState {
   open: (id: string | null, messages: ChatMessage[]) => void
   addMessage: (msg: ChatMessage) => void
   updateLast: (content: string) => void
+  completeTurn: (result: ChatTurnResult) => void
   reset: () => void
 }
 
@@ -26,6 +27,19 @@ export const useChatStore = create<ChatState>((set, get) => ({
       messages[messages.length - 1] = { ...last, content }
       set({ messages })
     }
+  },
+  completeTurn: ({ userMessageId, assistantMessageId }) => {
+    const messages = [...get().messages]
+    const assistant = messages.at(-1)
+    const user = messages.at(-2)
+    if (user?.role !== 'user' || assistant?.role !== 'assistant') return
+    messages[messages.length - 2] = { ...user, id: userMessageId }
+    messages[messages.length - 1] = {
+      ...assistant,
+      id: assistantMessageId,
+      parentId: userMessageId,
+    }
+    set({ messages })
   },
   reset: () => set({ chats: [], currentId: null, messages: [] }),
 }))

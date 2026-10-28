@@ -1,18 +1,15 @@
-import type { AgentMessage } from "@apollo/agent";
-
+import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
+import type { ChatTransaction } from "../dao/chat-transaction.js";
 import type { ChatRepository } from "../dao/chat.js";
-import type { SessionClosing } from "../harness/session/agent-session-runtime.js";
-import type { StreamEvent, TurnRequest, TurnResult } from "../harness/session/agent-session.js";
-import { SessionFormatError, SessionManager } from "../harness/session/session-manager.js";
+import type { AgentClosing } from "../harness/agent-job-manager.js";
+import type { AgentRequestInput, AgentRequestResult, StreamEvent } from "../harness/agent-request-queue.js";
 import { ApplicationError } from "./errors.js";
 
-export type { StreamEvent } from "../harness/session/agent-session.js";
+export type { StreamEvent } from "../harness/agent-request-queue.js";
 
-export interface Runtime {
-	create(userId: number, chatId: string): Promise<unknown>;
-	submit(userId: number, chatId: string, request: TurnRequest): Promise<TurnResult>;
-	messages(userId: number, chatId: string): AgentMessage[];
-	close(userId: number, chatId: string): Promise<SessionClosing>;
+export interface AgentJobs {
+	submit(request: AgentRequestInput): Promise<AgentRequestResult>;
+	close(userId: number, chatId: string): Promise<AgentClosing>;
 }
 
 export type ChatSummary = {
@@ -23,34 +20,23 @@ export type ChatSummary = {
 };
 
 export type VisibleMessage = {
+	id: string;
+	parentId: string | null;
 	role: "user" | "assistant";
 	content: string;
+	createdAt: Date;
 };
 
 export class ChatService {
-	private readonly removed = new Set<string>();
-
 	constructor(
 		private readonly chats: ChatRepository,
-		private readonly runtime: Runtime,
-		private readonly sessionDir: string,
-		private readonly logError: (message: string, error: unknown) => void = (message, error) =>
-			console.error(message, error),
+		private readonly messages: ChatMessageRepository,
+		private readonly jobs: AgentJobs,
+		private readonly transaction: ChatTransaction,
 	) {}
 
-	async create(userId: number): Promise<string> {
-		const chatId = await this.chats.create(userId);
-		try {
-			await this.runtime.create(userId, chatId);
-			return chatId;
-		} catch (error) {
-			try {
-				await this.chats.delete(userId, chatId);
-			} catch (cleanupError) {
-				this.logError(`failed to roll back chat ${userId}/${chatId}`, cleanupError);
-			}
-			throw error;
-		}
+	create(userId: number): Promise<string> {
+		return this.chats.create(userId);
 	}
 
 	async list(userId: number): Promise<ChatSummary[]> {
@@ -60,31 +46,24 @@ export class ChatService {
 
 	async get(userId: number, chatId: string): Promise<VisibleMessage[]> {
 		await this.assertOwned(userId, chatId);
-		try {
-			return visibleMessages(this.runtime.messages(userId, chatId));
-		} catch (error) {
-			if (error instanceof SessionFormatError) throw new ApplicationError("common.invalid_body");
-			throw error;
-		}
+		return this.listUITree(userId, chatId);
+	}
+
+	async listUITree(userId: number, chatId: string): Promise<VisibleMessage[]> {
+		return visibleMessages(await this.messages.list(userId, chatId));
 	}
 
 	async delete(userId: number, chatId: string): Promise<void> {
-		this.assertNotRemoved(userId, chatId);
-		const closing = await this.runtime.close(userId, chatId);
+		const closing = await this.jobs.close(userId, chatId);
 		try {
-			if (!(await this.chats.delete(userId, chatId))) {
-				throw new ApplicationError("chat.not_found");
-			}
-		} catch (error) {
-			closing.release();
-			throw error;
-		}
-		try {
-			SessionManager.delete(this.sessionDir, userId, chatId);
-		} catch (error) {
-			this.logError(`failed to delete session ${userId}/${chatId}`, error);
+			const deletedAt = new Date();
+			await this.transaction.execute(async ({ chats, messages }) => {
+				if (!(await chats.softDelete(userId, chatId, deletedAt))) {
+					throw new ApplicationError("chat.not_found");
+				}
+				await messages.softDelete(userId, chatId, deletedAt);
+			});
 		} finally {
-			this.removed.add(this.key(userId, chatId));
 			closing.release();
 		}
 	}
@@ -93,47 +72,43 @@ export class ChatService {
 		userId: number,
 		chatId: string,
 		content: string,
+		parentId: string | null,
 		ready: () => void,
 		emit: (event: StreamEvent) => void,
 		signal: AbortSignal,
 	): Promise<void> {
-		await this.assertOwned(userId, chatId);
-		await this.chats.setInitialTitle(userId, chatId, content);
-		this.assertNotRemoved(userId, chatId);
-		const result = await this.runtime.submit(userId, chatId, { content, ready, emit, signal });
-		if (result.status !== "completed") return;
-		try {
-			await this.chats.touch(userId, chatId);
-		} catch (error) {
-			this.logError(`failed to touch chat ${userId}/${chatId}`, error);
-		}
+		await this.jobs.submit({ userId, chatId, content, parentId, ready, emit, signal });
 	}
 
 	private async assertOwned(userId: number, chatId: string): Promise<void> {
-		this.assertNotRemoved(userId, chatId);
 		if (!(await this.chats.isOwned(userId, chatId))) {
 			throw new ApplicationError("chat.not_found");
 		}
-		this.assertNotRemoved(userId, chatId);
-	}
-
-	private assertNotRemoved(userId: number, chatId: string): void {
-		if (this.removed.has(this.key(userId, chatId))) {
-			throw new ApplicationError("chat.not_found");
-		}
-	}
-
-	private key(userId: number, chatId: string): string {
-		return `${userId}:${chatId}`;
 	}
 }
 
-function visibleMessages(messages: AgentMessage[]): VisibleMessage[] {
+function visibleMessages(messages: ChatMessage[]): VisibleMessage[] {
 	const out: VisibleMessage[] = [];
+	const nearestVisible = new Map<string, string | null>();
 	for (const message of messages) {
-		if (message.role !== "user" && message.role !== "assistant") continue;
-		const content = textOf(message.content);
-		if (content) out.push({ role: message.role, content });
+		const parentId = message.parentId === null ? null : nearestVisible.get(message.parentId);
+		if (parentId === undefined) throw new Error(`chat message ${message.id} has an invalid parent`);
+
+		const payload = message.payload;
+		const content = textOf(payload.content);
+		const visible = payload.role === "user" || (payload.role === "assistant" && content !== "");
+		if (!visible) {
+			nearestVisible.set(message.id, parentId);
+			continue;
+		}
+		out.push({
+			id: message.id,
+			parentId,
+			role: payload.role,
+			content,
+			createdAt: message.createdAt,
+		});
+		nearestVisible.set(message.id, message.id);
 	}
 	return out;
 }
