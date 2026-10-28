@@ -4,7 +4,6 @@ import { AIRuntimeProvider } from "../client/ai.js";
 import { HTTPMainServerClient } from "../client/server.js";
 import { loadConfig } from "../config/config.js";
 import { MySQLChatMessageRepository } from "../dao/chat-message.js";
-import { MySQLChatTransaction } from "../dao/chat-transaction.js";
 import { MySQLChatRepository } from "../dao/chat.js";
 import { createDatabase } from "../dao/database.js";
 import { DefaultAgentFactory } from "../harness/agent-factory.js";
@@ -35,10 +34,7 @@ const chats = new MySQLChatRepository(db);
 const messages = new MySQLChatMessageRepository(db);
 const agentFactory = new DefaultAgentFactory(new AIRuntimeProvider(cfg.ai), new HTTPMainServerClient(cfg.server));
 const jobs = new AgentJobManager((request) => new AgentJob(request, chats, messages, agentFactory));
-const app = createApp(
-	new AuthService(cfg.server),
-	new ChatService(chats, messages, jobs, new MySQLChatTransaction(db)),
-);
+const app = createApp(new AuthService(cfg.server), new ChatService(chats, messages, jobs));
 
 const httpServer = app.listen(cfg.port, "0.0.0.0", () => {
 	console.log(`agent listening on :${cfg.port}`);

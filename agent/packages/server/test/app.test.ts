@@ -6,7 +6,6 @@ import type { AgentMessage } from "@apollo/agent";
 import express from "express";
 
 import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";
-import type { ChatRepositories, ChatTransaction } from "../src/dao/chat-transaction.ts";
 import type { Chat, ChatRepository } from "../src/dao/chat.ts";
 import { createChatHandler } from "../src/handler/chat.ts";
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts";
@@ -17,7 +16,7 @@ const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
 
 class FakeChats implements ChatRepository {
 	readonly calls: string[] = [];
-	softDeleteResult = true;
+	deleteResult = true;
 	chats: Chat[] = [];
 
 	async create(userId: number): Promise<string> {
@@ -43,9 +42,9 @@ class FakeChats implements ChatRepository {
 		this.calls.push(`touch:${userId}:${id}`);
 	}
 
-	async softDelete(userId: number, id: string, deletedAt: Date): Promise<boolean> {
+	async delete(userId: number, id: string, deletedAt: Date): Promise<boolean> {
 		this.calls.push(`delete:${userId}:${id}:${deletedAt.toISOString()}`);
-		return this.softDeleteResult;
+		return this.deleteResult;
 	}
 }
 
@@ -60,10 +59,6 @@ class FakeMessages implements ChatMessageRepository {
 
 	async append(): Promise<string> {
 		throw new Error("not used");
-	}
-
-	async softDelete(userId: number, id: string, deletedAt: Date): Promise<void> {
-		this.calls.push(`delete:${userId}:${id}:${deletedAt.toISOString()}`);
 	}
 }
 
@@ -87,14 +82,6 @@ class FakeJobs implements AgentJobs {
 	}
 }
 
-class FakeTransaction implements ChatTransaction {
-	constructor(private readonly repositories: ChatRepositories) {}
-
-	execute<T>(callback: (repositories: ChatRepositories) => Promise<T>): Promise<T> {
-		return callback(this.repositories);
-	}
-}
-
 async function fixture() {
 	const chats = new FakeChats();
 	const messages = new FakeMessages();
@@ -106,7 +93,7 @@ async function fixture() {
 			return 7;
 		},
 	};
-	const service = new ChatService(chats, messages, jobs, new FakeTransaction({ chats, messages }));
+	const service = new ChatService(chats, messages, jobs);
 	const app = express();
 	app.use(express.json({ limit: 1 << 20 }));
 	app.use("/api/agent/chats", createChatHandler(auth, service));
@@ -245,19 +232,14 @@ test("message API requires content and parentId", async () => {
 	}
 });
 
-test("delete closes requests then soft deletes chat and messages", async () => {
+test("delete closes requests then soft deletes the chat", async () => {
 	const f = await fixture();
 	try {
 		const response = await f.request(`/api/agent/chats/${chatId}`, { method: "DELETE" });
 		assert.equal(response.status, 204);
 		assert.equal(f.jobs.calls[0], `close:7:${chatId}`);
 		assert.match(f.chats.calls.at(-1) ?? "", /^delete:7:/);
-		assert.match(f.messages.calls.at(-1) ?? "", /^delete:7:/);
 		assert.equal(f.jobs.calls.at(-1), `release:7:${chatId}`);
-		assert.equal(
-			f.chats.calls.at(-1)?.split(":").slice(3).join(":"),
-			f.messages.calls.at(-1)?.split(":").slice(3).join(":"),
-		);
 	} finally {
 		await f.close();
 	}
@@ -265,7 +247,7 @@ test("delete closes requests then soft deletes chat and messages", async () => {
 
 test("delete releases the closing gate when the chat is missing", async () => {
 	const f = await fixture();
-	f.chats.softDeleteResult = false;
+	f.chats.deleteResult = false;
 	try {
 		const response = await f.request(`/api/agent/chats/${chatId}`, { method: "DELETE" });
 		assert.equal(response.status, 404);

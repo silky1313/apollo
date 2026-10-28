@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { sql, type Kysely, type Selectable, type Transaction } from "kysely";
+import { sql, type Kysely, type Selectable } from "kysely";
 
 import type { ChatTable, Database } from "./database.js";
 
@@ -11,11 +11,11 @@ export interface ChatRepository {
 	isOwned(userId: number, chatId: string): Promise<boolean>;
 	setInitialTitle(userId: number, chatId: string, title: string): Promise<void>;
 	touch(userId: number, chatId: string): Promise<void>;
-	softDelete(userId: number, chatId: string, deletedAt: Date): Promise<boolean>;
+	delete(userId: number, chatId: string, deletedAt: Date): Promise<boolean>;
 }
 
 export class MySQLChatRepository implements ChatRepository {
-	constructor(private readonly db: Kysely<Database> | Transaction<Database>) {}
+	constructor(private readonly db: Kysely<Database>) {}
 
 	async create(userId: number): Promise<string> {
 		const id = randomUUID();
@@ -68,15 +68,26 @@ export class MySQLChatRepository implements ChatRepository {
 			.execute();
 	}
 
-	async softDelete(userId: number, chatId: string, deletedAt: Date): Promise<boolean> {
-		const result = await this.db
-			.updateTable("chats")
-			.set({ deletedAt })
-			.where("id", "=", chatId)
-			.where("userId", "=", userId)
-			.where("deletedAt", "is", null)
-			.executeTakeFirst();
-		return result.numUpdatedRows > 0n;
+	async delete(userId: number, chatId: string, deletedAt: Date): Promise<boolean> {
+		return this.db.transaction().execute(async (transaction) => {
+			const result = await transaction
+				.updateTable("chats")
+				.set({ deletedAt })
+				.where("id", "=", chatId)
+				.where("userId", "=", userId)
+				.where("deletedAt", "is", null)
+				.executeTakeFirst();
+			if (result.numUpdatedRows === 0n) return false;
+
+			await transaction
+				.updateTable("chatMessages")
+				.set({ deletedAt })
+				.where("userId", "=", userId)
+				.where("chatId", "=", chatId)
+				.where("deletedAt", "is", null)
+				.execute();
+			return true;
+		});
 	}
 }
 

@@ -36,7 +36,7 @@ class FakeChats implements ChatRepository {
 		this.touchCalls++;
 	}
 
-	async softDelete(): Promise<boolean> {
+	async delete(): Promise<boolean> {
 		return true;
 	}
 }
@@ -55,8 +55,6 @@ class FakeMessages implements ChatMessageRepository {
 		this.appended.push({ parentId, message });
 		return String(this.rows.length + this.appended.length);
 	}
-
-	async softDelete(): Promise<void> {}
 }
 
 class FakeAgent {

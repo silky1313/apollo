@@ -5,6 +5,7 @@ import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models
 
 import type { AIConfig } from "../config/config.js";
 
+// TODO: 当前先仅支持deepseek，后续再支持更多模型
 const DEEPSEEK_PROVIDER = deepseekProvider();
 
 export type AIRuntime = {
@@ -27,7 +28,6 @@ export class AIRuntimeProvider implements RuntimeProvider {
 	}
 }
 
-// TODO: 当前先仅支持deepseek，后续再支持更多模型
 function createRuntime(config: AIConfig): AIRuntime {
 	const catalogModel = DEEPSEEK_MODELS[config.model];
 	if (!catalogModel) throw new Error(`Unknown DeepSeek model: ${config.model}`);

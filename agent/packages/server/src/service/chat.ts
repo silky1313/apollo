@@ -1,5 +1,4 @@
 import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
-import type { ChatTransaction } from "../dao/chat-transaction.js";
 import type { ChatRepository } from "../dao/chat.js";
 import type { AgentClosing } from "../harness/agent-job-manager.js";
 import type { AgentRequestInput, AgentRequestResult, StreamEvent } from "../harness/agent-request-queue.js";
@@ -32,7 +31,6 @@ export class ChatService {
 		private readonly chats: ChatRepository,
 		private readonly messages: ChatMessageRepository,
 		private readonly jobs: AgentJobs,
-		private readonly transaction: ChatTransaction,
 	) {}
 
 	create(userId: number): Promise<string> {
@@ -45,7 +43,9 @@ export class ChatService {
 	}
 
 	async get(userId: number, chatId: string): Promise<VisibleMessage[]> {
-		await this.assertOwned(userId, chatId);
+		if (!(await this.chats.isOwned(userId, chatId))) {
+			throw new ApplicationError("chat.not_found");
+		}
 		return this.listUITree(userId, chatId);
 	}
 
@@ -57,12 +57,9 @@ export class ChatService {
 		const closing = await this.jobs.close(userId, chatId);
 		try {
 			const deletedAt = new Date();
-			await this.transaction.execute(async ({ chats, messages }) => {
-				if (!(await chats.softDelete(userId, chatId, deletedAt))) {
-					throw new ApplicationError("chat.not_found");
-				}
-				await messages.softDelete(userId, chatId, deletedAt);
-			});
+			if (!(await this.chats.delete(userId, chatId, deletedAt))) {
+				throw new ApplicationError("chat.not_found");
+			}
 		} finally {
 			closing.release();
 		}
@@ -78,12 +75,6 @@ export class ChatService {
 		signal: AbortSignal,
 	): Promise<void> {
 		await this.jobs.submit({ userId, chatId, content, parentId, ready, emit, signal });
-	}
-
-	private async assertOwned(userId: number, chatId: string): Promise<void> {
-		if (!(await this.chats.isOwned(userId, chatId))) {
-			throw new ApplicationError("chat.not_found");
-		}
 	}
 }
 

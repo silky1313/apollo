@@ -32,6 +32,7 @@ export function createChatHandler(auth: Authenticator, chats: ChatService): Rout
 		res.status(204).end();
 	});
 
+	// 发送消息
 	router.post("/:id/messages", async (req, res) => {
 		const userId = userID(res.locals.userId);
 		const chatId = readChatID(req.params.id);
