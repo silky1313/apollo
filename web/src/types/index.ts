@@ -1,10 +1,13 @@
+export interface Collection {
+  name: string
+}
+
 export interface FileItem {
   name: string
   size: number
   modified: string
   path: string
   isDir?: boolean
-  isCollection?: boolean
 }
 
 export type ToolUseStatus = 'running' | 'success' | 'error'
@@ -53,18 +56,18 @@ export interface User {
   username: string
 }
 
-export interface PlaybackRecord {
+export interface VideoViewHistory {
+  collection: string
   path: string
   positionSec: number
   durationSec: number
-  openCount: number
-  firstOpenedAt: string
-  lastOpenedAt: string
+  createdAt: string
   updatedAt: string
   resumeSec: number
 }
 
 export interface ProgressReport {
+  collection: string
   path: string
   positionSec: number
   durationSec: number

@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react'
 export default function App() {
   const section = useNavStore((s) => s.section)
   const status = useAuthStore((s) => s.status)
-  const [videoPath, setVideoPath] = useState<string | null>(null)
+  const [video, setVideo] = useState<{ collection: string; path: string } | null>(null)
 
   useEffect(() => {
     const { signedIn, signedOut } = useAuthStore.getState()
@@ -20,7 +20,7 @@ export default function App() {
   }, [])
 
   useEffect(() => {
-    if (status !== 'authed') setVideoPath(null)
+    if (status !== 'authed') setVideo(null)
     else if (new URLSearchParams(window.location.search).has('chat')) useNavStore.getState().setSection('agent')
   }, [status])
 
@@ -32,20 +32,20 @@ export default function App() {
   }
 
   const renderContent = () => {
-    if (videoPath) {
-      return <VideoPlayer path={videoPath} onBack={() => setVideoPath(null)} />
+    if (video) {
+      return <VideoPlayer collection={video.collection} path={video.path} onBack={() => setVideo(null)} />
     }
     switch (section) {
       case 'agent':
         return <AgentPage />
       default:
-        return <VideoPage onPlayVideo={setVideoPath} />
+        return <VideoPage onPlayVideo={(collection, path) => setVideo({ collection, path })} />
     }
   }
 
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-primary)]">
-      <Sidebar onNavigate={() => setVideoPath(null)} />
+      <Sidebar onNavigate={() => setVideo(null)} />
       <main className="flex-1 overflow-y-auto">
         {renderContent()}
       </main>

@@ -17,7 +17,7 @@ user:
   bad_credentials: "Incorrect username or password"
 
 history:
-  not_found: "No playback record"
+  not_found: "No video view history"
   position_out_of_range: "Playback position exceeds the video duration"
 
 media:

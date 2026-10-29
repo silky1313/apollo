@@ -1,4 +1,4 @@
-package auth
+package mid
 
 import (
 	"testing"

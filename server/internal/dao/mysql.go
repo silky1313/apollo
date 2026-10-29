@@ -3,6 +3,7 @@ package dao
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/go-sql-driver/mysql"
@@ -20,8 +21,31 @@ var logLevels = map[string]logger.LogLevel{
 	"info":   logger.Info,
 }
 
-// Open 连接 MySQL；数据库迁移由 Flyway 负责。
-func Open(ctx context.Context, cfg config.MySQLConfig) (*gorm.DB, error) {
+// repositories 在 Open 成功后注册，进程内复用同一组仓储。
+type repositories struct {
+	db      *gorm.DB
+	users   *userRepository
+	history *historyRepository
+}
+
+var gm atomic.Pointer[repositories]
+
+func UserRepository() *userRepository {
+	if s := gm.Load(); s != nil {
+		return s.users
+	}
+	return nil
+}
+
+func HistoryRepository() *historyRepository {
+	if s := gm.Load(); s != nil {
+		return s.history
+	}
+	return nil
+}
+
+// Open 连接 MySQL 并注册仓储。数据库迁移由 Flyway 负责，进程内只调用一次。
+func Open(ctx context.Context, cfg config.MySQLConfig) error {
 	dsn := mysql.NewConfig()
 	dsn.User = cfg.User
 	dsn.Passwd = cfg.Password
@@ -49,11 +73,11 @@ func Open(ctx context.Context, cfg config.MySQLConfig) (*gorm.DB, error) {
 		}),
 	})
 	if err != nil {
-		return nil, fmt.Errorf("connect mysql %s: %w", dsn.Addr, err)
+		return fmt.Errorf("connect mysql %s: %w", dsn.Addr, err)
 	}
 	db, err := gdb.DB()
 	if err != nil {
-		return nil, err
+		return err
 	}
 	db.SetMaxOpenConns(cfg.MaxOpenConns)
 	db.SetMaxIdleConns(cfg.MaxIdleConns)
@@ -62,13 +86,22 @@ func Open(ctx context.Context, cfg config.MySQLConfig) (*gorm.DB, error) {
 
 	if err := db.PingContext(ctx); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("connect mysql %s: %w", dsn.Addr, err)
+		return fmt.Errorf("connect mysql %s: %w", dsn.Addr, err)
 	}
-	return gdb, nil
+	gm.Store(&repositories{
+		db:      gdb,
+		users:   &userRepository{db: gdb},
+		history: &historyRepository{db: gdb},
+	})
+	return nil
 }
 
-func Close(gdb *gorm.DB) error {
-	db, err := gdb.DB()
+func Close() error {
+	s := gm.Swap(nil)
+	if s == nil {
+		return nil
+	}
+	db, err := s.db.DB()
 	if err != nil {
 		return err
 	}

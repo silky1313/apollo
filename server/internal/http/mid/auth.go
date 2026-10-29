@@ -1,15 +1,16 @@
-package auth
+package mid
 
 import (
+	"crypto/subtle"
 	"errors"
 	"net/http"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/silky/apollo/server/internal/http/apperr"
-	"github.com/silky/apollo/server/internal/http/mid"
 )
 
 const (
@@ -58,17 +59,17 @@ func ClearCookie(c *gin.Context) {
 	c.SetCookie(CookieName, "", -1, "/", "", false, true)
 }
 
-// Require 拒绝没有有效 apollo_token 的请求，并把 user_id 放进上下文。
-func Require(secret string) gin.HandlerFunc {
+// RequireToken 拒绝没有有效 apollo_token 的请求，并把 user_id 放进上下文。
+func RequireToken(secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(CookieName)
 		if err != nil || token == "" {
-			mid.Fail(c, ErrUnauthorized)
+			Fail(c, ErrUnauthorized)
 			return
 		}
 		id, err := Parse(secret, token)
 		if err != nil {
-			mid.Fail(c, ErrUnauthorized.Wrap(err))
+			Fail(c, ErrUnauthorized.Wrap(err))
 			return
 		}
 		c.Set(userIDKey, id)
@@ -78,4 +79,20 @@ func Require(secret string) gin.HandlerFunc {
 
 func UserID(c *gin.Context) uint64 {
 	return c.GetUint64(userIDKey)
+}
+
+// RequireAgentToken 校验内部口令。空口令一律拒绝，避免未配置时 Bearer 空串对上空串。
+func RequireAgentToken(token string) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		got, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
+		if !ok || !agentTokenOK(token, got) {
+			Fail(c, ErrAgentUnauthorized)
+			return
+		}
+		c.Next()
+	}
+}
+
+func agentTokenOK(want, got string) bool {
+	return want != "" && subtle.ConstantTimeCompare([]byte(want), []byte(got)) == 1
 }

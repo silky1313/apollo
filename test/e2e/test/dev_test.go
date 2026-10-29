@@ -16,6 +16,11 @@ import (
 	"github.com/go-sql-driver/mysql"
 )
 
+type viewKey struct {
+	collection string
+	path       string
+}
+
 var (
 	devConfig testConfig
 	fixtures  mediaFixtures
@@ -43,10 +48,10 @@ func TestMain(m *testing.M) {
 
 func TestDevFeatures(t *testing.T) {
 	client, user := loginTestUser(t, devConfig)
-	seededHistory := make(map[string]fixtureVideo)
+	seededHistory := make(map[viewKey]fixtureVideo)
 	for _, video := range fixtures.All {
 		if video.DurationSec > 0 {
-			seededHistory[video.Path] = video
+			seededHistory[viewKey{devConfig.folderName, video.Category + "/" + video.Name}] = video
 		}
 	}
 	if len(seededHistory) != 16 {
@@ -62,10 +67,10 @@ func TestDevFeatures(t *testing.T) {
 	})
 
 	t.Run("media", func(t *testing.T) {
-		response := client.get("/api/config")
+		response := client.get("/api/videos/collections")
 		expectStatus(t, response, http.StatusOK)
 		if !strings.Contains(string(response.body), devConfig.folderName) {
-			t.Fatalf("config response=%s", response.body)
+			t.Fatalf("collections response=%s", response.body)
 		}
 
 		found := make(map[string]bool)
@@ -74,7 +79,7 @@ func TestDevFeatures(t *testing.T) {
 			categories[video.Category] = true
 		}
 		for category := range categories {
-			response = client.get("/api/videos?path=" + query(devConfig.folderName+"/"+category))
+			response = client.get("/api/videos?collection=" + query(devConfig.folderName) + "&path=" + query(category))
 			expectStatus(t, response, http.StatusOK)
 			var files []struct {
 				Path string `json:"path"`
@@ -88,15 +93,16 @@ func TestDevFeatures(t *testing.T) {
 			}
 		}
 		for _, video := range fixtures.All {
-			if !found[video.Path] {
-				t.Errorf("missing media fixture %s", video.Path)
+			rel := video.Category + "/" + video.Name
+			if !found[rel] {
+				t.Errorf("missing media fixture %s", rel)
 			}
 		}
 		if len(found) != len(fixtures.All) {
 			t.Errorf("media count=%d, want %d", len(found), len(fixtures.All))
 		}
 
-		response = client.get("/api/videos/stream?path="+query(fixtures.GameOfThrones.Path), "Range", "bytes=0-9")
+		response = client.get("/api/videos/stream?collection="+query(devConfig.folderName)+"&path="+query(fixtures.GameOfThrones.Category+"/"+fixtures.GameOfThrones.Name), "Range", "bytes=0-9")
 		expectStatus(t, response, http.StatusPartialContent)
 		if len(response.body) != 10 {
 			t.Fatalf("range body length=%d", len(response.body))
@@ -104,33 +110,35 @@ func TestDevFeatures(t *testing.T) {
 	})
 
 	t.Run("history", func(t *testing.T) {
-		expectStatus(t, client.post("/api/videos/history/progress", map[string]any{
-			"path":        fixtures.GameOfThrones.Path,
+		expectStatus(t, client.put("/api/videos/view_history", map[string]any{
+			"collection":  devConfig.folderName,
+			"path":        fixtures.GameOfThrones.Category + "/" + fixtures.GameOfThrones.Name,
 			"positionSec": fixtures.GameOfThrones.PositionSec,
 			"durationSec": fixtures.GameOfThrones.DurationSec,
 		}), http.StatusNoContent)
-		response := client.get("/api/videos/history")
+		response := client.get("/api/videos/view_history")
 		expectStatus(t, response, http.StatusOK)
 		var records []struct {
+			Collection  string  `json:"collection"`
 			Path        string  `json:"path"`
 			PositionSec float64 `json:"positionSec"`
 			ResumeSec   float64 `json:"resumeSec"`
 		}
 		response.decode(t, &records)
-		byPath := make(map[string]struct {
+		byPath := make(map[viewKey]struct {
 			position float64
 			resume   float64
 		})
 		for _, record := range records {
-			byPath[record.Path] = struct {
+			byPath[viewKey{record.Collection, record.Path}] = struct {
 				position float64
 				resume   float64
 			}{position: record.PositionSec, resume: record.ResumeSec}
 		}
-		for path, video := range seededHistory {
-			got, ok := byPath[path]
+		for key, video := range seededHistory {
+			got, ok := byPath[key]
 			if !ok {
-				t.Errorf("missing seeded history %s", path)
+				t.Errorf("missing seeded history %+v", key)
 				continue
 			}
 			resume := video.PositionSec
@@ -138,7 +146,7 @@ func TestDevFeatures(t *testing.T) {
 				resume = 0
 			}
 			if got.position != video.PositionSec || got.resume != resume {
-				t.Errorf("history %s=%+v, want position=%v resume=%v", path, got, video.PositionSec, resume)
+				t.Errorf("history %+v=%+v, want position=%v resume=%v", key, got, video.PositionSec, resume)
 			}
 		}
 	})
@@ -148,7 +156,7 @@ func TestDevFeatures(t *testing.T) {
 		authHeader := []string{"Authorization", "Bearer " + devConfig.agentToken}
 
 		response := internal.get(
-			fmt.Sprintf("/internal/agent/history?userId=%d", user.ID),
+			fmt.Sprintf("/internal/agent/video_view_history?userId=%d", user.ID),
 			authHeader...,
 		)
 		expectStatus(t, response, http.StatusOK)
@@ -158,7 +166,7 @@ func TestDevFeatures(t *testing.T) {
 			BarelyWatched []map[string]any `json:"barelyWatched"`
 		}
 		response.decode(t, &history)
-		byPath := make(map[string]string)
+		byPath := make(map[viewKey]string)
 		counts := make(map[string]int)
 		for bucket, records := range map[string][]map[string]any{
 			"watching":      history.Watching,
@@ -166,29 +174,31 @@ func TestDevFeatures(t *testing.T) {
 			"barelyWatched": history.BarelyWatched,
 		} {
 			for _, record := range records {
+				collection, _ := record["collection"].(string)
 				path, _ := record["path"].(string)
-				if _, seeded := seededHistory[path]; !seeded {
+				key := viewKey{collection, path}
+				if _, seeded := seededHistory[key]; !seeded {
 					continue
 				}
-				if previous, duplicate := byPath[path]; duplicate {
-					t.Errorf("duplicate seeded history %s in %s and %s", path, previous, bucket)
+				if previous, duplicate := byPath[key]; duplicate {
+					t.Errorf("duplicate seeded history %+v in %s and %s", key, previous, bucket)
 				}
-				byPath[path] = bucket
+				byPath[key] = bucket
 				counts[bucket]++
 			}
 		}
-		for path, video := range seededHistory {
+		for key, video := range seededHistory {
 			want := "watching"
 			if video.Ended {
 				want = "finished"
 			} else if video.PositionSec < 30 {
 				want = "barelyWatched"
 			}
-			got, ok := byPath[path]
+			got, ok := byPath[key]
 			if !ok {
-				t.Errorf("missing seeded tool history %s", path)
+				t.Errorf("missing seeded tool history %+v", key)
 			} else if got != want {
-				t.Errorf("tool history %s bucket=%s, want %s", path, got, want)
+				t.Errorf("tool history %+v bucket=%s, want %s", key, got, want)
 			}
 		}
 		if counts["watching"] != 6 || counts["finished"] != 6 || counts["barelyWatched"] != 4 {

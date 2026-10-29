@@ -6,18 +6,18 @@ CREATE TABLE users (
   UNIQUE KEY uk_username (username)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
--- path 用二进制排序，确保大小写不同的文件名互不冲突。
-CREATE TABLE playback (
+-- collection_name、path 用二进制排序，确保大小写不同的名字互不冲突。
+-- path 是 collection 内的相对路径。主键长度须低于 InnoDB 3072 字节。
+CREATE TABLE video_view_history (
   user_id         BIGINT UNSIGNED NOT NULL,
+  collection_name VARCHAR(128) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   path            VARCHAR(512) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
   position_sec    DOUBLE NOT NULL DEFAULT 0,
   duration_sec    DOUBLE NOT NULL DEFAULT 0,
-  open_count      INT UNSIGNED NOT NULL DEFAULT 0,
-  first_opened_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  last_opened_at  DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  created_at      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
   updated_at      DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
-  PRIMARY KEY (user_id, path),
-  KEY idx_user_last_opened (user_id, last_opened_at)
+  PRIMARY KEY (user_id, collection_name, path),
+  KEY idx_user_updated (user_id, updated_at)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE chats (

@@ -45,6 +45,10 @@ func (c *apiClient) post(path string, body any, headers ...string) apiResponse {
 	return c.do(http.MethodPost, path, body, headers...)
 }
 
+func (c *apiClient) put(path string, body any, headers ...string) apiResponse {
+	return c.do(http.MethodPut, path, body, headers...)
+}
+
 func (c *apiClient) do(method, path string, body any, headers ...string) apiResponse {
 	c.t.Helper()
 	var reader io.Reader

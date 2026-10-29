@@ -9,15 +9,39 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
+	"github.com/silky/apollo/server/internal/dto"
+	"github.com/silky/apollo/server/internal/http/apperr"
 	"github.com/silky/apollo/server/internal/http/mid"
 )
 
-type pathQuery struct {
-	Path string `form:"path" binding:"required"`
+type videoQuery struct {
+	Collection string `form:"collection" binding:"required"`
+	Path       string `form:"path"`
+}
+
+type videoViewHistoryResponse struct {
+	dto.Record
+	ResumeSec float64 `json:"resumeSec"`
+}
+
+type progressRequest struct {
+	Collection  string  `json:"collection" binding:"required"`
+	Path        string  `json:"path" binding:"required"`
+	PositionSec float64 `json:"positionSec" binding:"gte=0"`
+	DurationSec float64 `json:"durationSec" binding:"gt=0"`
+	Ended       bool    `json:"ended"`
+}
+
+func (h *Handler) ListCollections(c *gin.Context) {
+	c.JSON(http.StatusOK, h.videos.ListCollections())
 }
 
 func (h *Handler) ListVideos(c *gin.Context) {
-	files, err := h.media.ListVideos(c.Query("path"))
+	var q videoQuery
+	if !bindQuery(c, &q) {
+		return
+	}
+	files, err := h.videos.ListVideos(q.Collection, q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -26,12 +50,16 @@ func (h *Handler) ListVideos(c *gin.Context) {
 }
 
 func (h *Handler) StreamVideo(c *gin.Context) {
-	var q pathQuery
+	var q videoQuery
 	if !bindQuery(c, &q) {
 		return
 	}
+	if q.Path == "" {
+		mid.Fail(c, apperr.ErrInvalidParams)
+		return
+	}
 
-	media, err := h.media.OpenVideo(q.Path)
+	media, err := h.videos.OpenVideo(q.Collection, q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -57,11 +85,13 @@ func (h *Handler) StreamVideo(c *gin.Context) {
 
 	var start, end int64
 	if rangeParts[0] == "" {
+		// 如果 start 为空，则表示从文件末尾开始
 		// suffix range: -500
 		suffix, _ := strconv.ParseInt(rangeParts[1], 10, 64)
 		start = fileSize - suffix
 		end = fileSize - 1
 	} else {
+		// 如果 start 不为空，则表示从文件开始处开始
 		start, _ = strconv.ParseInt(rangeParts[0], 10, 64)
 		if rangeParts[1] == "" {
 			// open-ended: start-
@@ -94,12 +124,16 @@ func (h *Handler) StreamVideo(c *gin.Context) {
 }
 
 func (h *Handler) GetSubtitle(c *gin.Context) {
-	var q pathQuery
+	var q videoQuery
 	if !bindQuery(c, &q) {
 		return
 	}
+	if q.Path == "" {
+		mid.Fail(c, apperr.ErrInvalidParams)
+		return
+	}
 
-	subtitle, err := h.media.ReadSubtitle(q.Path)
+	subtitle, err := h.videos.ReadSubtitle(q.Collection, q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -116,6 +150,58 @@ func (h *Handler) GetSubtitle(c *gin.Context) {
 	default:
 		c.Data(http.StatusOK, "text/plain; charset=utf-8", subtitle.Data)
 	}
+}
+
+func (h *Handler) GetUserVideoViewHistory(c *gin.Context) {
+	userID := mid.UserID(c)
+
+	collection := c.Query("collection")
+	path := c.Query("path")
+	if collection == "" && path == "" {
+		recs, err := h.history.List(c.Request.Context(), userID)
+		if err != nil {
+			mid.Fail(c, err)
+			return
+		}
+		out := make([]videoViewHistoryResponse, 0, len(recs))
+		for i := range recs {
+			out = append(out, newVideoViewHistoryResponse(&recs[i]))
+		}
+		c.JSON(http.StatusOK, out)
+		return
+	}
+	if collection == "" || path == "" {
+		mid.Fail(c, apperr.ErrInvalidParams)
+		return
+	}
+
+	rec, err := h.history.Get(c.Request.Context(), userID, collection, path)
+	if err != nil {
+		mid.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, newVideoViewHistoryResponse(rec))
+}
+
+func (h *Handler) UpdateVideoViewHistory(c *gin.Context) {
+	var req progressRequest
+	if !bindJSON(c, &req) {
+		return
+	}
+
+	err := h.history.UpdateHistory(c.Request.Context(), dto.UpdateHistory{
+		UserID:      mid.UserID(c),
+		Collection:  req.Collection,
+		Path:        req.Path,
+		PositionSec: req.PositionSec,
+		DurationSec: req.DurationSec,
+		Ended:       req.Ended,
+	})
+	if err != nil {
+		mid.Fail(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 func detectContentType(path string) string {
@@ -136,4 +222,8 @@ func detectContentType(path string) string {
 	default:
 		return "application/octet-stream"
 	}
+}
+
+func newVideoViewHistoryResponse(rec *dto.Record) videoViewHistoryResponse {
+	return videoViewHistoryResponse{Record: *rec, ResumeSec: rec.ResumeSec()}
 }

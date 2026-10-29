@@ -1,29 +1,45 @@
 import { useState, useCallback } from 'react'
-import { fetchFiles } from '../api'
+import { fetchCollections, fetchFiles } from '../api'
 import { FileList } from '../components/FileList'
 import { CollectionGrid } from '../components/CollectionGrid'
 import { Breadcrumb } from '../components/Breadcrumb'
-import type { FileItem } from '../types'
+import type { Collection, FileItem } from '../types'
 import { isVideo } from '../utils/format'
 
 interface VideoPageProps {
-  onPlayVideo: (path: string) => void
+  onPlayVideo: (collection: string, path: string) => void
 }
 
 export function VideoPage({ onPlayVideo }: VideoPageProps) {
+  const [collection, setCollection] = useState('')
   const [path, setPath] = useState('')
+  const [collections, setCollections] = useState<Collection[]>([])
   const [files, setFiles] = useState<FileItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
   const [initialized, setInitialized] = useState(false)
 
-  const load = useCallback(async (p: string) => {
+  const loadCollections = useCallback(async () => {
     setLoading(true)
     setError('')
     try {
-      const data = await fetchFiles(p || undefined)
-      setFiles(data)
-      setPath(p)
+      setCollections(await fetchCollections())
+      setCollection('')
+      setPath('')
+    } catch {
+      setError('加载失败，请检查后端服务是否启动')
+    } finally {
+      setLoading(false)
+    }
+  }, [])
+
+  const loadFiles = useCallback(async (collectionName: string, relPath: string) => {
+    setLoading(true)
+    setError('')
+    try {
+      setFiles(await fetchFiles(collectionName, relPath))
+      setCollection(collectionName)
+      setPath(relPath)
     } catch {
       setError('加载失败，请检查后端服务是否启动')
     } finally {
@@ -33,27 +49,45 @@ export function VideoPage({ onPlayVideo }: VideoPageProps) {
 
   if (!initialized) {
     setInitialized(true)
-    load('')
+    loadCollections()
   }
 
   const handleClick = (file: FileItem) => {
     if (file.isDir) {
-      load(file.path)
+      loadFiles(collection, file.path)
     } else if (isVideo(file.name)) {
-      onPlayVideo(file.path)
+      onPlayVideo(collection, file.path)
     }
+  }
+
+  const handleTitle = () => {
+    if (path) {
+      loadFiles(collection, '')
+      return
+    }
+    loadCollections()
   }
 
   return (
     <div className="p-6">
-      <h1 className="mb-4 text-2xl font-bold">电影</h1>
-      <Breadcrumb path={path} onNavigate={load} />
+      {collection ? (
+        <button
+          type="button"
+          onClick={handleTitle}
+          className="mb-4 text-left text-2xl font-bold"
+        >
+          {collection}
+        </button>
+      ) : (
+        <h1 className="mb-4 text-2xl font-bold">电影</h1>
+      )}
+      {collection && <Breadcrumb path={path} onNavigate={(rel) => loadFiles(collection, rel)} />}
       {loading && <Loading />}
       {error && <ErrorMsg msg={error} />}
       {!loading && !error && (
-        files.length > 0 && files[0].isCollection
-          ? <CollectionGrid items={files} onClick={handleClick} />
-          : <FileList files={files} onClick={handleClick} />
+        collection
+          ? <FileList files={files} onClick={handleClick} />
+          : <CollectionGrid items={collections} onClick={(name) => loadFiles(name, '')} />
       )}
     </div>
   )

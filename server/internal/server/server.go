@@ -5,13 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/dao"
-	"github.com/silky/apollo/server/internal/handler"
 	"github.com/silky/apollo/server/internal/http/i18n"
-	"github.com/silky/apollo/server/internal/service"
 	"github.com/silky/apollo/server/internal/validate"
 	"github.com/sirupsen/logrus"
 )
@@ -20,6 +19,11 @@ const (
 	databaseTimeout = 30 * time.Second
 	shutdownTimeout = 30 * time.Second
 )
+
+func setupLogging() {
+	logrus.SetOutput(os.Stdout)
+	logrus.SetFormatter(&logrus.TextFormatter{FullTimestamp: true, TimestampFormat: time.DateTime})
+}
 
 func Run(ctx context.Context, configPath string) error {
 	setupLogging()
@@ -36,21 +40,16 @@ func Run(ctx context.Context, configPath string) error {
 	}
 
 	dbCtx, cancel := context.WithTimeout(ctx, databaseTimeout)
-	db, err := dao.Open(dbCtx, cfg.MySQL)
+	err = dao.Open(dbCtx, cfg.MySQL)
 	cancel()
 	if err != nil {
 		return fmt.Errorf("open database: %w", err)
 	}
-	defer dao.Close(db)
-
-	mediaService := service.NewMediaService(cfg.Video.Folders)
-	userService := service.NewUserService(dao.NewUserRepository(db))
-	historyService := service.NewHistoryService(dao.NewPlaybackRepository(db), mediaService)
-	h := handler.New(cfg, userService, historyService, mediaService)
+	defer dao.Close()
 
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.Server.Port),
-		Handler:           NewRouter(cfg, h),
+		Handler:           NewRouter(cfg, newHandler(cfg)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	errCh := make(chan error, 1)

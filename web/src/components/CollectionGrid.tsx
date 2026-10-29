@@ -1,8 +1,8 @@
-import type { FileItem } from '../types'
+import type { Collection } from '../types'
 
 interface CollectionGridProps {
-  items: FileItem[]
-  onClick: (item: FileItem) => void
+  items: Collection[]
+  onClick: (name: string) => void
 }
 
 const COLORS = [
@@ -27,8 +27,8 @@ export function CollectionGrid({ items, onClick }: CollectionGridProps) {
     <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
       {items.map((item, idx) => (
         <button
-          key={item.path}
-          onClick={() => onClick(item)}
+          key={item.name}
+          onClick={() => onClick(item.name)}
           className="group flex flex-col overflow-hidden rounded-2xl border border-black/5 bg-[var(--bg-secondary)] transition-all hover:shadow-lg hover:-translate-y-0.5"
         >
           <div

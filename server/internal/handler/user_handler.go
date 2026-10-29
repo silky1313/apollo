@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/silky/apollo/server/internal/auth"
+	"github.com/silky/apollo/server/internal/dto"
 	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/service"
 )
@@ -24,10 +24,6 @@ type loginRequest struct {
 type userResponse struct {
 	ID       uint64 `json:"id"`
 	Username string `json:"username"`
-}
-
-type verifyAuthResponse struct {
-	UserID uint64 `json:"userId"`
 }
 
 func (h *Handler) Register(c *gin.Context) {
@@ -59,16 +55,16 @@ func (h *Handler) Login(c *gin.Context) {
 }
 
 func (h *Handler) Logout(c *gin.Context) {
-	auth.ClearCookie(c)
+	mid.ClearCookie(c)
 	c.Status(http.StatusNoContent)
 }
 
 func (h *Handler) Me(c *gin.Context) {
-	u, err := h.users.Get(c.Request.Context(), auth.UserID(c))
+	u, err := h.users.Get(c.Request.Context(), mid.UserID(c))
 	if errors.Is(err, service.ErrUserNotFound) {
 		// token 有效但账号已删除，清掉 cookie 让前端回到登录页。
-		auth.ClearCookie(c)
-		mid.Fail(c, auth.ErrUnauthorized.Wrap(err))
+		mid.ClearCookie(c)
+		mid.Fail(c, mid.ErrUnauthorized.Wrap(err))
 		return
 	}
 	if err != nil {
@@ -78,25 +74,12 @@ func (h *Handler) Me(c *gin.Context) {
 	c.JSON(http.StatusOK, userResponse{ID: u.ID, Username: u.Username})
 }
 
-func (h *Handler) VerifyAuth(c *gin.Context) {
-	userID := auth.UserID(c)
-	if _, err := h.users.Get(c.Request.Context(), userID); err != nil {
-		if errors.Is(err, service.ErrUserNotFound) {
-			mid.Fail(c, auth.ErrUnauthorized.Wrap(err))
-			return
-		}
-		mid.Fail(c, err)
-		return
-	}
-	c.JSON(http.StatusOK, verifyAuthResponse{UserID: userID})
-}
-
-func (h *Handler) signIn(c *gin.Context, u *service.User) {
-	token, err := auth.Generate(h.cfg.Auth.JWTSecret, h.cfg.Auth.JWTTTL, u.ID)
+func (h *Handler) signIn(c *gin.Context, u *dto.User) {
+	token, err := mid.Generate(h.cfg.Auth.JWTSecret, h.cfg.Auth.JWTTTL, u.ID)
 	if err != nil {
 		mid.Fail(c, err)
 		return
 	}
-	auth.SetCookie(c, token, h.cfg.Auth.JWTTTL)
+	mid.SetCookie(c, token, h.cfg.Auth.JWTTTL)
 	c.JSON(http.StatusOK, userResponse{ID: u.ID, Username: u.Username})
 }

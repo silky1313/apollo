@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import videojs from 'video.js'
 import type Player from 'video.js/dist/types/player'
 import 'video.js/dist/video-js.css'
-import { getStreamUrl, getSubtitleUrl, fetchFiles, openVideo, reportProgress } from '../api'
+import { getStreamUrl, getSubtitleUrl, fetchFiles, fetchVideoViewHistory, reportProgress } from '../api'
 import { formatClock, isSubtitle } from '../utils/format'
 import type { FileItem } from '../types'
 
@@ -10,11 +10,12 @@ const PROGRESS_INTERVAL_MS = 5000
 const RESUME_NOTICE_MS = 6000
 
 interface VideoPlayerProps {
+  collection: string
   path: string
   onBack: () => void
 }
 
-export function VideoPlayer({ path, onBack }: VideoPlayerProps) {
+export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
   const videoRef = useRef<HTMLDivElement>(null)
   const playerRef = useRef<Player | null>(null)
   const [subtitleOffset, setSubtitleOffset] = useState(0)
@@ -37,13 +38,13 @@ export function VideoPlayer({ path, onBack }: VideoPlayerProps) {
       fluid: false,
       fill: true,
       preload: 'auto',
-      sources: [{ src: getStreamUrl(path), type: 'video/mp4' }],
+      sources: [{ src: getStreamUrl(collection, path), type: 'video/mp4' }],
     })
 
     playerRef.current = player
 
     // Try loading default subtitle
-    const subUrl = getSubtitleUrl(path)
+    const subUrl = getSubtitleUrl(collection, path)
     fetch(subUrl, { method: 'HEAD' })
       .then((res) => {
         if (res.ok) {
@@ -68,7 +69,7 @@ export function VideoPlayer({ path, onBack }: VideoPlayerProps) {
       if (!Number.isFinite(durationSec) || durationSec <= 0 || !Number.isFinite(positionSec)) return
       if (!ended && Math.abs(positionSec - lastReported) < 1) return
       lastReported = positionSec
-      reportProgress({ path, positionSec, durationSec, ended }, keepalive).catch(() => {})
+      reportProgress({ collection, path, positionSec, durationSec, ended }, keepalive).catch(() => {})
     }
 
     const applySeek = () => {
@@ -82,10 +83,10 @@ export function VideoPlayer({ path, onBack }: VideoPlayerProps) {
     player.on('pause', () => report())
     player.on('ended', () => report({ ended: true }))
 
-    openVideo(path)
+    fetchVideoViewHistory(collection, path)
       .then((rec) => {
         if (disposed) return
-        if (rec.resumeSec > 0) {
+        if (rec && rec.resumeSec > 0) {
           pendingSeek = rec.resumeSec
           setResumedAt(rec.resumeSec)
           applySeek()
@@ -117,7 +118,7 @@ export function VideoPlayer({ path, onBack }: VideoPlayerProps) {
         playerRef.current = null
       }
     }
-  }, [path])
+  }, [collection, path])
 
   useEffect(() => {
     if (resumedAt === null) return
@@ -157,7 +158,7 @@ export function VideoPlayer({ path, onBack }: VideoPlayerProps) {
   const loadSubtitlePicker = async () => {
     try {
       const dir = path.split('/').slice(0, -1).join('/')
-      const files = await fetchFiles(dir || undefined)
+      const files = await fetchFiles(collection, dir)
       setSubtitleFiles(files.filter((f) => !f.isDir && isSubtitle(f.name)))
     } catch {
       setSubtitleFiles([])
@@ -177,7 +178,7 @@ export function VideoPlayer({ path, onBack }: VideoPlayerProps) {
       playerRef.current.addRemoteTextTrack(
         {
           kind: 'subtitles',
-          src: getSubtitleUrl(subPath),
+          src: getSubtitleUrl(collection, subPath),
           srclang: 'zh',
           label: subPath.split('/').pop() || '字幕',
           default: true,

@@ -3,22 +3,22 @@ package service
 import (
 	"context"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
-	"time"
+	"unicode/utf8"
 
 	"github.com/silky/apollo/server/internal/dao"
+	"github.com/silky/apollo/server/internal/dto"
 	"github.com/silky/apollo/server/internal/http/apperr"
 	"gorm.io/gorm"
 )
 
 const (
-	finishedRemainSec  = 30
-	finishedRatio      = 0.9
-	minResumeSec       = 5
-	barelyWatchedSec   = 30
-	maxPositionOverrun = 1.05
-	historyListLimit   = 500
+	maxPositionOverrun   = 1.05
+	historyListLimit     = 500
+	maxCollectionNameLen = 128
+	maxHistoryPathLen    = 512
 )
 
 var (
@@ -26,79 +26,50 @@ var (
 	ErrPositionOutOfRange = apperr.New(http.StatusBadRequest, "history.position_out_of_range")
 )
 
-type Record struct {
-	UserID        uint64    `json:"-"`
-	Path          string    `json:"path"`
-	PositionSec   float64   `json:"positionSec"`
-	DurationSec   float64   `json:"durationSec"`
-	OpenCount     uint32    `json:"openCount"`
-	FirstOpenedAt time.Time `json:"firstOpenedAt"`
-	LastOpenedAt  time.Time `json:"lastOpenedAt"`
-	UpdatedAt     time.Time `json:"updatedAt"`
-}
-
-func (r *Record) Finished() bool {
-	if r.DurationSec <= 0 {
-		return false
-	}
-	return r.DurationSec-r.PositionSec < finishedRemainSec || r.PositionSec/r.DurationSec >= finishedRatio
-}
-
-func (r *Record) BarelyWatched() bool {
-	return !r.Finished() && r.PositionSec < barelyWatchedSec
-}
-
-func (r *Record) ResumeSec() float64 {
-	if r.Finished() || r.PositionSec < minResumeSec {
-		return 0
-	}
-	return r.PositionSec
-}
-
-type playbackRepository interface {
-	Open(context.Context, uint64, string) (*dao.Playback, error)
-	SaveProgress(context.Context, uint64, string, float64, float64) error
-	Get(context.Context, uint64, string) (*dao.Playback, error)
-	List(context.Context, uint64, int) ([]dao.Playback, error)
+type historyRepository interface {
+	UpdateHistory(context.Context, dao.VideoViewHistory) error
+	Get(context.Context, uint64, string, string) (*dao.VideoViewHistory, error)
+	List(context.Context, uint64, int) ([]dao.VideoViewHistory, error)
 }
 
 type videoValidator interface {
-	ValidateVideo(string) error
+	ValidateVideo(string, string) error
 }
 
 type HistoryService struct {
-	repo  playbackRepository
-	media videoValidator
+	repo   historyRepository
+	videos videoValidator
 }
 
-func NewHistoryService(repo playbackRepository, media videoValidator) *HistoryService {
-	return &HistoryService{repo: repo, media: media}
+func NewHistoryService(repo historyRepository, videos videoValidator) *HistoryService {
+	return &HistoryService{repo: repo, videos: videos}
 }
 
-func (s *HistoryService) Open(ctx context.Context, userID uint64, path string) (*Record, error) {
-	if err := s.media.ValidateVideo(path); err != nil {
-		return nil, err
-	}
-	rec, err := s.repo.Open(ctx, userID, path)
-	if err != nil {
-		return nil, err
-	}
-	return recordFromDAO(rec), nil
-}
-
-func (s *HistoryService) SaveProgress(ctx context.Context, userID uint64, path string, positionSec, durationSec float64, ended bool) error {
-	if err := s.media.ValidateVideo(path); err != nil {
+func (s *HistoryService) UpdateHistory(ctx context.Context, in dto.UpdateHistory) error {
+	if err := validateHistoryRef(in.Collection, in.Path); err != nil {
 		return err
 	}
-	position, err := normalizeProgress(positionSec, durationSec, ended)
+	if err := s.videos.ValidateVideo(in.Collection, in.Path); err != nil {
+		return err
+	}
+	position, err := normalizeProgress(in.PositionSec, in.DurationSec, in.Ended)
 	if err != nil {
 		return err
 	}
-	return s.repo.SaveProgress(ctx, userID, path, position, durationSec)
+	return s.repo.UpdateHistory(ctx, dao.VideoViewHistory{
+		UserID:         in.UserID,
+		CollectionName: in.Collection,
+		Path:           in.Path,
+		PositionSec:    position,
+		DurationSec:    in.DurationSec,
+	})
 }
 
-func (s *HistoryService) Get(ctx context.Context, userID uint64, path string) (*Record, error) {
-	rec, err := s.repo.Get(ctx, userID, path)
+func (s *HistoryService) Get(ctx context.Context, userID uint64, collection, relPath string) (*dto.Record, error) {
+	if err := validateHistoryRef(collection, relPath); err != nil {
+		return nil, err
+	}
+	rec, err := s.repo.Get(ctx, userID, collection, relPath)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrHistoryNotFound
 	}
@@ -108,12 +79,12 @@ func (s *HistoryService) Get(ctx context.Context, userID uint64, path string) (*
 	return recordFromDAO(rec), nil
 }
 
-func (s *HistoryService) List(ctx context.Context, userID uint64) ([]Record, error) {
+func (s *HistoryService) List(ctx context.Context, userID uint64) ([]dto.Record, error) {
 	recs, err := s.repo.List(ctx, userID, historyListLimit)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]Record, 0, len(recs))
+	out := make([]dto.Record, 0, len(recs))
 	for i := range recs {
 		out = append(out, *recordFromDAO(&recs[i]))
 	}
@@ -131,15 +102,92 @@ func normalizeProgress(positionSec, durationSec float64, ended bool) (float64, e
 	return position, nil
 }
 
-func recordFromDAO(rec *dao.Playback) *Record {
-	return &Record{
-		UserID:        rec.UserID,
-		Path:          rec.Path,
-		PositionSec:   rec.PositionSec,
-		DurationSec:   rec.DurationSec,
-		OpenCount:     rec.OpenCount,
-		FirstOpenedAt: rec.FirstOpenedAt,
-		LastOpenedAt:  rec.LastOpenedAt,
-		UpdatedAt:     rec.UpdatedAt,
+func recordFromDAO(rec *dao.VideoViewHistory) *dto.Record {
+	return &dto.Record{
+		UserID:      rec.UserID,
+		Collection:  rec.CollectionName,
+		Path:        rec.Path,
+		PositionSec: rec.PositionSec,
+		DurationSec: rec.DurationSec,
+		CreatedAt:   rec.CreatedAt,
+		UpdatedAt:   rec.UpdatedAt,
+	}
+}
+
+const (
+	maxWatchingInPrompt = 30
+	maxFinishedInPrompt = 50
+	maxBarelyInPrompt   = 20
+)
+
+func (s *HistoryService) GetVideoViewHistory(ctx context.Context, userID uint64) (dto.VideoViewHistory, error) {
+	recs, err := s.List(ctx, userID)
+	if err != nil {
+		return dto.VideoViewHistory{}, err
+	}
+	return s.groupHistory(recs), nil
+}
+
+func (s *HistoryService) groupHistory(recs []dto.Record) dto.VideoViewHistory {
+	return classifyRecords(recs, func(collection, relPath string) bool {
+		return s.videos.ValidateVideo(collection, relPath) == nil
+	})
+}
+
+func classifyRecords(recs []dto.Record, keep func(string, string) bool) dto.VideoViewHistory {
+	out := dto.VideoViewHistory{
+		Watching:      make([]dto.WatchingItem, 0),
+		Finished:      make([]dto.FinishedItem, 0),
+		BarelyWatched: make([]dto.BarelyItem, 0),
+	}
+	for i := range recs {
+		rec := &recs[i]
+		if !keep(rec.Collection, rec.Path) {
+			continue
+		}
+		day := rec.CreatedAt.Local().Format("2006-01-02")
+		switch {
+		case rec.Finished():
+			if len(out.Finished) < maxFinishedInPrompt {
+				out.Finished = append(out.Finished, dto.FinishedItem{Collection: rec.Collection, Path: rec.Path, CreatedAt: day})
+			}
+		case rec.BarelyWatched():
+			if len(out.BarelyWatched) < maxBarelyInPrompt {
+				out.BarelyWatched = append(out.BarelyWatched, dto.BarelyItem{Collection: rec.Collection, Path: rec.Path, CreatedAt: day})
+			}
+		default:
+			if len(out.Watching) < maxWatchingInPrompt {
+				out.Watching = append(out.Watching, dto.WatchingItem{
+					Collection: rec.Collection,
+					Path:       rec.Path,
+					Position:   formatSeconds(rec.PositionSec),
+					Duration:   formatSeconds(rec.DurationSec),
+					CreatedAt:  day,
+				})
+			}
+		}
+	}
+	return out
+}
+
+func validateHistoryRef(collection, relPath string) error {
+	if collection == "" || relPath == "" ||
+		utf8.RuneCountInString(collection) > maxCollectionNameLen ||
+		utf8.RuneCountInString(relPath) > maxHistoryPathLen {
+		return apperr.ErrInvalidParams
+	}
+	return nil
+}
+
+func formatSeconds(sec float64) string {
+	total := int(sec)
+	h, m, s := total/3600, total%3600/60, total%60
+	switch {
+	case h > 0:
+		return fmt.Sprintf("%d小时%d分%d秒", h, m, s)
+	case m > 0:
+		return fmt.Sprintf("%d分%d秒", m, s)
+	default:
+		return fmt.Sprintf("%d秒", s)
 	}
 }

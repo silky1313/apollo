@@ -1,11 +1,12 @@
 import type {
+  Collection,
   FileItem,
   ChatMessage,
   ChatStreamEvent,
   ChatSummary,
   ChatTurnResult,
   User,
-  PlaybackRecord,
+  VideoViewHistory,
   ProgressReport,
 } from '../types'
 import { useAuthStore } from '../store'
@@ -66,28 +67,34 @@ export async function fetchMe(): Promise<User | null> {
   return res.json()
 }
 
-export async function fetchFiles(path?: string): Promise<FileItem[]> {
-  const params = path ? `?path=${encodeURIComponent(path)}` : ''
-  const res = await request(`/api/videos${params}`)
+export async function fetchCollections(): Promise<Collection[]> {
+  const res = await request('/api/videos/collections')
+  if (!res.ok) throw new Error('Failed to fetch collections')
+  const data = await res.json()
+  return data ?? []
+}
+
+export async function fetchFiles(collection: string, path = ''): Promise<FileItem[]> {
+  const params = new URLSearchParams({ collection })
+  if (path) params.set('path', path)
+  const res = await request(`/api/videos?${params}`)
   if (!res.ok) throw new Error('Failed to fetch videos')
   const data = await res.json()
   return data ?? []
 }
 
-export async function openVideo(path: string): Promise<PlaybackRecord> {
-  const res = await request('/api/videos/history/open', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ path }),
-  })
-  if (!res.ok) throw await errorFrom(res, '记录播放失败')
+export async function fetchVideoViewHistory(collection: string, path: string): Promise<VideoViewHistory | null> {
+  const params = new URLSearchParams({ collection, path })
+  const res = await request(`/api/videos/view_history?${params}`)
+  if (res.status === 404) return null
+  if (!res.ok) throw await errorFrom(res, '加载播放进度失败')
   return res.json()
 }
 
 // keepalive 让关页面、切走时发出的最后一次进度也能送达。
 export async function reportProgress(report: ProgressReport, keepalive = false): Promise<void> {
-  const res = await request('/api/videos/history/progress', {
-    method: 'POST',
+  const res = await request('/api/videos/view_history', {
+    method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(report),
     keepalive,
@@ -95,12 +102,12 @@ export async function reportProgress(report: ProgressReport, keepalive = false):
   if (!res.ok) throw await errorFrom(res, '保存进度失败')
 }
 
-export function getStreamUrl(path: string): string {
-  return `/api/videos/stream?path=${encodeURIComponent(path)}`
+export function getStreamUrl(collection: string, path: string): string {
+  return `/api/videos/stream?${new URLSearchParams({ collection, path })}`
 }
 
-export function getSubtitleUrl(path: string): string {
-  return `/api/videos/subtitle?path=${encodeURIComponent(path)}`
+export function getSubtitleUrl(collection: string, path: string): string {
+  return `/api/videos/subtitle?${new URLSearchParams({ collection, path })}`
 }
 
 export async function fetchChats(): Promise<ChatSummary[]> {

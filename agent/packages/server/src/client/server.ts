@@ -20,7 +20,7 @@ export class HTTPMainServerClient implements MainServerClient {
 	}
 
 	watchHistory(userId: number, signal?: AbortSignal): Promise<string> {
-		return this.get("/internal/agent/history", { userId: String(userId) }, signal);
+		return this.get("/internal/agent/video_view_history", { userId: String(userId) }, signal);
 	}
 
 	private async get(path: string, query: Record<string, string>, signal?: AbortSignal): Promise<string> {
