@@ -1,11 +1,11 @@
 package i18n
 
 import (
-	"embed"
 	"fmt"
 	"io/fs"
 	"maps"
-	"path"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
@@ -17,22 +17,21 @@ import (
 // DefaultLang 是请求未声明语言或声明的语言不受支持时的回退语言，可由 SetDefault 覆盖。
 var DefaultLang = language.MustParse("zh-CN")
 
-//go:embed locales/*/*.yaml
-var localeFS embed.FS
+var (
+	bundle   *goi18n.Bundle
+	catalogs map[string]map[string]string
+)
 
-var bundle, catalogs = mustLoad()
-
-// mustLoad 读取 locales/<lang>/*.yaml，支持嵌套 key，展平为点分路径。
-func mustLoad() (*goi18n.Bundle, map[string]map[string]string) {
+// Load 读取 dir 下的 <语言>/*.yaml。dir 相对当前工作目录，与配置里的 locales 一致。
+func Load(dir string) error {
 	b := goi18n.NewBundle(DefaultLang)
 	all := map[string]map[string]string{}
-	err := fs.WalkDir(localeFS, "locales", func(p string, d fs.DirEntry, err error) error {
+	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(p, ".yaml") {
 			return err
 		}
-		// locales/<lang>/<file>.yaml
-		lang := path.Base(path.Dir(p))
-		data, err := localeFS.ReadFile(p)
+		lang := filepath.Base(filepath.Dir(p))
+		data, err := os.ReadFile(p)
 		if err != nil {
 			return err
 		}
@@ -49,7 +48,7 @@ func mustLoad() (*goi18n.Bundle, map[string]map[string]string) {
 		return nil
 	})
 	if err != nil {
-		panic(err)
+		return err
 	}
 	for lang, m := range all {
 		msgs := make([]*goi18n.Message, 0, len(m))
@@ -57,10 +56,11 @@ func mustLoad() (*goi18n.Bundle, map[string]map[string]string) {
 			msgs = append(msgs, &goi18n.Message{ID: id, Other: other})
 		}
 		if err := b.AddMessages(language.MustParse(lang), msgs...); err != nil {
-			panic(err)
+			return err
 		}
 	}
-	return b, all
+	bundle, catalogs = b, all
+	return nil
 }
 
 func flatten(prefix string, v any, out map[string]string) {

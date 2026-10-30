@@ -28,6 +28,8 @@ type Config struct {
 }
 
 type I18nConfig struct {
+	// Dir 是文案目录，相对进程当前工作目录。镜像里工作目录是 /app，目录为 locales。
+	Dir string `mapstructure:"dir"`
 	// DefaultLang 回退语言，须为 locales 下已有目录名，如 zh-CN / en-US。
 	DefaultLang string `mapstructure:"default_lang"`
 }

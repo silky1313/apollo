@@ -3,7 +3,7 @@ import type { ChatRepository } from "../dao/chat.js";
 import type { AgentClosing } from "../harness/agent-job-manager.js";
 import type { AgentRequestInput, AgentRequestResult, ChatEvent } from "../harness/agent-request-queue.js";
 import { displayMessages, type DisplayMessage } from "../harness/chat-message.js";
-import { ApplicationError } from "./errors.js";
+import { ApplicationError } from "../http/apperr/apperr.js";
 
 export type { ChatEvent } from "../harness/agent-request-queue.js";
 

@@ -1,7 +1,7 @@
 import { parse } from "cookie";
 
 import type { ServerConfig } from "../config/config.js";
-import { ApplicationError } from "./errors.js";
+import { ApplicationError } from "../http/apperr/apperr.js";
 
 export class AuthService {
 	constructor(private readonly config: ServerConfig) {}

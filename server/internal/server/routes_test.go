@@ -14,9 +14,17 @@ import (
 	"github.com/silky/apollo/server/internal/config"
 	"github.com/silky/apollo/server/internal/dto"
 	"github.com/silky/apollo/server/internal/handler"
+	"github.com/silky/apollo/server/internal/http/i18n"
 	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/service"
 )
+
+func TestMain(m *testing.M) {
+	if err := i18n.Load("../../../locales"); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
 
 func TestRoutePaths(t *testing.T) {
 	gin.SetMode(gin.TestMode)

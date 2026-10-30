@@ -33,5 +33,7 @@ auth:
   jwt_ttl: 720h
 
 i18n:
-  # 回退语言，须与 internal/http/i18n/locales 下目录名一致
+  # 相对当前工作目录。镜像工作目录是 /app。
+  dir: locales
+  # 回退语言，须与 locales 下目录名一致
   default_lang: zh-CN

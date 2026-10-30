@@ -2,9 +2,17 @@ package i18n
 
 import (
 	"maps"
+	"os"
 	"slices"
 	"testing"
 )
+
+func TestMain(m *testing.M) {
+	if err := Load("../../../../locales"); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
 
 func TestCatalogsHaveSameKeys(t *testing.T) {
 	def := DefaultLang.String()

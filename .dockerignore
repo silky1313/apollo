@@ -1,9 +1,4 @@
-# 构建上下文是仓库根，只送前端源码和 nginx 配置。
-*
-!/web
-!/web/**
-!/infra
-!/infra/nginx
-!/infra/nginx/**
-web/node_modules
-web/dist
+.git
+**/.git
+**/node_modules
+**/dist

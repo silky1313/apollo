@@ -1,4 +1,4 @@
-import { ApplicationError } from "../service/errors.js";
+import { ApplicationError } from "../http/apperr/apperr.js";
 import {
 	AgentRequestQueue,
 	type AgentRequest,

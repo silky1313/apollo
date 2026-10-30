@@ -1,6 +1,7 @@
 package apperr_test
 
 import (
+	"os"
 	"testing"
 
 	"github.com/silky/apollo/server/internal/http/apperr"
@@ -8,6 +9,13 @@ import (
 	"github.com/silky/apollo/server/internal/http/mid"
 	"github.com/silky/apollo/server/internal/service"
 )
+
+func TestMain(m *testing.M) {
+	if err := i18n.Load("../../../../locales"); err != nil {
+		panic(err)
+	}
+	os.Exit(m.Run())
+}
 
 // 拉齐各包的哨兵错误注册后再对照文案表。
 var _ = []*apperr.Error{

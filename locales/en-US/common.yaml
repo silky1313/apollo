@@ -27,5 +27,12 @@ media:
   not_subtitle: "Not a subtitle file"
   file_not_found: "File not found"
 
+content:
+  required: "Content is required"
+
 agent:
   unauthorized: "Invalid internal token"
+  unavailable: "AI service is temporarily unavailable, please try again later"
+
+chat:
+  not_found: "Chat not found"

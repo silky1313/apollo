@@ -2,10 +2,10 @@ import type { AgentEvent, AgentMessage } from "@apollo/agent";
 
 import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
-import { textOf, toDisplayMessage, type DisplayAssistantMessage } from "./chat-message.js";
-import { ApplicationError } from "../service/errors.js";
+import { ApplicationError } from "../http/apperr/apperr.js";
 import type { AgentFactory } from "./agent-factory.js";
 import { BreakAgentRequestQueueError, type AgentRequest, type AgentRequestResult } from "./agent-request-queue.js";
+import { textOf, toDisplayMessage, type DisplayAssistantMessage } from "./chat-message.js";
 
 export class AgentJob {
 	private persistenceError?: unknown;

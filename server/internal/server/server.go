@@ -32,6 +32,13 @@ func Run(ctx context.Context, configPath string) error {
 	if err != nil {
 		return fmt.Errorf("load config: %w", err)
 	}
+	dir := cfg.I18n.Dir
+	if dir == "" {
+		dir = "locales"
+	}
+	if err := i18n.Load(dir); err != nil {
+		return fmt.Errorf("load i18n: %w", err)
+	}
 	if err := i18n.SetDefault(cfg.I18n.DefaultLang); err != nil {
 		return fmt.Errorf("setup i18n: %w", err)
 	}

@@ -27,5 +27,12 @@ media:
   not_subtitle: "不是字幕文件"
   file_not_found: "文件不存在"
 
+content:
+  required: "内容为必填字段"
+
 agent:
   unauthorized: "内部口令不正确"
+  unavailable: "AI 服务暂时不可用，请稍后重试"
+
+chat:
+  not_found: "对话不存在"
