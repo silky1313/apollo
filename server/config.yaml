@@ -33,7 +33,7 @@ auth:
   jwt_ttl: 720h
 
 i18n:
-  # 相对当前工作目录。镜像工作目录是 /app。
+  # 相对当前工作目录。镜像工作目录是 /data/workspace/server。
   dir: locales
   # 回退语言，须与 locales 下目录名一致
   default_lang: zh-CN

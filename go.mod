@@ -1,4 +1,4 @@
-module github.com/silky/apollo/server
+module github.com/silky/apollo
 
 go 1.24.0
 
