@@ -297,7 +297,9 @@ export function AgentPage() {
               key={
                 group.user?.id ??
                 group.items[0]?.id ??
-                group.items[0]?.toolCallId ??
+                (group.items[0]?.role === "toolResult"
+                  ? group.items[0].toolCallId
+                  : undefined) ??
                 `pending-${index}`
               }
               className="space-y-4"
@@ -305,7 +307,12 @@ export function AgentPage() {
               {group.user && <MessageView message={group.user} />}
               {group.items.map((message) => (
                 <MessageView
-                  key={message.id ?? message.toolCallId ?? message.createdAt}
+                  key={
+                    message.id ??
+                    (message.role === "toolResult"
+                      ? message.toolCallId
+                      : message.createdAt)
+                  }
                   message={message}
                   generating={group.generating}
                 />

@@ -151,15 +151,28 @@ export async function deleteChat(id: string): Promise<void> {
 
 function isDisplayMessage(value: unknown): value is ChatMessage {
   if (!value || typeof value !== "object") return false;
-  const message = value as ChatMessage;
-  return (
+  const message = value as {
+    id?: unknown;
+    parentId?: unknown;
+    role?: unknown;
+    createdAt?: unknown;
+    content?: unknown;
+    toolCallId?: unknown;
+    toolName?: unknown;
+    isError?: unknown;
+  };
+  const identity =
     (message.id === null || typeof message.id === "string") &&
     (message.parentId === null || typeof message.parentId === "string") &&
-    (message.role === "user" ||
-      message.role === "assistant" ||
-      message.role === "toolResult") &&
-    typeof message.content === "string" &&
-    typeof message.createdAt === "string"
+    typeof message.createdAt === "string";
+  if (!identity) return false;
+  if (message.role === "user" || message.role === "assistant")
+    return typeof message.content === "string";
+  return (
+    message.role === "toolResult" &&
+    typeof message.toolCallId === "string" &&
+    typeof message.toolName === "string" &&
+    typeof message.isError === "boolean"
   );
 }
 

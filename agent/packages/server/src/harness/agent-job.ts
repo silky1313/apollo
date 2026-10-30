@@ -2,7 +2,7 @@ import type { AgentEvent, AgentMessage } from "@apollo/agent";
 
 import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
-import { textOf, toDisplayMessage, type DisplayMessage } from "../service/chat-message.js";
+import { textOf, toDisplayMessage, type DisplayAssistantMessage } from "./chat-message.js";
 import { ApplicationError } from "../service/errors.js";
 import type { AgentFactory } from "./agent-factory.js";
 import { BreakAgentRequestQueueError, type AgentRequest, type AgentRequestResult } from "./agent-request-queue.js";
@@ -13,7 +13,7 @@ export class AgentJob {
 	private userMessageId?: string;
 	private assistantMessageId?: string;
 	private lastAssistant?: Extract<AgentMessage, { role: "assistant" }>;
-	private assistantDraft?: DisplayMessage;
+	private assistantDraft?: DisplayAssistantMessage;
 
 	constructor(
 		private readonly request: AgentRequest,
@@ -132,8 +132,8 @@ export class AgentJob {
 		}
 	}
 
-	private startAssistant(message: AgentMessage): DisplayMessage {
-		const draft: DisplayMessage = {
+	private startAssistant(message: Extract<AgentMessage, { role: "assistant" }>): DisplayAssistantMessage {
+		const draft: DisplayAssistantMessage = {
 			id: null,
 			parentId: this.cursor,
 			role: "assistant",

@@ -5,7 +5,11 @@ import {
   applyChatStreamEvent,
   failChatStream,
 } from "./src/store/chat-stream.ts";
-import type { ChatMessage, ChatStreamEvent } from "./src/types/index.ts";
+import type {
+  AssistantMessage,
+  ChatMessage,
+  ChatStreamEvent,
+} from "./src/types/index.ts";
 
 const createdAt = "2026-10-28T12:00:00Z";
 const user: ChatMessage = {
@@ -19,7 +23,7 @@ const assistant = (
   id: string | null,
   parentId: string | null,
   content: string,
-  stopReason?: ChatMessage["stopReason"],
+  stopReason?: AssistantMessage["stopReason"],
 ): ChatMessage => ({
   id,
   parentId,
@@ -80,7 +84,6 @@ test("assistant增量和工具调用按顺序落到同一条链", () => {
       id: "t",
       parentId: "a1",
       role: "toolResult",
-      content: "",
       createdAt,
       toolCallId: "t1",
       toolName: "search_videos",
@@ -102,7 +105,7 @@ test("assistant增量和工具调用按顺序落到同一条链", () => {
     [
       ["user", "u1", "推荐电影", undefined, undefined],
       ["assistant", "a1", "正在查", undefined, undefined],
-      ["toolResult", "t", "", "search_videos", "success"],
+      ["toolResult", "t", undefined, "search_videos", "success"],
       ["assistant", "a2", "推荐", undefined, undefined],
     ],
   );

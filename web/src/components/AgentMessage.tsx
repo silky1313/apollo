@@ -1,6 +1,6 @@
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import type { ChatMessage } from "../types";
+import type { ChatMessage, ToolResultMessage } from "../types";
 import { assistantStatus } from "./agent-conversation";
 
 const toolLabels: Record<string, string> = {
@@ -8,15 +8,16 @@ const toolLabels: Record<string, string> = {
   search_videos: "搜索片库",
 };
 
-function toolState(message: ChatMessage): "running" | "success" | "error" {
+function toolState(
+  message: ToolResultMessage,
+): "running" | "success" | "error" {
   if (message.status) return message.status;
   return message.isError ? "error" : "success";
 }
 
-function ToolLine({ message }: { message: ChatMessage }) {
+function ToolLine({ message }: { message: ToolResultMessage }) {
   const status = toolState(message);
-  const label =
-    toolLabels[message.toolName ?? ""] ?? message.toolName ?? "工具";
+  const label = toolLabels[message.toolName] ?? message.toolName;
   const text =
     status === "running"
       ? `正在使用${label}`

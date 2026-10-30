@@ -2,11 +2,10 @@ import type { ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
 import type { AgentClosing } from "../harness/agent-job-manager.js";
 import type { AgentRequestInput, AgentRequestResult, ChatEvent } from "../harness/agent-request-queue.js";
-import { displayMessages, type DisplayMessage } from "./chat-message.js";
+import { displayMessages, type DisplayMessage } from "../harness/chat-message.js";
 import { ApplicationError } from "./errors.js";
 
 export type { ChatEvent } from "../harness/agent-request-queue.js";
-export type { DisplayMessage } from "./chat-message.js";
 
 export interface AgentJobs {
 	submit(request: AgentRequestInput): Promise<AgentRequestResult>;

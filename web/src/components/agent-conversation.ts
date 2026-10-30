@@ -7,6 +7,12 @@ export interface ConversationGroup {
   generating: boolean;
 }
 
+function isAssistant(
+  message: ChatMessage,
+): message is Extract<ChatMessage, { role: "assistant" }> {
+  return message.role === "assistant";
+}
+
 function nearestUser(
   message: ChatMessage,
   byId: Map<string, ChatMessage>,
@@ -67,9 +73,7 @@ export function groupConversation(
   }
 
   for (const group of groups) {
-    const lastAssistant = group.items.findLast(
-      (message) => message.role === "assistant",
-    );
+    const lastAssistant = group.items.findLast(isAssistant);
     group.generating = generating && owners.get(group) === activeUser;
     group.completed = lastAssistant?.stopReason === "stop" && !group.generating;
   }

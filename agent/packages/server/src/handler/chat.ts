@@ -8,23 +8,28 @@ import { ApplicationError } from "../service/errors.js";
 export class ChatHandler {
 	constructor(private readonly chats: ChatService) {}
 
+	// 创建一个聊天
 	create = async (_req: Request, res: Response): Promise<void> => {
 		res.json({ id: await this.chats.create(userID(res)) });
 	};
 
+	// 获取聊天列表
 	list = async (_req: Request, res: Response): Promise<void> => {
 		res.json(await this.chats.list(userID(res)));
 	};
 
+	// 获取一个聊天
 	get = async (req: Request, res: Response): Promise<void> => {
 		res.json(await this.chats.get(userID(res), readChatID(req.params.id)));
 	};
 
+	// 删除一个聊天
 	delete = async (req: Request, res: Response): Promise<void> => {
 		await this.chats.delete(userID(res), readChatID(req.params.id));
 		res.status(204).end();
 	};
 
+	// 对某一个聊天发送消息
 	sendMessage = async (req: Request, res: Response): Promise<void> => {
 		const userId = userID(res);
 		const chatId = readChatID(req.params.id);

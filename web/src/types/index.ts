@@ -10,19 +10,33 @@ export interface FileItem {
   isDir?: boolean;
 }
 
-export interface ChatMessage {
+type ChatIdentity = {
   id: string | null;
   parentId: string | null;
-  role: "user" | "assistant" | "toolResult";
-  content: string;
   createdAt: string;
-  toolCallId?: string;
-  toolName?: string;
-  isError?: boolean;
-  status?: "running" | "success" | "error";
+};
+
+export type UserMessage = ChatIdentity & {
+  role: "user";
+  content: string;
+};
+
+export type AssistantMessage = ChatIdentity & {
+  role: "assistant";
+  content: string;
   stopReason?: "stop" | "length" | "toolUse" | "error" | "aborted";
   errorMessage?: string;
-}
+};
+
+export type ToolResultMessage = ChatIdentity & {
+  role: "toolResult";
+  toolCallId: string;
+  toolName: string;
+  isError: boolean;
+  status?: "running" | "success" | "error";
+};
+
+export type ChatMessage = UserMessage | AssistantMessage | ToolResultMessage;
 
 export type ChatStreamEvent =
   | { type: "message_start"; message: ChatMessage }

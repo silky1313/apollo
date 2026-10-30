@@ -1,4 +1,4 @@
-import type { DisplayMessage } from "../service/chat-message.js";
+import type { DisplayMessage } from "./chat-message.js";
 
 export type ChatEvent =
 	| { type: "message_start"; message: DisplayMessage }

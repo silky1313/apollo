@@ -7,7 +7,7 @@ import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message
 import type { ChatRepository } from "../src/dao/chat.ts";
 import type { AgentFactory } from "../src/harness/agent-factory.ts";
 import { AgentJob } from "../src/harness/agent-job.ts";
-import { displayMessages } from "../src/service/chat-message.ts";
+import { displayMessages } from "../src/harness/chat-message.ts";
 import type { AgentRequest, ChatEvent } from "../src/harness/agent-request-queue.ts";
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";

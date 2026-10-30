@@ -5,7 +5,7 @@ import {
   groupConversation,
 } from "./src/components/agent-conversation.ts";
 import { applyChatStreamEvent } from "./src/store/chat-stream.ts";
-import type { ChatMessage } from "./src/types/index.ts";
+import type { AssistantMessage, ChatMessage } from "./src/types/index.ts";
 
 const createdAt = "2026-10-28T12:00:00Z";
 const user = (id: string, parentId: string | null = null): ChatMessage => ({
@@ -18,7 +18,7 @@ const user = (id: string, parentId: string | null = null): ChatMessage => ({
 const assistant = (
   id: string,
   parentId: string | null,
-  stopReason?: ChatMessage["stopReason"],
+  stopReason?: AssistantMessage["stopReason"],
 ): ChatMessage => ({
   id,
   parentId,
@@ -31,7 +31,6 @@ const tool = (id: string, parentId: string): ChatMessage => ({
   id,
   parentId,
   role: "toolResult",
-  content: "",
   createdAt,
   toolCallId: id,
   toolName: "search_videos",
