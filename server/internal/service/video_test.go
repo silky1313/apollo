@@ -56,7 +56,7 @@ func TestFindVideosLimit(t *testing.T) {
 	}
 }
 
-func TestFindVideosSkipsSymlinks(t *testing.T) {
+func TestFindVideosFollowsSymlinksInsideRoot(t *testing.T) {
 	dir := t.TempDir()
 	writeFile(t, filepath.Join(dir, "keep.mp4"), "ab")
 	outside := filepath.Join(t.TempDir(), "outside.mp4")
@@ -75,7 +75,11 @@ func TestFindVideosSkipsSymlinks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(hits) != 1 || hits[0].Name != "keep.mp4" || hits[0].Size != 2 {
+	got := map[string]int64{}
+	for _, hit := range hits {
+		got[hit.Name] = hit.Size
+	}
+	if got["keep.mp4"] != 2 || got["alias.mp4"] != 2 || len(got) != 2 {
 		t.Fatalf("hits = %+v", hits)
 	}
 }

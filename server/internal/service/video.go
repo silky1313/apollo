@@ -265,8 +265,12 @@ func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.FileInfo, erro
 }
 
 func findVideos(root, needle string, limit int) ([]videoHit, error) {
+	rootReal, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		return nil, err
+	}
 	hits := make([]videoHit, 0)
-	err := fs.WalkDir(os.DirFS(root), ".", func(path string, entry fs.DirEntry, err error) error {
+	err = fs.WalkDir(os.DirFS(root), ".", func(path string, entry fs.DirEntry, err error) error {
 		if err != nil {
 			return err
 		}
@@ -286,11 +290,11 @@ func findVideos(root, needle string, limit int) ([]videoHit, error) {
 			return nil
 		}
 
-		info, err := entry.Info()
+		info, err := videoFileInfo(rootReal, root, path, entry)
 		if err != nil {
 			return err
 		}
-		if !info.Mode().IsRegular() {
+		if info == nil {
 			return nil
 		}
 		hits = append(hits, videoHit{
@@ -301,6 +305,36 @@ func findVideos(root, needle string, limit int) ([]videoHit, error) {
 		return nil
 	})
 	return hits, err
+}
+
+// videoFileInfo 跟随符号链接。目标必须仍在 root 内且是普通文件，否则跳过。
+func videoFileInfo(rootReal, root, path string, entry fs.DirEntry) (os.FileInfo, error) {
+	info, err := entry.Info()
+	if err != nil {
+		return nil, err
+	}
+	// 非符号链接，直接返回
+	if info.Mode()&os.ModeSymlink == 0 {
+		if !info.Mode().IsRegular() {
+			return nil, nil
+		}
+		return info, nil
+	}
+	// 转化成真实路径
+	target, err := filepath.EvalSymlinks(filepath.Join(root, filepath.FromSlash(path)))
+	if err != nil {
+		return nil, nil
+	}
+	// 从rootReal走向target的路径，必须要再rootReal内
+	rel, err := filepath.Rel(rootReal, target)
+	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		return nil, nil
+	}
+	info, err = os.Stat(target)
+	if err != nil || !info.Mode().IsRegular() {
+		return nil, nil
+	}
+	return info, nil
 }
 
 func matchesKind(name string, fileType fileKind) bool {

@@ -1,14 +1,12 @@
-import type { StreamMessage } from "../service/chat-message.js";
+import type { DisplayMessage } from "../service/chat-message.js";
 
-export type ToolUseStatus = "running" | "success" | "error";
-
-export type StreamEvent =
-	| { type: "message_start"; streamId: string; parentId: string | null; createdAt: string }
-	| { type: "message_end"; streamId: string; message: StreamMessage }
-	| { type: "content"; content: string; streamId: string }
-	| { type: "tool"; toolCallId: string; toolName: string; status: ToolUseStatus; streamId: string }
-	| { type: "error"; error: string }
-	| { type: "done"; userMessageId: string; assistantMessageId: string };
+export type ChatEvent =
+	| { type: "message_start"; message: DisplayMessage }
+	| { type: "message_update"; message: DisplayMessage }
+	| { type: "message_end"; message: DisplayMessage }
+	| { type: "tool_execution_start"; toolCallId: string; toolName: string }
+	| { type: "tool_execution_end"; toolCallId: string; toolName: string; isError: boolean }
+	| { type: "error"; error: string };
 
 export type AgentRequestInput = {
 	userId: number;
@@ -16,7 +14,7 @@ export type AgentRequestInput = {
 	content: string;
 	parentId: string | null;
 	ready: () => void;
-	emit: (event: StreamEvent) => void;
+	emit: (event: ChatEvent) => void;
 	signal: AbortSignal;
 };
 

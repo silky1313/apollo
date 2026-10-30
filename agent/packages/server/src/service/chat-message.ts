@@ -2,95 +2,77 @@ import type { AgentMessage } from "@apollo/agent";
 
 import type { ChatMessage } from "../dao/chat-message.js";
 
-export type ToolUse = {
-	id: string;
-	name: string;
-	status: "running" | "success" | "error";
-};
-
-export type VisibleMessage = {
-	id: string;
+export type DisplayMessage = {
+	id: string | null;
 	parentId: string | null;
-	role: "user" | "assistant";
+	role: "user" | "assistant" | "toolResult";
 	content: string;
-	createdAt: Date;
-	tools?: ToolUse[];
+	createdAt: string;
+	toolCallId?: string;
+	toolName?: string;
+	isError?: boolean;
 	stopReason?: "stop" | "length" | "toolUse" | "error" | "aborted";
 	errorMessage?: string;
 };
 
-export type StreamMessage = Omit<VisibleMessage, "createdAt"> & { createdAt: string };
-
-export function projectMessage(
-	id: string,
+export function toDisplayMessage(
+	id: string | null,
 	parentId: string | null,
 	payload: AgentMessage,
 	createdAt: Date,
-): VisibleMessage | undefined {
-	if (payload.role !== "user" && payload.role !== "assistant") return undefined;
-	const tools = toolsOf(payload);
-	return {
+): DisplayMessage | undefined {
+	if (payload.role !== "user" && payload.role !== "assistant" && payload.role !== "toolResult") return undefined;
+	const message: DisplayMessage = {
 		id,
 		parentId,
 		role: payload.role,
-		content:
-			typeof payload.content === "string"
-				? payload.content
-				: payload.content.map((part) => (part.type === "text" ? part.text : "")).join(""),
-		createdAt: typeof payload.timestamp === "number" ? new Date(payload.timestamp) : createdAt,
-		...(tools.length > 0 ? { tools } : {}),
-		...(payload.role === "assistant"
-			? {
-					stopReason:
-						payload.stopReason === "deferred" || payload.stopReason === "pending"
-							? "error"
-							: payload.stopReason,
-					...(payload.errorMessage !== undefined
-						? { errorMessage: payload.errorMessage }
-						: payload.stopReason === "deferred" || payload.stopReason === "pending"
-							? { errorMessage: `agent stopped with ${payload.stopReason}` }
-							: {}),
-				}
-			: {}),
+		content: payload.role === "toolResult" ? "" : textOf(payload),
+		createdAt:
+			typeof payload.timestamp === "number" ? new Date(payload.timestamp).toISOString() : createdAt.toISOString(),
 	};
+	if (payload.role === "toolResult") {
+		message.toolCallId = payload.toolCallId;
+		message.toolName = payload.toolName;
+		message.isError = payload.isError === true;
+	}
+	if (payload.role === "assistant") {
+		message.stopReason = displayStopReason(payload.stopReason);
+		if (payload.errorMessage !== undefined) message.errorMessage = payload.errorMessage;
+		else if (message.stopReason === "error" && payload.stopReason !== "error") {
+			message.errorMessage = `agent stopped with ${payload.stopReason}`;
+		}
+	}
+	return message;
 }
 
-export function toolsOf(payload: AgentMessage): ToolUse[] {
-	if (payload.role !== "assistant") return [];
-	return payload.content.flatMap((part) =>
-		part.type === "toolCall" ? [{ id: part.id, name: part.name, status: "running" as const }] : [],
-	);
+function displayStopReason(reason: string): NonNullable<DisplayMessage["stopReason"]> {
+	if (
+		reason === "stop" ||
+		reason === "length" ||
+		reason === "toolUse" ||
+		reason === "error" ||
+		reason === "aborted"
+	) {
+		return reason;
+	}
+	return "error";
 }
 
-export function visibleMessages(messages: ChatMessage[]): VisibleMessage[] {
-	const out: VisibleMessage[] = [];
-	const byId = new Map<string, ChatMessage>();
-	const visibleById = new Map<string, VisibleMessage>();
-	const nearestVisible = new Map<string, string | null>();
+export function textOf(payload: AgentMessage): string {
+	if (payload.role === "toolResult") return "";
+	if (typeof payload.content === "string") return payload.content;
+	return payload.content.map((part) => (part.type === "text" ? part.text : "")).join("");
+}
+
+export function displayMessages(messages: ChatMessage[]): DisplayMessage[] {
+	const known = new Set(messages.map((message) => message.id));
+	const out: DisplayMessage[] = [];
 	for (const message of messages) {
-		const parentId = message.parentId === null ? null : nearestVisible.get(message.parentId);
-		if (parentId === undefined) throw new Error(`chat message ${message.id} has an invalid parent`);
-		byId.set(message.id, message);
-		const visible = projectMessage(message.id, parentId, message.payload, message.createdAt);
-		nearestVisible.set(message.id, visible ? message.id : parentId);
-		if (visible) {
-			out.push(visible);
-			visibleById.set(message.id, visible);
-			continue;
+		if (message.parentId !== null && !known.has(message.parentId)) {
+			throw new Error(`chat message ${message.id} has an invalid parent`);
 		}
-		if (message.payload.role !== "toolResult") continue;
-		const result = message.payload;
-		let ownerId = message.parentId;
-		while (ownerId !== null) {
-			const owner = byId.get(ownerId)!;
-			const tool = visibleById.get(ownerId)?.tools?.find((tool) => tool.id === result.toolCallId);
-			if (tool) {
-				tool.status = result.isError ? "error" : "success";
-				break;
-			}
-			if (owner.payload.role === "user") break;
-			ownerId = owner.parentId;
-		}
+		const visible = toDisplayMessage(message.id, message.parentId, message.payload, message.createdAt);
+		if (visible) out.push(visible);
 	}
 	return out;
 }

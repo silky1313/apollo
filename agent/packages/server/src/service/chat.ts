@@ -1,12 +1,12 @@
 import type { ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
 import type { AgentClosing } from "../harness/agent-job-manager.js";
-import type { AgentRequestInput, AgentRequestResult, StreamEvent } from "../harness/agent-request-queue.js";
-import { visibleMessages, type VisibleMessage } from "./chat-message.js";
+import type { AgentRequestInput, AgentRequestResult, ChatEvent } from "../harness/agent-request-queue.js";
+import { displayMessages, type DisplayMessage } from "./chat-message.js";
 import { ApplicationError } from "./errors.js";
 
-export type { StreamEvent } from "../harness/agent-request-queue.js";
-export type { ToolUse, VisibleMessage } from "./chat-message.js";
+export type { ChatEvent } from "../harness/agent-request-queue.js";
+export type { DisplayMessage } from "./chat-message.js";
 
 export interface AgentJobs {
 	submit(request: AgentRequestInput): Promise<AgentRequestResult>;
@@ -36,15 +36,11 @@ export class ChatService {
 		return chats.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }));
 	}
 
-	async get(userId: number, chatId: string): Promise<VisibleMessage[]> {
+	async get(userId: number, chatId: string): Promise<DisplayMessage[]> {
 		if (!(await this.chats.isOwned(userId, chatId))) {
 			throw new ApplicationError("chat.not_found");
 		}
-		return this.listUITree(userId, chatId);
-	}
-
-	async listUITree(userId: number, chatId: string): Promise<VisibleMessage[]> {
-		return visibleMessages(await this.messages.list(userId, chatId));
+		return displayMessages(await this.messages.list(userId, chatId));
 	}
 
 	async delete(userId: number, chatId: string): Promise<void> {
@@ -65,7 +61,7 @@ export class ChatService {
 		content: string,
 		parentId: string | null,
 		ready: () => void,
-		emit: (event: StreamEvent) => void,
+		emit: (event: ChatEvent) => void,
 		signal: AbortSignal,
 	): Promise<void> {
 		await this.jobs.submit({ userId, chatId, content, parentId, ready, emit, signal });

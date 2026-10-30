@@ -27,21 +27,21 @@ type streamedTool struct {
 }
 
 type visibleAgentMessage struct {
-	ID           string         `json:"id"`
-	ParentID     *string        `json:"parentId"`
-	Role         string         `json:"role"`
-	Content      string         `json:"content"`
-	Tools        []streamedTool `json:"tools"`
-	StopReason   string         `json:"stopReason"`
-	ErrorMessage string         `json:"errorMessage"`
+	ID           string  `json:"id"`
+	ParentID     *string `json:"parentId"`
+	Role         string  `json:"role"`
+	Content      string  `json:"content"`
+	ToolCallID   string  `json:"toolCallId"`
+	ToolName     string  `json:"toolName"`
+	IsError      bool    `json:"isError"`
+	StopReason   string  `json:"stopReason"`
+	ErrorMessage string  `json:"errorMessage"`
 }
 
 type agentStream struct {
-	Content            string
-	Tools              []streamedTool
-	Messages           []visibleAgentMessage
-	AssistantMessageID string
-	Done               bool
+	Content  string
+	Tools    []streamedTool
+	Messages []visibleAgentMessage
 }
 
 func TestAgentRecommendation(t *testing.T) {
@@ -70,15 +70,9 @@ func TestAgentRecommendation(t *testing.T) {
 	})
 	expectStatus(t, response, http.StatusOK)
 	stream := parseSSE(t, response.body)
-	if !stream.Done {
-		t.Fatalf("agent stream ended without done: %s", response.body)
-	}
 	var recommendation string
 	for _, message := range stream.Messages {
-		if message.ID == stream.AssistantMessageID {
-			if message.Role != "assistant" || message.StopReason != "stop" {
-				t.Fatalf("final message is not a completed assistant: %+v", message)
-			}
+		if message.Role == "assistant" && message.StopReason == "stop" {
 			recommendation = message.Content
 		}
 	}
@@ -89,6 +83,26 @@ func TestAgentRecommendation(t *testing.T) {
 		t.Fatalf("agent did not return required Markdown: %s", recommendation)
 	}
 	assertStreamedTools(t, stream.Tools)
+
+	response = client.get("/api/agent/chats/" + created.ID)
+	expectStatus(t, response, http.StatusOK)
+	var messages []visibleAgentMessage
+	response.decode(t, &messages)
+	if !reflect.DeepEqual(stream.Messages, messages) {
+		t.Fatalf("stream and refreshed history differ:\nstream=%+v\nhistory=%+v", stream.Messages, messages)
+	}
+	var persistedTools []streamedTool
+	for _, message := range messages {
+		if message.Role != "toolResult" {
+			continue
+		}
+		status := "success"
+		if message.IsError {
+			status = "error"
+		}
+		persistedTools = append(persistedTools, streamedTool{ID: message.ToolCallID, Name: message.ToolName, Status: status})
+	}
+	assertPersistedTools(t, persistedTools)
 
 	results := loadToolResults(t, created.ID)
 	historyText, historyCalled := results["get_watch_history"]
@@ -123,19 +137,6 @@ func TestAgentRecommendation(t *testing.T) {
 		t.Fatalf("search_videos returned no data: %v", searchTexts)
 	}
 
-	response = client.get("/api/agent/chats/" + created.ID)
-	expectStatus(t, response, http.StatusOK)
-	var messages []visibleAgentMessage
-	response.decode(t, &messages)
-	if !reflect.DeepEqual(stream.Messages, messages) {
-		t.Fatalf("stream and refreshed history differ:\nstream=%+v\nhistory=%+v", stream.Messages, messages)
-	}
-	var persistedTools []streamedTool
-	for _, message := range messages {
-		persistedTools = append(persistedTools, message.Tools...)
-	}
-	assertPersistedTools(t, persistedTools)
-
 	t.Logf("Agent 推荐结果：\n%s", recommendation)
 	t.Logf("保留对话 chatId=%s，可用账号 %s 登录后手动查看", created.ID, devConfig.username)
 }
@@ -144,7 +145,6 @@ func parseSSE(t *testing.T, body []byte) agentStream {
 	t.Helper()
 	var content strings.Builder
 	var result agentStream
-	messageIndexes := make(map[string]int)
 	scanner := bufio.NewScanner(strings.NewReader(string(body)))
 	scanner.Buffer(make([]byte, 64*1024), 4*1024*1024)
 	for scanner.Scan() {
@@ -153,63 +153,38 @@ func parseSSE(t *testing.T, body []byte) agentStream {
 			continue
 		}
 		data := strings.TrimPrefix(line, "data: ")
-		if data == "[DONE]" {
-			result.Done = true
-			continue
-		}
 		var event struct {
-			Type               string               `json:"type"`
-			StreamID           string               `json:"streamId"`
-			Content            string               `json:"content"`
-			Error              string               `json:"error"`
-			Done               bool                 `json:"done"`
-			Tool               *streamedTool        `json:"tool"`
-			Message            *visibleAgentMessage `json:"message"`
-			AssistantMessageID string               `json:"assistantMessageId"`
+			Type       string               `json:"type"`
+			Error      string               `json:"error"`
+			ToolCallID string               `json:"toolCallId"`
+			ToolName   string               `json:"toolName"`
+			IsError    bool                 `json:"isError"`
+			Message    *visibleAgentMessage `json:"message"`
 		}
 		if err := json.Unmarshal([]byte(data), &event); err != nil {
 			t.Fatalf("decode SSE %q: %v", line, err)
 		}
-		if event.Error != "" {
+		if event.Type == "error" || (event.Type == "" && event.Error != "") {
 			t.Fatalf("agent error: %s", event.Error)
 		}
-		content.WriteString(event.Content)
+		if event.Message != nil && event.Message.Role == "assistant" {
+			content.WriteString(event.Message.Content)
+		}
 		if event.Type == "message_end" && event.Message != nil {
-			if event.StreamID == "" || event.Message.ID == "" {
+			if event.Message.ID == "" {
 				t.Fatalf("message end has no identity: %s", line)
 			}
-			if index, ok := messageIndexes[event.StreamID]; ok {
-				result.Messages[index] = *event.Message
-			} else {
-				messageIndexes[event.StreamID] = len(result.Messages)
-				result.Messages = append(result.Messages, *event.Message)
-			}
+			result.Messages = append(result.Messages, *event.Message)
 		}
-		if event.Tool != nil {
-			result.Tools = append(result.Tools, *event.Tool)
-			index, ok := messageIndexes[event.StreamID]
-			if !ok {
-				t.Fatalf("tool has no owning assistant message: %s", line)
-			}
-			message := &result.Messages[index]
-			if message.Role != "assistant" {
-				t.Fatalf("tool owner is not assistant: %+v", message)
-			}
-			found := false
-			for i := range message.Tools {
-				if message.Tools[i].ID == event.Tool.ID {
-					message.Tools[i] = *event.Tool
-					found = true
-					break
+		if event.Type == "tool_execution_start" || event.Type == "tool_execution_end" {
+			status := "running"
+			if event.Type == "tool_execution_end" {
+				status = "success"
+				if event.IsError {
+					status = "error"
 				}
 			}
-			if !found {
-				message.Tools = append(message.Tools, *event.Tool)
-			}
-		}
-		if event.Done {
-			result.Done = true
-			result.AssistantMessageID = event.AssistantMessageID
+			result.Tools = append(result.Tools, streamedTool{ID: event.ToolCallID, Name: event.ToolName, Status: status})
 		}
 	}
 	if err := scanner.Err(); err != nil {
@@ -316,24 +291,20 @@ func loadToolResults(t *testing.T, chatID string) map[string][]string {
 }
 
 func TestAgentStreamProjection(t *testing.T) {
-	userID, processID := "1", "2"
+	userID, processID, toolID := "1", "2", "3"
 	user := visibleAgentMessage{ID: userID, Role: "user", Content: "推荐电影"}
-	process := visibleAgentMessage{
-		ID: processID, ParentID: &userID, Role: "assistant", Content: "查询观影记录", StopReason: "toolUse",
-		Tools: []streamedTool{{ID: "call-1", Name: "get_watch_history", Status: "running"}},
-	}
-	final := visibleAgentMessage{ID: "4", ParentID: &processID, Role: "assistant", Content: "## 推荐\n- 银翼杀手2049", StopReason: "stop"}
+	process := visibleAgentMessage{ID: processID, ParentID: &userID, Role: "assistant", Content: "查询观影记录", StopReason: "toolUse"}
+	toolMessage := visibleAgentMessage{ID: toolID, ParentID: &processID, Role: "toolResult", ToolCallID: "call-1", ToolName: "get_watch_history"}
+	final := visibleAgentMessage{ID: "4", ParentID: &toolID, Role: "assistant", Content: "## 推荐\n- 银翼杀手2049", StopReason: "stop"}
 	events := []map[string]any{
-		{"type": "message_end", "streamId": "user", "message": user},
-		{"type": "message_start", "streamId": "process", "parentId": userID},
-		{"content": process.Content, "streamId": "process"},
-		{"type": "message_end", "streamId": "process", "message": process},
-		{"tool": streamedTool{ID: "call-1", Name: "get_watch_history", Status: "running"}, "streamId": "process"},
-		{"tool": streamedTool{ID: "call-1", Name: "get_watch_history", Status: "success"}, "streamId": "process"},
-		{"type": "message_start", "streamId": "final", "parentId": processID},
-		{"content": final.Content, "streamId": "final"},
-		{"type": "message_end", "streamId": "final", "message": final},
-		{"done": true, "userMessageId": userID, "assistantMessageId": final.ID},
+		{"type": "message_end", "message": user},
+		{"type": "message_start", "message": process},
+		{"type": "message_update", "message": process},
+		{"type": "message_end", "message": process},
+		{"type": "tool_execution_start", "toolCallId": "call-1", "toolName": "get_watch_history"},
+		{"type": "tool_execution_end", "toolCallId": "call-1", "toolName": "get_watch_history", "isError": false},
+		{"type": "message_end", "message": toolMessage},
+		{"type": "message_end", "message": final},
 	}
 	var body strings.Builder
 	for _, event := range events {
@@ -344,9 +315,8 @@ func TestAgentStreamProjection(t *testing.T) {
 		body.WriteString("data: " + string(data) + "\n\n")
 	}
 	stream := parseSSE(t, []byte(body.String()))
-	process.Tools[0].Status = "success"
-	want := []visibleAgentMessage{user, process, final}
-	if !stream.Done || stream.AssistantMessageID != final.ID || !reflect.DeepEqual(stream.Messages, want) {
+	want := []visibleAgentMessage{user, process, toolMessage, final}
+	if !reflect.DeepEqual(stream.Messages, want) || len(stream.Tools) != 2 {
 		t.Fatalf("stream projection=%+v, want messages=%+v", stream, want)
 	}
 }

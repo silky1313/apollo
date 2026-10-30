@@ -1,40 +1,32 @@
-import { Router, type RequestHandler } from "express";
+import type { Request, Response } from "express";
 
-import type { AuthService } from "../service/auth.js";
+import type { ChatEvent } from "../harness/agent-request-queue.js";
+import { userID } from "../http/mid/auth.js";
 import type { ChatService } from "../service/chat.js";
 import { ApplicationError } from "../service/errors.js";
-import { encodeSSE } from "./sse.js";
 
-type Authenticator = Pick<AuthService, "authenticate">;
+export class ChatHandler {
+	constructor(private readonly chats: ChatService) {}
 
-export function createChatHandler(auth: Authenticator, chats: ChatService): Router {
-	const router = Router();
-	router.use(authenticate(auth));
+	create = async (_req: Request, res: Response): Promise<void> => {
+		res.json({ id: await this.chats.create(userID(res)) });
+	};
 
-	// 创建一个对话
-	router.post("/", async (_req, res) => {
-		res.json({ id: await chats.create(userID(res.locals.userId)) });
-	});
+	list = async (_req: Request, res: Response): Promise<void> => {
+		res.json(await this.chats.list(userID(res)));
+	};
 
-	// 获取userId所有对话
-	router.get("/", async (_req, res) => {
-		res.json(await chats.list(userID(res.locals.userId)));
-	});
+	get = async (req: Request, res: Response): Promise<void> => {
+		res.json(await this.chats.get(userID(res), readChatID(req.params.id)));
+	};
 
-	// 获取指定对话
-	router.get("/:id", async (req, res) => {
-		res.json(await chats.get(userID(res.locals.userId), readChatID(req.params.id)));
-	});
-
-	// 删除指定对话
-	router.delete("/:id", async (req, res) => {
-		await chats.delete(userID(res.locals.userId), readChatID(req.params.id));
+	delete = async (req: Request, res: Response): Promise<void> => {
+		await this.chats.delete(userID(res), readChatID(req.params.id));
 		res.status(204).end();
-	});
+	};
 
-	// 发送消息
-	router.post("/:id/messages", async (req, res) => {
-		const userId = userID(res.locals.userId);
+	sendMessage = async (req: Request, res: Response): Promise<void> => {
+		const userId = userID(res);
 		const chatId = readChatID(req.params.id);
 		const content = readContent(req.body);
 		const parentId = readParentID(req.body);
@@ -44,7 +36,7 @@ export function createChatHandler(auth: Authenticator, chats: ChatService): Rout
 			if (!res.writableEnded) abort.abort();
 		});
 		try {
-			await chats.sendMessage(
+			await this.chats.sendMessage(
 				userId,
 				chatId,
 				content,
@@ -65,20 +57,6 @@ export function createChatHandler(auth: Authenticator, chats: ChatService): Rout
 			if (!res.headersSent) throw error;
 		}
 		res.end();
-	});
-
-	return router;
-}
-
-function authenticate(auth: Authenticator): RequestHandler {
-	return async (req, res, next) => {
-		try {
-			// res.locals 代表当前请求的上下文，我们在这里存储userId
-			res.locals.userId = await auth.authenticate(req.headers.cookie);
-			next();
-		} catch (error) {
-			next(error);
-		}
 	};
 }
 
@@ -110,9 +88,6 @@ function readParentID(body: unknown): string | null {
 	return parentId;
 }
 
-function userID(value: unknown): number {
-	if (!Number.isSafeInteger(value) || (value as number) <= 0) {
-		throw new ApplicationError("auth.unauthorized");
-	}
-	return value as number;
+export function encodeSSE(event: ChatEvent): string {
+	return `data: ${JSON.stringify(event)}\n\n`;
 }

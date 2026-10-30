@@ -7,11 +7,12 @@ import express from "express";
 
 import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";
 import type { Chat, ChatRepository } from "../src/dao/chat.ts";
-import { createChatHandler } from "../src/handler/chat.ts";
+import { ChatHandler, encodeSSE } from "../src/handler/chat.ts";
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts";
-import { encodeSSE } from "../src/handler/sse.ts";
-import type { StreamEvent } from "../src/harness/agent-request-queue.ts";
+import type { ChatEvent } from "../src/harness/agent-request-queue.ts";
+import type { AuthService } from "../src/service/auth.ts";
 import { ChatService, type AgentJobs } from "../src/service/chat.ts";
+import { chatRouter } from "../src/server/router.ts";
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
 
@@ -63,10 +64,9 @@ class FakeMessages implements ChatMessageRepository {
 	}
 }
 
-const sendEvents: StreamEvent[] = [
+const sendEvents: ChatEvent[] = [
 	{
 		type: "message_end",
-		streamId: "user-stream",
 		message: {
 			id: "1",
 			parentId: null,
@@ -75,12 +75,29 @@ const sendEvents: StreamEvent[] = [
 			createdAt: "2026-01-01T00:00:00.000Z",
 		},
 	},
-	{ type: "message_start", streamId: "assistant-stream", parentId: "1", createdAt: "2026-01-01T00:00:01.000Z" },
-	{ type: "content", content: "推荐内容", streamId: "assistant-stream" },
-	{ type: "tool", toolCallId: "call-1", toolName: "search_videos", status: "running", streamId: "assistant-stream" },
+	{
+		type: "message_start",
+		message: {
+			id: null,
+			parentId: "1",
+			role: "assistant",
+			content: "",
+			createdAt: "2026-01-01T00:00:01.000Z",
+		},
+	},
+	{
+		type: "message_update",
+		message: {
+			id: null,
+			parentId: "1",
+			role: "assistant",
+			content: "推荐内容",
+			createdAt: "2026-01-01T00:00:01.000Z",
+		},
+	},
+	{ type: "tool_execution_start", toolCallId: "call-1", toolName: "search_videos" },
 	{
 		type: "message_end",
-		streamId: "assistant-stream",
 		message: {
 			id: "2",
 			parentId: "1",
@@ -88,10 +105,21 @@ const sendEvents: StreamEvent[] = [
 			content: "推荐内容",
 			createdAt: "2026-01-01T00:00:01.000Z",
 			stopReason: "stop",
-			tools: [{ id: "call-1", name: "search_videos", status: "running" }],
 		},
 	},
-	{ type: "done", userMessageId: "1", assistantMessageId: "2" },
+	{
+		type: "message_end",
+		message: {
+			id: "3",
+			parentId: "2",
+			role: "toolResult",
+			content: "",
+			createdAt: "2026-01-01T00:00:02.000Z",
+			toolCallId: "call-1",
+			toolName: "search_videos",
+			isError: false,
+		},
+	},
 ];
 
 class FakeJobs implements AgentJobs {
@@ -120,11 +148,11 @@ async function fixture() {
 			cookies.push(cookie);
 			return 7;
 		},
-	};
+	} as AuthService;
 	const service = new ChatService(chats, messages, jobs);
 	const app = express();
 	app.use(express.json({ limit: 1 << 20 }));
-	app.use("/api/agent/chats", createChatHandler(auth, service));
+	app.use("/api/agent/chats", chatRouter(new ChatHandler(service), auth));
 	app.use(notFoundHandler);
 	app.use(errorHandler);
 	const server = app.listen(0, "127.0.0.1");
@@ -226,11 +254,20 @@ test("chat API creates, reads and sends with the authenticated user", async () =
 				content: "",
 				createdAt: "2026-01-01T00:00:01.000Z",
 				stopReason: "toolUse",
-				tools: [{ id: "call-1", name: "search_videos", status: "error" }],
+			},
+			{
+				id: "3",
+				parentId: "2",
+				role: "toolResult",
+				content: "",
+				createdAt: "2026-01-01T00:00:02.000Z",
+				toolCallId: "call-1",
+				toolName: "search_videos",
+				isError: true,
 			},
 			{
 				id: "4",
-				parentId: "2",
+				parentId: "3",
 				role: "assistant",
 				content: "推荐内容",
 				createdAt: "2026-01-01T00:00:03.000Z",
@@ -314,42 +351,23 @@ test("delete releases the closing gate when the chat is missing", async () => {
 	}
 });
 
-test("SSE encodes every message boundary explicitly and preserves the existing delta and done shapes", () => {
+test("SSE writes each agent event as one data frame", () => {
 	const start = {
 		type: "message_start",
-		streamId: "s1",
-		parentId: "1",
-		createdAt: "2026-01-01T00:00:00.000Z",
-	} as const;
-	assert.equal(encodeSSE(start), `data: ${JSON.stringify(start)}\n\n`);
-	const end = {
-		type: "message_end",
-		streamId: "s1",
 		message: {
-			id: "2",
+			id: null,
 			parentId: "1",
 			role: "assistant",
 			content: "",
-			createdAt: start.createdAt,
-			stopReason: "error",
-			errorMessage: "failed",
+			createdAt: "2026-01-01T00:00:00.000Z",
 		},
 	} as const;
-	assert.equal(encodeSSE(end), `data: ${JSON.stringify(end)}\n\n`);
+	assert.equal(encodeSSE(start), `data: ${JSON.stringify(start)}\n\n`);
 	assert.equal(
-		encodeSSE({ type: "content", content: "text", streamId: "s1" }),
-		'data: {"content":"text","streamId":"s1"}\n\n',
+		encodeSSE({ type: "tool_execution_end", toolCallId: "c1", toolName: "search", isError: false }),
+		'data: {"type":"tool_execution_end","toolCallId":"c1","toolName":"search","isError":false}\n\n',
 	);
-	assert.equal(
-		encodeSSE({ type: "tool", toolCallId: "c1", toolName: "search", status: "success", streamId: "s1" }),
-		'data: {"tool":{"id":"c1","name":"search","status":"success"},"streamId":"s1"}\n\n',
-	);
-	assert.equal(encodeSSE({ type: "error", error: "failed" }), 'data: {"error":"failed"}\n\n');
-	assert.equal(
-		encodeSSE({ type: "done", userMessageId: "1", assistantMessageId: "2" }),
-		'data: {"done":true,"userMessageId":"1","assistantMessageId":"2"}\n\n',
-	);
-	assert.throws(() => encodeSSE({ type: "future_event" } as unknown as StreamEvent), /unexpected stream event/);
+	assert.equal(encodeSSE({ type: "error", error: "failed" }), 'data: {"type":"error","error":"failed"}\n\n');
 });
 
 test("history keeps empty assistant terminal states and assigns tools only to their branch owner", async () => {
@@ -453,23 +471,36 @@ test("history keeps empty assistant terminal states and assigns tools only to th
 		const history = (await response.json()) as Array<{
 			id: string;
 			parentId: string | null;
+			role: string;
 			content: string;
-			tools?: Array<{ id: string; status: string }>;
+			toolCallId?: string;
+			toolName?: string;
+			isError?: boolean;
 			stopReason?: string;
 			errorMessage?: string;
 		}>;
 		assert.deepEqual(
 			history.map((message) => message.id),
-			["1", "2", "3", "6", "7", "8", "9"],
+			["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
 		);
 		assert.deepEqual(
 			history.map((message) => message.parentId),
-			[null, "1", "1", "2", "3", "6", "8"],
+			[null, "1", "1", "2", "3", "4", "5", "6", "8", "1"],
 		);
-		assert.deepEqual(history[1].tools, [{ id: "shared", name: "search", status: "success" }]);
-		assert.deepEqual(history[2].tools, [{ id: "shared", name: "search", status: "error" }]);
 		assert.deepEqual(
-			history.slice(3).map((message) => [message.content, message.stopReason, message.errorMessage]),
+			history
+				.filter((message) => message.role === "toolResult")
+				.map((message) => [message.toolCallId, message.isError]),
+			[
+				["shared", false],
+				["shared", true],
+				["orphan", true],
+			],
+		);
+		assert.equal(history[1].content, "process");
+		assert.equal(history[2].content, "");
+		assert.deepEqual(
+			history.slice(5, 9).map((message) => [message.content, message.stopReason, message.errorMessage]),
 			[
 				["", "error", "failed"],
 				["", "aborted", "cancelled"],
@@ -477,7 +508,6 @@ test("history keeps empty assistant terminal states and assigns tools only to th
 				["final", "stop", undefined],
 			],
 		);
-		assert.ok(history.slice(3).every((message) => message.tools === undefined));
 	} finally {
 		await f.close();
 	}
