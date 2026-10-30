@@ -1,14 +1,9 @@
+import type { ChatMessageRepository } from "../dao/chat-message.js";
+import type { ChatRepository } from "../dao/chat.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
-import {
-	AgentRequestQueue,
-	type AgentRequest,
-	type AgentRequestInput,
-	type AgentRequestResult,
-} from "./agent-request-queue.js";
-
-type AgentJobRunner = {
-	run(): Promise<AgentRequestResult>;
-};
+import type { AgentFactory } from "./agent-factory.js";
+import { AgentJob } from "./agent-job.js";
+import { AgentRequestQueue, type AgentRequestInput, type AgentRequestResult } from "./agent-request-queue.js";
 
 type ActiveQueue = {
 	kind: "active";
@@ -33,13 +28,18 @@ export class AgentJobManager {
 	private stopped = false;
 	private shutdownPromise?: Promise<void>;
 
-	constructor(private readonly createJob: (request: AgentRequest) => AgentJobRunner) {
+	constructor(
+		private readonly chats: ChatRepository,
+		private readonly messages: ChatMessageRepository,
+		private readonly agentFactory: AgentFactory,
+	) {
 		this.cleanupTimer = setInterval(() => this.sweep(), queueCleanupIntervalMs);
 		this.cleanupTimer.unref();
 	}
 
 	submit(request: AgentRequestInput): Promise<AgentRequestResult> {
 		if (this.stopped) return Promise.reject(new ApplicationError("agent.unavailable"));
+
 		const key = this.key(request.userId, request.chatId);
 		const current = this.chatStates.get(key);
 		if (current?.kind === "closing") return Promise.reject(new ApplicationError("chat.not_found"));
@@ -47,7 +47,9 @@ export class AgentJobManager {
 			return current.queue.submit(request);
 		}
 
-		const queue = new AgentRequestQueue((agentRequest) => this.createJob(agentRequest).run());
+		const queue = new AgentRequestQueue((agentRequest) =>
+			new AgentJob(agentRequest, this.chats, this.messages, this.agentFactory).run(),
+		);
 		const state: ActiveQueue = { kind: "active", queue };
 		this.chatStates.set(key, state);
 		return queue.submit(request);
@@ -76,6 +78,7 @@ export class AgentJobManager {
 			throw error;
 		}
 
+		// close成功的回调，需要干掉对应的queue
 		let released = false;
 		return {
 			release: () => {

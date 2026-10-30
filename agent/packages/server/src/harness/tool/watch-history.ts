@@ -11,9 +11,9 @@ export function createWatchHistoryTool(
 ): AgentTool<typeof watchHistoryParameters> {
 	return {
 		name: "get_watch_history",
-		label: "观影记录",
+		label: "Viewing History",
 		description:
-			"读取当前用户的观影记录。watching 是正在看，finished 是已看完，barelyWatched 是点开未看。没有参数。",
+			"Get the current user's viewing history. watching means in progress, finished means completed, and barelyWatched means opened but not meaningfully watched. Takes no parameters.",
 		parameters: watchHistoryParameters,
 		execute: async (_toolCallId, _params, signal) => ({
 			content: [{ type: "text", text: await server.watchHistory(userId, signal) }],

@@ -9,9 +9,10 @@ import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message
 import type { Chat, ChatRepository } from "../src/dao/chat.ts";
 import { ChatHandler, encodeSSE } from "../src/handler/chat.ts";
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts";
-import type { ChatEvent } from "../src/harness/agent-request-queue.ts";
+import { AgentJobManager } from "../src/harness/agent-job-manager.ts";
+import type { ChatEvent } from "../src/harness/types.ts";
 import type { AuthService } from "../src/service/auth.ts";
-import { ChatService, type AgentJobs } from "../src/service/chat.ts";
+import { ChatService } from "../src/service/chat.ts";
 import { chatRouter } from "../src/server/router.ts";
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
@@ -121,17 +122,25 @@ const sendEvents: ChatEvent[] = [
 	},
 ];
 
-class FakeJobs implements AgentJobs {
+class FakeJobs extends AgentJobManager {
 	readonly calls: string[] = [];
 
-	async submit(request: Parameters<AgentJobs["submit"]>[0]): Promise<{ status: "completed" }> {
+	constructor(chats: ChatRepository, messages: ChatMessageRepository) {
+		super(chats, messages, {
+			create: () => {
+				throw new Error("not used");
+			},
+		});
+	}
+
+	override async submit(request: Parameters<AgentJobManager["submit"]>[0]): Promise<{ status: "completed" }> {
 		this.calls.push(`submit:${request.userId}:${request.chatId}:${request.parentId ?? "null"}:${request.content}`);
 		request.ready();
 		for (const event of sendEvents) request.emit(event);
 		return { status: "completed" };
 	}
 
-	async close(userId: number, id: string) {
+	override async close(userId: number, id: string) {
 		this.calls.push(`close:${userId}:${id}`);
 		return { release: () => this.calls.push(`release:${userId}:${id}`) };
 	}
@@ -140,7 +149,7 @@ class FakeJobs implements AgentJobs {
 async function fixture() {
 	const chats = new FakeChats();
 	const messages = new FakeMessages();
-	const jobs = new FakeJobs();
+	const jobs = new FakeJobs(chats, messages);
 	const cookies: Array<string | undefined> = [];
 	const auth = {
 		authenticate: async (cookie: string | undefined) => {

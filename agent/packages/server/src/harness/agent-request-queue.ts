@@ -1,12 +1,4 @@
-import type { DisplayMessage } from "./chat-message.js";
-
-export type ChatEvent =
-	| { type: "message_start"; message: DisplayMessage }
-	| { type: "message_update"; message: DisplayMessage }
-	| { type: "message_end"; message: DisplayMessage }
-	| { type: "tool_execution_start"; toolCallId: string; toolName: string }
-	| { type: "tool_execution_end"; toolCallId: string; toolName: string; isError: boolean }
-	| { type: "error"; error: string };
+import type { ChatEvent } from "./types.js";
 
 export type AgentRequestInput = {
 	userId: number;
@@ -32,10 +24,15 @@ export class BreakAgentRequestQueueError extends Error {
 }
 
 export class AgentRequestQueue {
+	// 等待执行的任务
 	private readonly pending: AgentRequest[] = [];
+	// 等待队列空闲的回调
 	private readonly idleWaiters: Array<() => void> = [];
+	// 是否正在执行任务
 	private running = false;
+	// 是否接受新任务
 	private accepting = true;
+	// 是否已损坏
 	private broken = false;
 
 	constructor(private readonly run: (request: AgentRequest) => Promise<AgentRequestResult>) {}
@@ -87,6 +84,7 @@ export class AgentRequestQueue {
 			this.runNext();
 			request.resolve(result);
 		} catch (error) {
+			// 如果错误是 BreakAgentRequestQueueError，则将队列标记为损坏，并拒绝所有等待的任务
 			if (error instanceof BreakAgentRequestQueueError) {
 				this.broken = true;
 				for (const pending of this.pending.splice(0)) pending.reject(error);
@@ -97,11 +95,13 @@ export class AgentRequestQueue {
 		}
 	}
 
+	// 等待队列空闲
 	private waitUntilIdle(): Promise<void> {
 		if (this.isIdle()) return Promise.resolve();
 		return new Promise((resolve) => this.idleWaiters.push(resolve));
 	}
 
+	// 通知队列空闲
 	private notifyIdle(): void {
 		if (!this.isIdle()) return;
 		for (const resolve of this.idleWaiters.splice(0)) resolve();

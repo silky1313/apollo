@@ -1,16 +1,10 @@
 import type { ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
-import type { AgentClosing } from "../harness/agent-job-manager.js";
-import type { AgentRequestInput, AgentRequestResult, ChatEvent } from "../harness/agent-request-queue.js";
-import { displayMessages, type DisplayMessage } from "../harness/chat-message.js";
+import type { AgentJobManager } from "../harness/agent-job-manager.js";
+import { displayMessages, type ChatEvent, type DisplayMessage } from "../harness/types.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
 
-export type { ChatEvent } from "../harness/agent-request-queue.js";
-
-export interface AgentJobs {
-	submit(request: AgentRequestInput): Promise<AgentRequestResult>;
-	close(userId: number, chatId: string): Promise<AgentClosing>;
-}
+export type { ChatEvent } from "../harness/types.js";
 
 export type ChatSummary = {
 	id: string;
@@ -23,7 +17,7 @@ export class ChatService {
 	constructor(
 		private readonly chats: ChatRepository,
 		private readonly messages: ChatMessageRepository,
-		private readonly jobs: AgentJobs,
+		private readonly jobManager: AgentJobManager,
 	) {}
 
 	create(userId: number): Promise<string> {
@@ -43,7 +37,7 @@ export class ChatService {
 	}
 
 	async delete(userId: number, chatId: string): Promise<void> {
-		const closing = await this.jobs.close(userId, chatId);
+		const closing = await this.jobManager.close(userId, chatId);
 		try {
 			const deletedAt = new Date();
 			if (!(await this.chats.delete(userId, chatId, deletedAt))) {
@@ -63,6 +57,6 @@ export class ChatService {
 		emit: (event: ChatEvent) => void,
 		signal: AbortSignal,
 	): Promise<void> {
-		await this.jobs.submit({ userId, chatId, content, parentId, ready, emit, signal });
+		await this.jobManager.submit({ userId, chatId, content, parentId, ready, emit, signal });
 	}
 }

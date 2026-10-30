@@ -1,6 +1,6 @@
 import type { Request, Response } from "express";
 
-import type { ChatEvent } from "../harness/agent-request-queue.js";
+import type { ChatEvent } from "../harness/types.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
 import { userID } from "../http/mid/auth.js";
 import type { ChatService } from "../service/chat.js";

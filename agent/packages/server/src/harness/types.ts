@@ -30,14 +30,34 @@ export type DisplayToolResultMessage = DisplayIdentity & {
 
 export type DisplayMessage = DisplayUserMessage | DisplayAssistantMessage | DisplayToolResultMessage;
 
+export type ChatEvent =
+	| { type: "message_start"; message: DisplayMessage }
+	| { type: "message_update"; message: DisplayMessage }
+	| { type: "message_end"; message: DisplayMessage }
+	| { type: "tool_execution_start"; toolCallId: string; toolName: string }
+	| { type: "tool_execution_end"; toolCallId: string; toolName: string; isError: boolean }
+	| { type: "error"; error: string };
+
+export function toDisplayAssistantMessage(
+	message: Extract<AgentMessage, { role: "assistant" }>,
+	parentId: string | null,
+): DisplayAssistantMessage {
+	return {
+		id: null,
+		parentId,
+		role: "assistant",
+		content: textOf(message),
+		createdAt: displayCreatedAt(message, new Date()),
+	};
+}
+
 export function toDisplayMessage(
 	id: string | null,
 	parentId: string | null,
 	payload: AgentMessage,
 	createdAt: Date,
 ): DisplayMessage | undefined {
-	const at =
-		typeof payload.timestamp === "number" ? new Date(payload.timestamp).toISOString() : createdAt.toISOString();
+	const at = displayCreatedAt(payload, createdAt);
 	if (payload.role === "user") {
 		return { id, parentId, role: "user", content: textOf(payload), createdAt: at };
 	}
@@ -69,6 +89,10 @@ export function toDisplayMessage(
 		};
 	}
 	return undefined;
+}
+
+function displayCreatedAt(message: AgentMessage, fallback: Date): string {
+	return typeof message.timestamp === "number" ? new Date(message.timestamp).toISOString() : fallback.toISOString();
 }
 
 function displayStopReason(reason: string): NonNullable<DisplayAssistantMessage["stopReason"]> {

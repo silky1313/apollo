@@ -1,39 +1,57 @@
-import { Agent, type AgentMessage } from "@apollo/agent";
+import { Agent, type AgentMessage, type StreamFn } from "@apollo/agent";
+import type { Model } from "@earendil-works/pi-ai";
+import { deepseekProvider } from "@earendil-works/pi-ai/providers/deepseek";
+import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models";
 
-import type { RuntimeProvider } from "../client/ai.js";
 import type { MainServerClient } from "../client/server.js";
+import type { AIConfig } from "../config/config.js";
 import { createMovieTools } from "./tool/index.js";
+
+const DEEPSEEK_PROVIDER = deepseekProvider();
 
 export interface AgentFactory {
 	create(userId: number, messages: AgentMessage[]): Agent;
 }
 
 export class DefaultAgentFactory implements AgentFactory {
+	private readonly model: Model<"openai-completions">;
+	private readonly streamFn: StreamFn;
+	private readonly getApiKey: () => string | undefined;
+
 	constructor(
-		private readonly runtime: RuntimeProvider,
+		config: AIConfig,
 		private readonly server: MainServerClient,
-	) {}
+	) {
+		// 当前just 支持 provider为deepseek的几种模型
+		const catalogModel = DEEPSEEK_MODELS[config.model];
+		if (!catalogModel) throw new Error(`Unknown DeepSeek model: ${config.model}`);
+		this.model = config.baseURL ? { ...catalogModel, baseUrl: config.baseURL } : catalogModel;
+		// Server 只会注入 DeepSeek Chat Completions 模型，收窄 Agent 的通用 StreamFn。
+		this.streamFn = DEEPSEEK_PROVIDER.streamSimple as StreamFn;
+		this.getApiKey = () => config.apiKey || undefined;
+	}
 
 	create(userId: number, messages: AgentMessage[]): Agent {
-		const runtime = this.runtime.get();
 		return new Agent({
 			initialState: {
 				systemPrompt: moviePrompt,
-				model: runtime.model,
+				model: this.model,
 				tools: createMovieTools(userId, this.server),
 				messages,
 			},
-			streamFn: runtime.streamFn,
-			getApiKey: runtime.getApiKey,
+			streamFn: this.streamFn,
+			getApiKey: this.getApiKey,
 		});
 	}
 }
 
-const moviePrompt = `You are Apollo's movie recommendation assistant.
+const moviePrompt = `You are Apollo's movie recommendation assistant. Base recommendations primarily on what the user has watched.
 
-- Call get_watch_history before recommending movies or answering what the user has watched
-- Call search_videos before answering whether a movie exists in the library
-- Mention the last playback position for movies currently being watched
-- Do not proactively recommend completed movies
-- Opening an unwatched movie does not mean the user has watched it
-- If no result is found, say so directly`;
+- Before recommending titles or answering questions about viewing activity, call get_watch_history
+- Infer preferences primarily from finished and secondarily from watching, and explain how recommendations relate to them
+- Treat barelyWatched as opened only; do not infer that the user watched, liked, or disliked it
+- Do not proactively recommend titles in finished
+- Recommendations may be outside the library
+- Check recommended titles with search_videos; mention availability when matched, but keep recommendations with no match
+- When relevant, suggest continuing items in watching and include their saved position
+- Ground viewing history and library availability claims in tool results; never invent them`;
