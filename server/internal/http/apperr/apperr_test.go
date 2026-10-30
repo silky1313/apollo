@@ -4,10 +4,10 @@ import (
 	"os"
 	"testing"
 
-	"github.com/silky/apollo/server/internal/http/apperr"
-	"github.com/silky/apollo/server/internal/http/i18n"
-	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/service"
+	"github.com/silky1313/apollo/server/internal/http/apperr"
+	"github.com/silky1313/apollo/server/internal/http/i18n"
+	"github.com/silky1313/apollo/server/internal/http/mid"
+	"github.com/silky1313/apollo/server/internal/service"
 )
 
 func TestMain(m *testing.M) {

@@ -2,11 +2,11 @@ package server
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/silky/apollo/server/internal/config"
-	"github.com/silky/apollo/server/internal/dao"
-	"github.com/silky/apollo/server/internal/handler"
-	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/service"
+	"github.com/silky1313/apollo/server/internal/config"
+	"github.com/silky1313/apollo/server/internal/dao"
+	"github.com/silky1313/apollo/server/internal/handler"
+	"github.com/silky1313/apollo/server/internal/http/mid"
+	"github.com/silky1313/apollo/server/internal/service"
 )
 
 func newHandler(cfg *config.Config) *handler.Handler {

@@ -6,7 +6,7 @@ COPY go.mod go.sum ./
 RUN go mod download
 
 COPY . ./
-RUN CGO_ENABLED=0 go build -o "bin/apollo-server" "github.com/silky/apollo/server/cmd"
+RUN CGO_ENABLED=0 go build -o "bin/apollo-server" "github.com/silky1313/apollo/server/cmd"
 
 FROM alpine:3.21
 

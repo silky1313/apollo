@@ -8,10 +8,10 @@ import (
 	"os"
 	"time"
 
-	"github.com/silky/apollo/server/internal/config"
-	"github.com/silky/apollo/server/internal/dao"
-	"github.com/silky/apollo/server/internal/http/i18n"
-	"github.com/silky/apollo/server/internal/validate"
+	"github.com/silky1313/apollo/server/internal/config"
+	"github.com/silky1313/apollo/server/internal/dao"
+	"github.com/silky1313/apollo/server/internal/http/i18n"
+	"github.com/silky1313/apollo/server/internal/validate"
 	"github.com/sirupsen/logrus"
 )
 

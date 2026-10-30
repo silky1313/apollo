@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/go-sql-driver/mysql"
-	"github.com/silky/apollo/server/internal/config"
+	"github.com/silky1313/apollo/server/internal/config"
 	"github.com/sirupsen/logrus"
 	gormmysql "gorm.io/driver/mysql"
 	"gorm.io/gorm"

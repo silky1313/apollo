@@ -6,8 +6,8 @@ import (
 	"os/signal"
 	"syscall"
 
-	"github.com/silky/apollo/server/internal/config"
-	"github.com/silky/apollo/server/internal/server"
+	"github.com/silky1313/apollo/server/internal/config"
+	"github.com/silky1313/apollo/server/internal/server"
 	"github.com/sirupsen/logrus"
 )
 

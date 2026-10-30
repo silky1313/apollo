@@ -5,8 +5,8 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
-	"github.com/silky/apollo/server/internal/http/mid"
-	"github.com/silky/apollo/server/internal/service"
+	"github.com/silky1313/apollo/server/internal/http/mid"
+	"github.com/silky1313/apollo/server/internal/service"
 )
 
 type verifyAuthResponse struct {

@@ -8,7 +8,7 @@ import (
 
 	"github.com/gin-gonic/gin/binding"
 	"github.com/go-playground/validator/v10"
-	"github.com/silky/apollo/server/internal/http/i18n"
+	"github.com/silky1313/apollo/server/internal/http/i18n"
 )
 
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]+$`)

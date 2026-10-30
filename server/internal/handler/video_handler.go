@@ -9,9 +9,9 @@ import (
 	"strings"
 
 	"github.com/gin-gonic/gin"
-	"github.com/silky/apollo/server/internal/dto"
-	"github.com/silky/apollo/server/internal/http/apperr"
-	"github.com/silky/apollo/server/internal/http/mid"
+	"github.com/silky1313/apollo/server/internal/dto"
+	"github.com/silky1313/apollo/server/internal/http/apperr"
+	"github.com/silky1313/apollo/server/internal/http/mid"
 )
 
 type videoQuery struct {

@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/go-playground/validator/v10"
-	"github.com/silky/apollo/server/internal/http/apperr"
-	"github.com/silky/apollo/server/internal/validate"
+	"github.com/silky1313/apollo/server/internal/http/apperr"
+	"github.com/silky1313/apollo/server/internal/validate"
 )
 
 // Errors 在 handler 结束后把 c.Errors 写成统一的 {code, error} 响应。

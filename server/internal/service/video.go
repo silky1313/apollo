@@ -8,9 +8,9 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/silky/apollo/server/internal/config"
-	"github.com/silky/apollo/server/internal/dto"
-	"github.com/silky/apollo/server/internal/http/apperr"
+	"github.com/silky1313/apollo/server/internal/config"
+	"github.com/silky1313/apollo/server/internal/dto"
+	"github.com/silky1313/apollo/server/internal/http/apperr"
 )
 
 const (

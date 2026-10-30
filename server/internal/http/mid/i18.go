@@ -2,7 +2,7 @@ package mid
 
 import (
 	"github.com/gin-gonic/gin"
-	"github.com/silky/apollo/server/internal/http/i18n"
+	"github.com/silky1313/apollo/server/internal/http/i18n"
 )
 
 const localizerKey = "apollo.localizer"

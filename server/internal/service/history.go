@@ -8,9 +8,9 @@ import (
 	"net/http"
 	"unicode/utf8"
 
-	"github.com/silky/apollo/server/internal/dao"
-	"github.com/silky/apollo/server/internal/dto"
-	"github.com/silky/apollo/server/internal/http/apperr"
+	"github.com/silky1313/apollo/server/internal/dao"
+	"github.com/silky1313/apollo/server/internal/dto"
+	"github.com/silky1313/apollo/server/internal/http/apperr"
 	"gorm.io/gorm"
 )
 
