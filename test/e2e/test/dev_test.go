@@ -33,7 +33,7 @@ func TestMain(m *testing.M) {
 	if err != nil {
 		exitWithError(err)
 	}
-	fixtures = newMediaFixtures(devConfig)
+	fixtures = newMediaFixtures()
 	if err := waitReady(devConfig.baseURL, 30*time.Second); err != nil {
 		exitWithError(err)
 	}
@@ -51,7 +51,7 @@ func TestDevFeatures(t *testing.T) {
 	seededHistory := make(map[viewKey]fixtureVideo)
 	for _, video := range fixtures.All {
 		if video.DurationSec > 0 {
-			seededHistory[viewKey{devConfig.folderName, video.Category + "/" + video.Name}] = video
+			seededHistory[viewKey{video.Collection, video.Path}] = video
 		}
 	}
 	if len(seededHistory) != 16 {
@@ -69,40 +69,50 @@ func TestDevFeatures(t *testing.T) {
 	t.Run("media", func(t *testing.T) {
 		response := client.get("/api/videos/collections")
 		expectStatus(t, response, http.StatusOK)
-		if !strings.Contains(string(response.body), devConfig.folderName) {
-			t.Fatalf("collections response=%s", response.body)
+		var collections []struct {
+			Name string `json:"name"`
+		}
+		response.decode(t, &collections)
+
+		expectedCollections := make(map[string]bool)
+		depths := make(map[int]bool)
+		for _, video := range fixtures.All {
+			expectedCollections[video.Collection] = true
+			depths[strings.Count(video.Path, "/")] = true
+		}
+		foundCollections := make(map[string]bool)
+		for _, collection := range collections {
+			foundCollections[collection.Name] = true
+		}
+		if len(foundCollections) != len(expectedCollections) {
+			t.Errorf("collection count=%d, want %d: %v", len(foundCollections), len(expectedCollections), foundCollections)
+		}
+		for collection := range expectedCollections {
+			if !foundCollections[collection] {
+				t.Errorf("missing collection %q", collection)
+			}
 		}
 
-		found := make(map[string]bool)
-		categories := map[string]bool{}
-		for _, video := range fixtures.All {
-			categories[video.Category] = true
-		}
-		for category := range categories {
-			response = client.get("/api/videos?collection=" + query(devConfig.folderName) + "&path=" + query(category))
-			expectStatus(t, response, http.StatusOK)
-			var files []struct {
-				Path string `json:"path"`
-				Size int64  `json:"size"`
-			}
-			response.decode(t, &files)
-			for _, file := range files {
-				if file.Size > 0 {
-					found[file.Path] = true
-				}
-			}
+		found := make(map[viewKey]bool)
+		for collection := range expectedCollections {
+			collectVideos(t, client, collection, "", found)
 		}
 		for _, video := range fixtures.All {
-			rel := video.Category + "/" + video.Name
-			if !found[rel] {
-				t.Errorf("missing media fixture %s", rel)
+			key := viewKey{video.Collection, video.Path}
+			if !found[key] {
+				t.Errorf("missing media fixture %+v", key)
 			}
 		}
 		if len(found) != len(fixtures.All) {
 			t.Errorf("media count=%d, want %d", len(found), len(fixtures.All))
 		}
+		for depth := 0; depth <= 5; depth++ {
+			if !depths[depth] {
+				t.Errorf("missing media path depth %d", depth)
+			}
+		}
 
-		response = client.get("/api/videos/stream?collection="+query(devConfig.folderName)+"&path="+query(fixtures.GameOfThrones.Category+"/"+fixtures.GameOfThrones.Name), "Range", "bytes=0-9")
+		response = client.get("/api/videos/stream?collection="+query(fixtures.GameOfThrones.Collection)+"&path="+query(fixtures.GameOfThrones.Path), "Range", "bytes=0-9")
 		expectStatus(t, response, http.StatusPartialContent)
 		if len(response.body) != 10 {
 			t.Fatalf("range body length=%d", len(response.body))
@@ -111,8 +121,8 @@ func TestDevFeatures(t *testing.T) {
 
 	t.Run("history", func(t *testing.T) {
 		expectStatus(t, client.put("/api/videos/view_history", map[string]any{
-			"collection":  devConfig.folderName,
-			"path":        fixtures.GameOfThrones.Category + "/" + fixtures.GameOfThrones.Name,
+			"collection":  fixtures.GameOfThrones.Collection,
+			"path":        fixtures.GameOfThrones.Path,
 			"positionSec": fixtures.GameOfThrones.PositionSec,
 			"durationSec": fixtures.GameOfThrones.DurationSec,
 		}), http.StatusNoContent)
@@ -205,7 +215,7 @@ func TestDevFeatures(t *testing.T) {
 			t.Errorf("seeded history tool counts=%v, want watching=6 finished=6 barelyWatched=4", counts)
 		}
 
-		for _, keyword := range []string{"星际穿越", "奥本海默", "真探", "盗梦空间", "千与千寻"} {
+		for _, keyword := range []string{"星际穿越", "奥本海默", "千与千寻", "盗梦空间", "敦刻尔克", "风之谷", "权力的游戏"} {
 			response = internal.get("/internal/agent/videos/search?query="+query(keyword), authHeader...)
 			expectStatus(t, response, http.StatusOK)
 			var hits []map[string]any
@@ -248,6 +258,27 @@ func exitWithError(err error) {
 
 func filepathForLog() string {
 	return devConfig.mediaDir
+}
+
+func collectVideos(t *testing.T, client *apiClient, collection, directory string, found map[viewKey]bool) {
+	t.Helper()
+	response := client.get("/api/videos?collection=" + query(collection) + "&path=" + query(directory))
+	expectStatus(t, response, http.StatusOK)
+	var files []struct {
+		Path  string `json:"path"`
+		Size  int64  `json:"size"`
+		IsDir bool   `json:"isDir"`
+	}
+	response.decode(t, &files)
+	for _, file := range files {
+		if file.IsDir {
+			collectVideos(t, client, collection, strings.TrimSuffix(file.Path, "/"), found)
+			continue
+		}
+		if file.Size > 0 {
+			found[viewKey{collection, file.Path}] = true
+		}
+	}
 }
 
 func decodeJSONText(t *testing.T, text string, out any) {

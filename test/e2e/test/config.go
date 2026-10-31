@@ -15,7 +15,6 @@ type testConfig struct {
 	baseURL       string
 	serverURL     string
 	mediaDir      string
-	folderName    string
 	mysqlHost     string
 	mysqlPort     string
 	mysqlDatabase string
@@ -47,12 +46,9 @@ func loadTestConfig() (testConfig, error) {
 		}
 	}
 
-	folderName, mediaDir, err := firstVideoFolder(values["VIDEO_FOLDERS"])
+	_, mediaDir, err := firstVideoFolder(values["VIDEO_FOLDERS"])
 	if err != nil {
 		return testConfig{}, err
-	}
-	if value := values["E2E_FOLDER_NAME"]; value != "" {
-		folderName = value
 	}
 	if value := values["E2E_MEDIA_DIR"]; value != "" {
 		mediaDir = value
@@ -64,7 +60,6 @@ func loadTestConfig() (testConfig, error) {
 		baseURL:       valueOr(values, "E2E_BASE_URL", "http://localhost:"+webPort),
 		serverURL:     valueOr(values, "E2E_SERVER_URL", "http://localhost:"+serverPort),
 		mediaDir:      mediaDir,
-		folderName:    folderName,
 		mysqlHost:     valueOr(values, "E2E_MYSQL_HOST", "127.0.0.1"),
 		mysqlPort:     valueOr(values, "MYSQL_PORT", "3306"),
 		mysqlDatabase: valueOr(values, "MYSQL_DATABASE", "apollo"),

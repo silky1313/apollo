@@ -12,14 +12,15 @@ make e2e-dev
 
 1. 删除 dev 容器和数据库卷；
 2. 从当前代码重建全部服务；
-3. 将 `test/testdata/media` 挂载为「电影」片库；
+3. 将 `test/testdata/media` 下的目录挂载为 5 个片库；
 4. 导入 `test/testdata/fixtures.sql`；
 5. 执行功能和真实 Agent 测试。
 
 ## 固定数据
 
 - 账号：`apollo_e2e_dev` / `password123`，ID 为 1
-- 媒体：`test/testdata/media`，共 25 部，分为科幻、历史、美剧、诺兰、宫崎骏
+- 媒体：`test/testdata/media`，共 25 部，分为科幻电影、历史影视、美剧、诺兰精选、宫崎骏动画
+- 目录：覆盖片库根目录到 5 级子目录
 - 观看记录：6 部在看、6 部已看完、4 部点开未看
 - 未观看候选：银翼杀手 2049、敦刻尔克、西部世界、幽灵公主等
 
