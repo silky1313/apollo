@@ -20,7 +20,9 @@ export function LoginPage() {
     setError('')
     setSubmitting(true)
     try {
-      const user = isLogin ? await login(username, password) : await register(username, password)
+      const user = isLogin
+        ? await login(username, password)
+        : await register(username, password)
       signedIn(user)
     } catch (err) {
       setError((err as Error).message || '请求失败')
@@ -47,10 +49,14 @@ export function LoginPage() {
           <span className="text-lg font-semibold tracking-wide">Apollo</span>
         </div>
 
-        <h1 className="mb-4 text-base font-medium">{isLogin ? '登录' : '注册'}</h1>
+        <h1 className="mb-4 text-base font-medium">
+          {isLogin ? '登录' : '注册'}
+        </h1>
 
         <label className="mb-3 block">
-          <span className="mb-1 block text-xs text-[var(--text-secondary)]">用户名</span>
+          <span className="mb-1 block text-xs text-[var(--text-secondary)]">
+            用户名
+          </span>
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -62,7 +68,9 @@ export function LoginPage() {
         </label>
 
         <label className="mb-4 block">
-          <span className="mb-1 block text-xs text-[var(--text-secondary)]">密码</span>
+          <span className="mb-1 block text-xs text-[var(--text-secondary)]">
+            密码
+          </span>
           <input
             type="password"
             value={password}

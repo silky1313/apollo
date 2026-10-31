@@ -1,46 +1,46 @@
-import ReactMarkdown from "react-markdown";
-import remarkGfm from "remark-gfm";
-import type { ChatMessage, ToolResultMessage } from "../types";
-import { assistantStatus } from "./agent-conversation";
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import type { ChatMessage, ToolResultMessage } from '../types'
+import { assistantStatus } from './agent-conversation'
 
 const toolLabels: Record<string, string> = {
-  get_watch_history: "观影记录",
-  search_videos: "搜索片库",
-};
+  get_watch_history: '观影记录',
+  search_videos: '搜索片库',
+}
 
 function toolState(
   message: ToolResultMessage,
-): "running" | "success" | "error" {
-  if (message.status) return message.status;
-  return message.isError ? "error" : "success";
+): 'running' | 'success' | 'error' {
+  if (message.status) return message.status
+  return message.isError ? 'error' : 'success'
 }
 
 function ToolLine({ message }: { message: ToolResultMessage }) {
-  const status = toolState(message);
-  const label = toolLabels[message.toolName] ?? message.toolName;
+  const status = toolState(message)
+  const label = toolLabels[message.toolName] ?? message.toolName
   const text =
-    status === "running"
+    status === 'running'
       ? `正在使用${label}`
-      : status === "success"
+      : status === 'success'
         ? `已使用${label}`
-        : `${label}调用失败`;
+        : `${label}调用失败`
   return (
     <div
       className={`flex w-fit items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
-        status === "error"
-          ? "border-red-500/20 text-red-500"
-          : "border-black/10 text-[var(--text-secondary)]"
+        status === 'error'
+          ? 'border-red-500/20 text-red-500'
+          : 'border-black/10 text-[var(--text-secondary)]'
       }`}
       role="status"
     >
-      {status === "running" ? (
+      {status === 'running' ? (
         <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
       ) : (
-        <span aria-hidden="true">{status === "success" ? "✓" : "!"}</span>
+        <span aria-hidden="true">{status === 'success' ? '✓' : '!'}</span>
       )}
       <span>{text}</span>
     </div>
-  );
+  )
 }
 
 function AssistantMarkdown({ content }: { content: string }) {
@@ -95,7 +95,7 @@ function AssistantMarkdown({ content }: { content: string }) {
           ),
           code: ({ children, className }) => (
             <code
-              className={`${className ?? ""} rounded bg-black/10 px-1 py-0.5 font-mono text-xs`}
+              className={`${className ?? ''} rounded bg-black/10 px-1 py-0.5 font-mono text-xs`}
             >
               {children}
             </code>
@@ -119,22 +119,22 @@ function AssistantMarkdown({ content }: { content: string }) {
         {content}
       </ReactMarkdown>
     </div>
-  );
+  )
 }
 
 export function AgentMessage({
   message,
   generating = false,
 }: {
-  message: ChatMessage;
-  generating?: boolean;
+  message: ChatMessage
+  generating?: boolean
 }) {
-  if (message.role === "user")
-    return <div className="whitespace-pre-wrap">{message.content}</div>;
-  if (message.role === "toolResult") return <ToolLine message={message} />;
+  if (message.role === 'user')
+    return <div className="whitespace-pre-wrap">{message.content}</div>
+  if (message.role === 'toolResult') return <ToolLine message={message} />
 
-  const status = assistantStatus(message, generating);
-  if (!message.content && !status) return null;
+  const status = assistantStatus(message, generating)
+  if (!message.content && !status) return null
   return (
     <div className="space-y-2 text-sm leading-relaxed">
       {message.content && <AssistantMarkdown content={message.content} />}
@@ -144,5 +144,5 @@ export function AgentMessage({
         </p>
       )}
     </div>
-  );
+  )
 }

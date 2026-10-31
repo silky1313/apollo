@@ -33,19 +33,22 @@ export function VideoPage({ onPlayVideo }: VideoPageProps) {
     }
   }, [])
 
-  const loadFiles = useCallback(async (collectionName: string, relPath: string) => {
-    setLoading(true)
-    setError('')
-    try {
-      setFiles(await fetchFiles(collectionName, relPath))
-      setCollection(collectionName)
-      setPath(relPath)
-    } catch {
-      setError('加载失败，请检查后端服务是否启动')
-    } finally {
-      setLoading(false)
-    }
-  }, [])
+  const loadFiles = useCallback(
+    async (collectionName: string, relPath: string) => {
+      setLoading(true)
+      setError('')
+      try {
+        setFiles(await fetchFiles(collectionName, relPath))
+        setCollection(collectionName)
+        setPath(relPath)
+      } catch {
+        setError('加载失败，请检查后端服务是否启动')
+      } finally {
+        setLoading(false)
+      }
+    },
+    [],
+  )
 
   if (!initialized) {
     setInitialized(true)
@@ -81,14 +84,24 @@ export function VideoPage({ onPlayVideo }: VideoPageProps) {
       ) : (
         <h1 className="mb-4 text-2xl font-bold">电影</h1>
       )}
-      {collection && <Breadcrumb path={path} onNavigate={(rel) => loadFiles(collection, rel)} />}
+      {collection && (
+        <Breadcrumb
+          path={path}
+          onNavigate={(rel) => loadFiles(collection, rel)}
+        />
+      )}
       {loading && <Loading />}
       {error && <ErrorMsg msg={error} />}
-      {!loading && !error && (
-        collection
-          ? <FileList files={files} onClick={handleClick} />
-          : <CollectionGrid items={collections} onClick={(name) => loadFiles(name, '')} />
-      )}
+      {!loading &&
+        !error &&
+        (collection ? (
+          <FileList files={files} onClick={handleClick} />
+        ) : (
+          <CollectionGrid
+            items={collections}
+            onClick={(name) => loadFiles(name, '')}
+          />
+        ))}
     </div>
   )
 }

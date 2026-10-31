@@ -53,7 +53,9 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       </nav>
       <div className="mt-auto border-t border-black/5 px-5 py-4">
         <div className="mb-2 flex items-center justify-between gap-2 text-sm">
-          <span className="truncate" title={user?.username}>👤 {user?.username}</span>
+          <span className="truncate" title={user?.username}>
+            👤 {user?.username}
+          </span>
           <button
             onClick={handleLogout}
             className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]"
@@ -61,7 +63,9 @@ export function Sidebar({ onNavigate }: SidebarProps) {
             退出
           </button>
         </div>
-        <div className="text-xs text-[var(--text-secondary)]">Apollo &middot; 个人电影库</div>
+        <div className="text-xs text-[var(--text-secondary)]">
+          Apollo &middot; 个人电影库
+        </div>
       </div>
     </aside>
   )

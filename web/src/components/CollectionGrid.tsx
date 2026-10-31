@@ -14,7 +14,6 @@ const COLORS = [
 ]
 
 export function CollectionGrid({ items, onClick }: CollectionGridProps) {
-
   if (items.length === 0) {
     return (
       <div className="py-16 text-center text-[var(--text-secondary)]">

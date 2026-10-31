@@ -1,87 +1,87 @@
 export interface Collection {
-  name: string;
+  name: string
 }
 
 export interface FileItem {
-  name: string;
-  size: number;
-  modified: string;
-  path: string;
-  isDir?: boolean;
+  name: string
+  size: number
+  modified: string
+  path: string
+  isDir?: boolean
 }
 
 type ChatIdentity = {
-  id: string | null;
-  parentId: string | null;
-  createdAt: string;
-};
+  id: string | null
+  parentId: string | null
+  createdAt: string
+}
 
 export type UserMessage = ChatIdentity & {
-  role: "user";
-  content: string;
-};
+  role: 'user'
+  content: string
+}
 
 export type AssistantMessage = ChatIdentity & {
-  role: "assistant";
-  content: string;
-  stopReason?: "stop" | "length" | "toolUse" | "error" | "aborted";
-  errorMessage?: string;
-};
+  role: 'assistant'
+  content: string
+  stopReason?: 'stop' | 'length' | 'toolUse' | 'error' | 'aborted'
+  errorMessage?: string
+}
 
 export type ToolResultMessage = ChatIdentity & {
-  role: "toolResult";
-  toolCallId: string;
-  toolName: string;
-  isError: boolean;
-  status?: "running" | "success" | "error";
-};
+  role: 'toolResult'
+  toolCallId: string
+  toolName: string
+  isError: boolean
+  status?: 'running' | 'success' | 'error'
+}
 
-export type ChatMessage = UserMessage | AssistantMessage | ToolResultMessage;
+export type ChatMessage = UserMessage | AssistantMessage | ToolResultMessage
 
 export type ChatStreamEvent =
-  | { type: "message_start"; message: ChatMessage }
-  | { type: "message_update"; message: ChatMessage }
-  | { type: "message_end"; message: ChatMessage }
-  | { type: "tool_execution_start"; toolCallId: string; toolName: string }
+  | { type: 'message_start'; message: ChatMessage }
+  | { type: 'message_update'; message: ChatMessage }
+  | { type: 'message_end'; message: ChatMessage }
+  | { type: 'tool_execution_start'; toolCallId: string; toolName: string }
   | {
-      type: "tool_execution_end";
-      toolCallId: string;
-      toolName: string;
-      isError: boolean;
-    };
+      type: 'tool_execution_end'
+      toolCallId: string
+      toolName: string
+      isError: boolean
+    }
 
 export interface ChatTurnResult {
-  error?: string;
+  error?: string
 }
 
 export interface ChatSummary {
-  id: string;
-  title: string;
-  createdAt: string;
-  updatedAt: string;
+  id: string
+  title: string
+  createdAt: string
+  updatedAt: string
 }
 
-export type NavSection = "video" | "agent";
+export type NavSection = 'video' | 'agent'
 
 export interface User {
-  id: number;
-  username: string;
+  id: number
+  username: string
 }
 
 export interface VideoViewHistory {
-  collection: string;
-  path: string;
-  positionSec: number;
-  durationSec: number;
-  createdAt: string;
-  updatedAt: string;
-  resumeSec: number;
+  collection: string
+  path: string
+  positionSec: number
+  durationSec: number
+  createdAt: string
+  updatedAt: string
+  resumeSec: number
 }
 
 export interface ProgressReport {
-  collection: string;
-  path: string;
-  positionSec: number;
-  durationSec: number;
-  ended: boolean;
+  collection: string
+  path: string
+  positionSec: number
+  durationSec: number
+  ended: boolean
 }
