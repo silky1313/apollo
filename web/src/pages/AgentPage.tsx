@@ -1,11 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import {
-  createChat,
-  deleteChat,
-  fetchChat,
-  fetchChats,
-  sendChatMessage,
-} from '../api'
+import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
 import { AgentMessage } from '../components/AgentMessage'
 import { groupConversation } from '../components/agent-conversation'
 import { useChatStore } from '../store'
@@ -23,13 +17,7 @@ function selectChatUrl(id: string | null) {
   window.history.replaceState(null, '', url)
 }
 
-function MessageView({
-  message,
-  generating = false,
-}: {
-  message: ChatMessage
-  generating?: boolean
-}) {
+function MessageView({ message, generating = false }: { message: ChatMessage; generating?: boolean }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -72,24 +60,15 @@ export function AgentPage() {
       .then(async (list) => {
         if (cancelled || gen.current !== token) return
         if (listGen.current === listToken) setChats(list)
-        const id =
-          new URLSearchParams(window.location.search).get('chat') ||
-          useChatStore.getState().currentId ||
-          list[0]?.id
+        const id = new URLSearchParams(window.location.search).get('chat') || useChatStore.getState().currentId || list[0]?.id
         if (!id) return
         open(id, [])
         selectChatUrl(id)
         const history = await fetchChat(id)
-        if (
-          !cancelled &&
-          gen.current === token &&
-          useChatStore.getState().currentId === id
-        )
-          open(id, history)
+        if (!cancelled && gen.current === token && useChatStore.getState().currentId === id) open(id, history)
       })
       .catch((err: Error) => {
-        if (!cancelled && gen.current === token)
-          setError(err.message || '加载对话失败')
+        if (!cancelled && gen.current === token) setError(err.message || '加载对话失败')
       })
       .finally(() => {
         if (!cancelled && gen.current === token) setLoading(false)
@@ -114,11 +93,9 @@ export function AgentPage() {
     selectChatUrl(id)
     try {
       const history = await fetchChat(id)
-      if (gen.current === token && useChatStore.getState().currentId === id)
-        open(id, history)
+      if (gen.current === token && useChatStore.getState().currentId === id) open(id, history)
     } catch (err) {
-      if (gen.current === token)
-        setError((err as Error).message || '加载对话失败')
+      if (gen.current === token) setError((err as Error).message || '加载对话失败')
     } finally {
       if (gen.current === token) setLoading(false)
     }
@@ -142,16 +119,13 @@ export function AgentPage() {
     try {
       await deleteChat(id)
       if (listGen.current !== token) return
-      const list = useChatStore
-        .getState()
-        .chats.filter((chat) => chat.id !== id)
+      const list = useChatStore.getState().chats.filter((chat) => chat.id !== id)
       setChats(list)
       if (useChatStore.getState().currentId !== id) return
       if (list[0]) await openChat(list[0].id)
       else startNew()
     } catch (err) {
-      if (listGen.current === token)
-        setError((err as Error).message || '删除对话失败')
+      if (listGen.current === token) setError((err as Error).message || '删除对话失败')
     }
   }
 
@@ -166,8 +140,7 @@ export function AgentPage() {
     const controller = new AbortController()
     abortRef.current = controller
     let id = useChatStore.getState().currentId
-    const isCurrent = () =>
-      gen.current === my && useChatStore.getState().currentId === id
+    const isCurrent = () => gen.current === my && useChatStore.getState().currentId === id
     try {
       if (!id) {
         const created = await createChat()
@@ -175,16 +148,10 @@ export function AgentPage() {
         id = created.id
         open(id, [])
         selectChatUrl(id)
-        setChats([
-          { id, title: '', createdAt: '', updatedAt: '' },
-          ...useChatStore.getState().chats.filter((chat) => chat.id !== id),
-        ])
+        setChats([{ id, title: '', createdAt: '', updatedAt: '' }, ...useChatStore.getState().chats.filter((chat) => chat.id !== id)])
       }
       if (!isCurrent()) return
-      const parentId =
-        useChatStore
-          .getState()
-          .messages.findLast((message) => message.id !== null)?.id ?? null
+      const parentId = useChatStore.getState().messages.findLast((message) => message.id !== null)?.id ?? null
       addMessage({
         id: null,
         parentId,
@@ -206,14 +173,8 @@ export function AgentPage() {
     } catch (err) {
       if (!isCurrent()) return
       const reason = (err as Error).name === 'AbortError' ? 'aborted' : 'error'
-      const message =
-        reason === 'aborted'
-          ? '生成已中断'
-          : (err as Error).message || '发送失败'
-      open(
-        id,
-        failChatStream(useChatStore.getState().messages, reason, message),
-      )
+      const message = reason === 'aborted' ? '生成已中断' : (err as Error).message || '发送失败'
+      open(id, failChatStream(useChatStore.getState().messages, reason, message))
       setError(message)
     } finally {
       if (isCurrent() && id) {
@@ -280,16 +241,10 @@ export function AgentPage() {
         <h1 className="mb-4 text-2xl font-bold">AI 电影推荐</h1>
         {error && <p className="mb-3 text-sm text-red-500">{error}</p>}
         <div className="flex-1 space-y-4 overflow-y-auto pb-4">
-          {loading && (
-            <p className="text-sm text-[var(--text-secondary)]">
-              正在加载对话…
-            </p>
-          )}
+          {loading && <p className="text-sm text-[var(--text-secondary)]">正在加载对话…</p>}
           {!loading && messages.length === 0 && (
             <div className="flex h-full items-center justify-center">
-              <p className="text-[var(--text-secondary)]">
-                告诉我你的心情或偏好，我来推荐电影
-              </p>
+              <p className="text-[var(--text-secondary)]">告诉我你的心情或偏好，我来推荐电影</p>
             </div>
           )}
           {groups.map((group, index) => (
@@ -297,9 +252,7 @@ export function AgentPage() {
               key={
                 group.user?.id ??
                 group.items[0]?.id ??
-                (group.items[0]?.role === 'toolResult'
-                  ? group.items[0].toolCallId
-                  : undefined) ??
+                (group.items[0]?.role === 'toolResult' ? group.items[0].toolCallId : undefined) ??
                 `pending-${index}`
               }
               className="space-y-4"
@@ -307,12 +260,7 @@ export function AgentPage() {
               {group.user && <MessageView message={group.user} />}
               {group.items.map((message) => (
                 <MessageView
-                  key={
-                    message.id ??
-                    (message.role === 'toolResult'
-                      ? message.toolCallId
-                      : message.createdAt)
-                  }
+                  key={message.id ?? (message.role === 'toolResult' ? message.toolCallId : message.createdAt)}
                   message={message}
                   generating={group.generating}
                 />

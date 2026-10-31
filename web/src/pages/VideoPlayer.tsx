@@ -2,13 +2,7 @@ import { useEffect, useRef, useState, useCallback } from 'react'
 import videojs from 'video.js'
 import type Player from 'video.js/dist/types/player'
 import 'video.js/dist/video-js.css'
-import {
-  getStreamUrl,
-  getSubtitleUrl,
-  fetchFiles,
-  fetchVideoViewHistory,
-  reportProgress,
-} from '../api'
+import { getStreamUrl, getSubtitleUrl, fetchFiles, fetchVideoViewHistory, reportProgress } from '../api'
 import { formatClock, isSubtitle } from '../utils/format'
 import type { FileItem } from '../types'
 
@@ -78,18 +72,10 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
       if (!reportEnabled || player.isDisposed()) return
       const durationSec = player.duration() ?? NaN
       const positionSec = player.currentTime() ?? NaN
-      if (
-        !Number.isFinite(durationSec) ||
-        durationSec <= 0 ||
-        !Number.isFinite(positionSec)
-      )
-        return
+      if (!Number.isFinite(durationSec) || durationSec <= 0 || !Number.isFinite(positionSec)) return
       if (!ended && Math.abs(positionSec - lastReported) < 1) return
       lastReported = positionSec
-      reportProgress(
-        { collection, path, positionSec, durationSec, ended },
-        keepalive,
-      ).catch(() => {})
+      reportProgress({ collection, path, positionSec, durationSec, ended }, keepalive).catch(() => {})
     }
 
     const applySeek = () => {
@@ -162,8 +148,7 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
     setSubtitleOffset(newOffset)
 
     if (playerRef.current) {
-      const tracks =
-        playerRef.current.remoteTextTracks() as unknown as TextTrack[]
+      const tracks = playerRef.current.remoteTextTracks() as unknown as TextTrack[]
       for (const track of tracks) {
         if (track.kind === 'subtitles' && track.cues) {
           for (let j = 0; j < track.cues.length; j++) {
@@ -193,9 +178,7 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
       const tracks = playerRef.current.remoteTextTracks()
       while (tracks.length > 0) {
         const first = (tracks as unknown as TextTrack[])[0]
-        playerRef.current.removeRemoteTextTrack(
-          first as unknown as HTMLTrackElement,
-        )
+        playerRef.current.removeRemoteTextTrack(first as unknown as HTMLTrackElement)
       }
 
       playerRef.current.addRemoteTextTrack(
@@ -214,10 +197,7 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
   }
 
   return (
-    <div
-      className="relative h-full w-full bg-black"
-      onMouseMove={handleMouseMove}
-    >
+    <div className="relative h-full w-full bg-black" onMouseMove={handleMouseMove}>
       <div ref={videoRef} className="h-full w-full" />
 
       {/* Top bar */}
@@ -232,18 +212,13 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
         >
           ← 返回
         </button>
-        <span className="truncate text-sm text-white/60">
-          {path.split('/').pop()}
-        </span>
+        <span className="truncate text-sm text-white/60">{path.split('/').pop()}</span>
       </div>
 
       {resumedAt !== null && (
         <div className="absolute bottom-20 left-4 z-10 flex items-center gap-3 rounded-lg bg-black/70 px-3 py-2 text-xs text-white/90 backdrop-blur-sm">
           <span>已从 {formatClock(resumedAt)} 继续播放</span>
-          <button
-            onClick={restartFromBeginning}
-            className="text-[var(--accent)] hover:underline"
-          >
+          <button onClick={restartFromBeginning} className="text-[var(--accent)] hover:underline">
             从头播放
           </button>
         </div>
@@ -285,17 +260,12 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
           <div className="w-96 rounded-xl border border-black/10 bg-[var(--bg-secondary)] p-4 shadow-2xl">
             <div className="mb-3 flex items-center justify-between">
               <h3 className="font-medium">选择字幕文件</h3>
-              <button
-                onClick={() => setShowSubPicker(false)}
-                className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
-              >
+              <button onClick={() => setShowSubPicker(false)} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
                 ✕
               </button>
             </div>
             {subtitleFiles.length === 0 ? (
-              <p className="py-4 text-center text-sm text-[var(--text-secondary)]">
-                未找到字幕文件
-              </p>
+              <p className="py-4 text-center text-sm text-[var(--text-secondary)]">未找到字幕文件</p>
             ) : (
               <div className="max-h-64 space-y-1 overflow-y-auto">
                 {subtitleFiles.map((f) => (

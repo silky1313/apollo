@@ -15,11 +15,7 @@ const COLORS = [
 
 export function CollectionGrid({ items, onClick }: CollectionGridProps) {
   if (items.length === 0) {
-    return (
-      <div className="py-16 text-center text-[var(--text-secondary)]">
-        暂无集合
-      </div>
-    )
+    return <div className="py-16 text-center text-[var(--text-secondary)]">暂无集合</div>
   }
 
   return (
@@ -30,17 +26,11 @@ export function CollectionGrid({ items, onClick }: CollectionGridProps) {
           onClick={() => onClick(item.name)}
           className="group flex flex-col overflow-hidden rounded-2xl border border-black/5 bg-[var(--bg-secondary)] transition-all hover:shadow-lg hover:-translate-y-0.5"
         >
-          <div
-            className={`flex h-28 items-center justify-center bg-gradient-to-br ${COLORS[idx % COLORS.length]}`}
-          >
-            <span className="text-4xl opacity-90 transition-transform group-hover:scale-110">
-              🎬
-            </span>
+          <div className={`flex h-28 items-center justify-center bg-gradient-to-br ${COLORS[idx % COLORS.length]}`}>
+            <span className="text-4xl opacity-90 transition-transform group-hover:scale-110">🎬</span>
           </div>
           <div className="px-4 py-3">
-            <span className="text-sm font-medium text-[var(--text-primary)]">
-              {item.name}
-            </span>
+            <span className="text-sm font-medium text-[var(--text-primary)]">{item.name}</span>
           </div>
         </button>
       ))}

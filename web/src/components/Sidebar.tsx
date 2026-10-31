@@ -56,16 +56,11 @@ export function Sidebar({ onNavigate }: SidebarProps) {
           <span className="truncate" title={user?.username}>
             👤 {user?.username}
           </span>
-          <button
-            onClick={handleLogout}
-            className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]"
-          >
+          <button onClick={handleLogout} className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]">
             退出
           </button>
         </div>
-        <div className="text-xs text-[var(--text-secondary)]">
-          Apollo &middot; 个人电影库
-        </div>
+        <div className="text-xs text-[var(--text-secondary)]">Apollo &middot; 个人电影库</div>
       </div>
     </aside>
   )

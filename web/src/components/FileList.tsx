@@ -39,12 +39,8 @@ export function FileList({ files, onClick }: FileListProps) {
                   <span className="truncate text-sm">{file.name}</span>
                 </div>
               </td>
-              <td className="px-4 py-3 text-sm text-[var(--text-secondary)]">
-                {file.isDir ? '-' : formatSize(file.size)}
-              </td>
-              <td className="px-4 py-3 text-sm text-[var(--text-secondary)]">
-                {formatDate(file.modified)}
-              </td>
+              <td className="px-4 py-3 text-sm text-[var(--text-secondary)]">{file.isDir ? '-' : formatSize(file.size)}</td>
+              <td className="px-4 py-3 text-sm text-[var(--text-secondary)]">{formatDate(file.modified)}</td>
             </tr>
           ))}
         </tbody>

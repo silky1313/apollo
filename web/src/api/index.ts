@@ -41,11 +41,7 @@ async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
   return new ApiError(res.status, body?.error || fallback)
 }
 
-async function postAuth(
-  path: string,
-  username: string,
-  password: string,
-): Promise<User> {
+async function postAuth(path: string, username: string, password: string): Promise<User> {
   const res = await fetch(path, {
     method: 'POST',
     headers: headers({ 'Content-Type': 'application/json' }),
@@ -81,10 +77,7 @@ export async function fetchCollections(): Promise<Collection[]> {
   return data ?? []
 }
 
-export async function fetchFiles(
-  collection: string,
-  path = '',
-): Promise<FileItem[]> {
+export async function fetchFiles(collection: string, path = ''): Promise<FileItem[]> {
   const params = new URLSearchParams({ collection })
   if (path) params.set('path', path)
   const res = await request(`/api/videos?${params}`)
@@ -93,10 +86,7 @@ export async function fetchFiles(
   return data ?? []
 }
 
-export async function fetchVideoViewHistory(
-  collection: string,
-  path: string,
-): Promise<VideoViewHistory | null> {
+export async function fetchVideoViewHistory(collection: string, path: string): Promise<VideoViewHistory | null> {
   const params = new URLSearchParams({ collection, path })
   const res = await request(`/api/videos/view_history?${params}`)
   if (res.status === 404) return null
@@ -105,10 +95,7 @@ export async function fetchVideoViewHistory(
 }
 
 // keepalive 让关页面、切走时发出的最后一次进度也能送达。
-export async function reportProgress(
-  report: ProgressReport,
-  keepalive = false,
-): Promise<void> {
+export async function reportProgress(report: ProgressReport, keepalive = false): Promise<void> {
   const res = await request('/api/videos/view_history', {
     method: 'PUT',
     headers: { 'Content-Type': 'application/json' },
@@ -166,8 +153,7 @@ function isDisplayMessage(value: unknown): value is ChatMessage {
     (message.parentId === null || typeof message.parentId === 'string') &&
     typeof message.createdAt === 'string'
   if (!identity) return false
-  if (message.role === 'user' || message.role === 'assistant')
-    return typeof message.content === 'string'
+  if (message.role === 'user' || message.role === 'assistant') return typeof message.content === 'string'
   return (
     message.role === 'toolResult' &&
     typeof message.toolCallId === 'string' &&
@@ -176,22 +162,14 @@ function isDisplayMessage(value: unknown): value is ChatMessage {
   )
 }
 
-function readStreamEvent(
-  parsed: Record<string, unknown>,
-): ChatStreamEvent | undefined {
+function readStreamEvent(parsed: Record<string, unknown>): ChatStreamEvent | undefined {
   if (
-    (parsed.type === 'message_start' ||
-      parsed.type === 'message_update' ||
-      parsed.type === 'message_end') &&
+    (parsed.type === 'message_start' || parsed.type === 'message_update' || parsed.type === 'message_end') &&
     isDisplayMessage(parsed.message)
   ) {
     return { type: parsed.type, message: parsed.message }
   }
-  if (
-    parsed.type === 'tool_execution_start' &&
-    typeof parsed.toolCallId === 'string' &&
-    typeof parsed.toolName === 'string'
-  ) {
+  if (parsed.type === 'tool_execution_start' && typeof parsed.toolCallId === 'string' && typeof parsed.toolName === 'string') {
     return {
       type: 'tool_execution_start',
       toolCallId: parsed.toolCallId,
@@ -239,9 +217,7 @@ export async function sendChatMessage(
   try {
     while (true) {
       const { done, value } = await reader.read()
-      buffer += done
-        ? decoder.decode()
-        : decoder.decode(value, { stream: true })
+      buffer += done ? decoder.decode() : decoder.decode(value, { stream: true })
       const lines = buffer.split('\n')
       buffer = done ? '' : lines.pop() || ''
 

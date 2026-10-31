@@ -7,16 +7,11 @@ export interface ConversationGroup {
   generating: boolean
 }
 
-function isAssistant(
-  message: ChatMessage,
-): message is Extract<ChatMessage, { role: 'assistant' }> {
+function isAssistant(message: ChatMessage): message is Extract<ChatMessage, { role: 'assistant' }> {
   return message.role === 'assistant'
 }
 
-function nearestUser(
-  message: ChatMessage,
-  byId: Map<string, ChatMessage>,
-): ChatMessage | undefined {
+function nearestUser(message: ChatMessage, byId: Map<string, ChatMessage>): ChatMessage | undefined {
   const seen = new Set<string>()
   let current: ChatMessage | undefined = message
   while (current?.parentId) {
@@ -30,10 +25,7 @@ function nearestUser(
   return undefined
 }
 
-export function groupConversation(
-  messages: ChatMessage[],
-  generating = false,
-): ConversationGroup[] {
+export function groupConversation(messages: ChatMessage[], generating = false): ConversationGroup[] {
   const byId = new Map<string, ChatMessage>()
   for (const message of messages) {
     if (message.id) byId.set(message.id, message)
@@ -55,11 +47,7 @@ export function groupConversation(
       continue
     }
     const owner = message.parentId ? nearestUser(message, byId) : undefined
-    const group = owner
-      ? groups.findLast((candidate) => owners.get(candidate) === owner)
-      : message.id === null
-        ? groups.at(-1)
-        : undefined
+    const group = owner ? groups.findLast((candidate) => owners.get(candidate) === owner) : message.id === null ? groups.at(-1) : undefined
     if (group) group.items.push(message)
     else {
       const branch: ConversationGroup = {
@@ -80,16 +68,12 @@ export function groupConversation(
   return groups
 }
 
-export function assistantStatus(
-  message: ChatMessage,
-  generating = false,
-): string | null {
+export function assistantStatus(message: ChatMessage, generating = false): string | null {
   if (message.role !== 'assistant') return null
   if (message.stopReason === 'error') return message.errorMessage || '生成失败'
   if (message.stopReason === 'aborted') return '生成已中断'
   if (message.stopReason === 'length') return '达到生成长度限制，回答未完成'
   if (generating && !message.stopReason && !message.content) return '正在生成…'
-  if (!generating && !message.stopReason && !message.content)
-    return '未完成的回复'
+  if (!generating && !message.stopReason && !message.content) return '未完成的回复'
   return null
 }

@@ -20,9 +20,7 @@ export function LoginPage() {
     setError('')
     setSubmitting(true)
     try {
-      const user = isLogin
-        ? await login(username, password)
-        : await register(username, password)
+      const user = isLogin ? await login(username, password) : await register(username, password)
       signedIn(user)
     } catch (err) {
       setError((err as Error).message || '请求失败')
@@ -38,10 +36,7 @@ export function LoginPage() {
 
   return (
     <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-primary)]">
-      <form
-        onSubmit={handleSubmit}
-        className="w-80 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] p-6 shadow-sm"
-      >
+      <form onSubmit={handleSubmit} className="w-80 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] p-6 shadow-sm">
         <div className="mb-6 flex items-center gap-2">
           <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#60a5fa] text-sm font-bold text-white">
             A
@@ -49,14 +44,10 @@ export function LoginPage() {
           <span className="text-lg font-semibold tracking-wide">Apollo</span>
         </div>
 
-        <h1 className="mb-4 text-base font-medium">
-          {isLogin ? '登录' : '注册'}
-        </h1>
+        <h1 className="mb-4 text-base font-medium">{isLogin ? '登录' : '注册'}</h1>
 
         <label className="mb-3 block">
-          <span className="mb-1 block text-xs text-[var(--text-secondary)]">
-            用户名
-          </span>
+          <span className="mb-1 block text-xs text-[var(--text-secondary)]">用户名</span>
           <input
             value={username}
             onChange={(e) => setUsername(e.target.value)}
@@ -68,9 +59,7 @@ export function LoginPage() {
         </label>
 
         <label className="mb-4 block">
-          <span className="mb-1 block text-xs text-[var(--text-secondary)]">
-            密码
-          </span>
+          <span className="mb-1 block text-xs text-[var(--text-secondary)]">密码</span>
           <input
             type="password"
             value={password}
@@ -81,17 +70,9 @@ export function LoginPage() {
           />
         </label>
 
-        {!isLogin && (
-          <p className="mb-3 text-xs text-[var(--text-secondary)]">
-            用户名 2 到 32 位字母、数字或下划线；密码至少 8 位。
-          </p>
-        )}
+        {!isLogin && <p className="mb-3 text-xs text-[var(--text-secondary)]">用户名 2 到 32 位字母、数字或下划线；密码至少 8 位。</p>}
 
-        {error && (
-          <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-500">
-            {error}
-          </div>
-        )}
+        {error && <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-500">{error}</div>}
 
         <button
           type="submit"

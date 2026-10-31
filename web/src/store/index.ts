@@ -1,11 +1,5 @@
 import { create } from 'zustand'
-import type {
-  ChatMessage,
-  ChatStreamEvent,
-  ChatSummary,
-  NavSection,
-  User,
-} from '../types'
+import type { ChatMessage, ChatStreamEvent, ChatSummary, NavSection, User } from '../types'
 import { applyChatStreamEvent } from './chat-stream'
 
 interface ChatState {
@@ -26,8 +20,7 @@ export const useChatStore = create<ChatState>((set, get) => ({
   setChats: (chats) => set({ chats }),
   open: (id, messages) => set({ currentId: id, messages }),
   addMessage: (msg) => set({ messages: [...get().messages, msg] }),
-  applyStreamEvent: (event) =>
-    set((state) => ({ messages: applyChatStreamEvent(state.messages, event) })),
+  applyStreamEvent: (event) => set((state) => ({ messages: applyChatStreamEvent(state.messages, event) })),
   reset: () => set({ chats: [], currentId: null, messages: [] }),
 }))
 
