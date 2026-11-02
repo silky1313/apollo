@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
 import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
 import { AgentMessage } from '../components/AgentMessage'
-import { groupConversation } from '../components/agent-conversation'
 import { useChatStore } from '../store'
 import { failChatStream } from '../store/chat-stream'
-import type { ChatMessage, ChatSummary } from '../types'
+import type { ChatMessage, ChatSummary, UserMessage } from '../types'
 
 function chatTitle(chat: ChatSummary): string {
   return chat.title || '新对话'
@@ -15,6 +14,69 @@ function selectChatUrl(id: string | null) {
   if (id) url.searchParams.set('chat', id)
   else url.searchParams.delete('chat')
   window.history.replaceState(null, '', url)
+}
+
+interface ConversationGroup {
+  user?: UserMessage
+  items: ChatMessage[]
+  generating: boolean
+}
+
+function nearestUser(message: ChatMessage, byId: Map<string, ChatMessage>): UserMessage | undefined {
+  const seen = new Set<string>()
+  let current: ChatMessage | undefined = message
+  while (current?.parentId) {
+    if (seen.has(current.parentId)) return undefined
+    seen.add(current.parentId)
+    const parent = byId.get(current.parentId)
+    if (!parent) return undefined
+    if (parent.role === 'user') return parent
+    current = parent
+  }
+  return undefined
+}
+
+function groupConversation(messages: ChatMessage[], generating = false): ConversationGroup[] {
+  const byId = new Map<string, ChatMessage>()
+  for (const message of messages) {
+    if (message.id) byId.set(message.id, message)
+  }
+
+  const groups: ConversationGroup[] = []
+  const owners = new Map<ConversationGroup, UserMessage | undefined>()
+  const activeUser = messages.findLast((message): message is UserMessage => message.role === 'user')
+
+  for (const message of messages) {
+    if (message.role === 'user') {
+      const group: ConversationGroup = { user: message, items: [], generating: false }
+      groups.push(group)
+      owners.set(group, message)
+      continue
+    }
+
+    const owner = message.parentId ? nearestUser(message, byId) : undefined
+    let group: ConversationGroup | undefined
+    if (owner) group = groups.findLast((candidate) => owners.get(candidate) === owner)
+    else if (message.id === null) group = groups.at(-1)
+
+    if (group) {
+      group.items.push(message)
+      continue
+    }
+
+    const branch: ConversationGroup = { items: [message], generating: false }
+    groups.push(branch)
+    owners.set(branch, owner)
+  }
+
+  for (const group of groups) {
+    group.generating = generating && owners.get(group) === activeUser
+  }
+  return groups
+}
+
+function errorMessage(error: unknown, fallback: string): string {
+  return error instanceof Error && error.message ? error.message : fallback
 }
 
 function MessageView({ message, generating = false }: { message: ChatMessage; generating?: boolean }) {
@@ -85,7 +147,9 @@ export function AgentPage() {
 
   // 打开对话
   const openChat = async (id: string) => {
+    // 如果已经是当前对话，并且没有加载中，直接返回
     if (id === useChatStore.getState().currentId && !loading) return
+
     const token = ++gen.current
     listGen.current += 1
     abortRef.current?.abort()
@@ -98,7 +162,7 @@ export function AgentPage() {
       const history = await fetchChat(id)
       if (gen.current === token && useChatStore.getState().currentId === id) open(id, history)
     } catch (err) {
-      if (gen.current === token) setError((err as Error).message || '加载对话失败')
+      if (gen.current === token) setError(errorMessage(err, '加载对话失败'))
     } finally {
       if (gen.current === token) setLoading(false)
     }
@@ -128,7 +192,7 @@ export function AgentPage() {
       if (list[0]) await openChat(list[0].id)
       else startNew()
     } catch (err) {
-      if (listGen.current === token) setError((err as Error).message || '删除对话失败')
+      if (listGen.current === token) setError(errorMessage(err, '删除对话失败'))
     }
   }
 
@@ -151,6 +215,7 @@ export function AgentPage() {
         id = created.id
         open(id, [])
         selectChatUrl(id)
+        // 将新chat放到chats的顶部
         setChats([{ id, title: '', createdAt: '', updatedAt: '' }, ...useChatStore.getState().chats.filter((chat) => chat.id !== id)])
       }
       if (!isCurrent()) return
@@ -175,8 +240,8 @@ export function AgentPage() {
       if (isCurrent() && result.error) throw new Error(result.error)
     } catch (err) {
       if (!isCurrent()) return
-      const reason = (err as Error).name === 'AbortError' ? 'aborted' : 'error'
-      const message = reason === 'aborted' ? '生成已中断' : (err as Error).message || '发送失败'
+      const reason = err instanceof Error && err.name === 'AbortError' ? 'aborted' : 'error'
+      const message = reason === 'aborted' ? '生成已中断' : errorMessage(err, '发送失败')
       open(id, failChatStream(useChatStore.getState().messages, reason, message))
       setError(message)
     } finally {

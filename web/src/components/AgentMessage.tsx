@@ -1,7 +1,6 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { ChatMessage, ToolResultMessage } from '../types'
-import { assistantStatus } from './agent-conversation'
 
 const toolLabels: Record<string, string> = {
   get_watch_history: '观影记录',
@@ -72,6 +71,16 @@ function AssistantMarkdown({ content }: { content: string }) {
       </ReactMarkdown>
     </div>
   )
+}
+
+function assistantStatus(message: ChatMessage, generating = false): string | null {
+  if (message.role !== 'assistant') return null
+  if (message.stopReason === 'error') return message.errorMessage || '生成失败'
+  if (message.stopReason === 'aborted') return '生成已中断'
+  if (message.stopReason === 'length') return '达到生成长度限制，回答未完成'
+  if (generating && !message.stopReason && !message.content) return '正在生成…'
+  if (!generating && !message.stopReason && !message.content) return '未完成的回复'
+  return null
 }
 
 export function AgentMessage({ message, generating = false }: { message: ChatMessage; generating?: boolean }) {
