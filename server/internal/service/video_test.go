@@ -91,6 +91,28 @@ func TestFindVideosMissingRoot(t *testing.T) {
 	}
 }
 
+func TestListFilesUsesSymlinkTargetSize(t *testing.T) {
+	dir := t.TempDir()
+	writeFile(t, filepath.Join(dir, "target.mp4"), "target content")
+	if err := os.Symlink("target.mp4", filepath.Join(dir, "alias.mp4")); err != nil {
+		t.Fatal(err)
+	}
+
+	files, err := listFiles(dir, "", kindVideo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range files {
+		if file.Name == "alias.mp4" {
+			if file.Size != int64(len("target content")) {
+				t.Fatalf("alias size = %d", file.Size)
+			}
+			return
+		}
+	}
+	t.Fatalf("alias not found: %+v", files)
+}
+
 func writeFile(t *testing.T, path, body string) {
 	t.Helper()
 	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {

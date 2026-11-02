@@ -5,3 +5,5 @@
       所以最好整两张表，每次启动的时候都需要看是否需要更新collection表和video_view_history表
 - [ ] 优化前端 tool 调用使用的icon
 - [ ] 前端当前是单页应该，应该有办法修改成某种高级应用？
+- [ ] 当前计算续播位置有点鸡肋，positionSec完全可以替代resumeSec
+- [ ] 感觉这个方法`export function applyChatStreamEvent(messages: ChatMessage[], event: ChatStreamEvent): ChatMessage[]`可以高强度优化

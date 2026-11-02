@@ -254,6 +254,12 @@ func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.FileInfo, erro
 		if !matchesKind(name, fileType) {
 			continue
 		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			info, err = os.Stat(filepath.Join(targetDir, name))
+			if err != nil || !info.Mode().IsRegular() {
+				continue
+			}
+		}
 		files = append(files, dto.FileInfo{
 			Name:     name,
 			Size:     info.Size(),

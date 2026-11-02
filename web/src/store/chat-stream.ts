@@ -17,7 +17,9 @@ export function applyChatStreamEvent(messages: ChatMessage[], event: ChatStreamE
     if (incoming.role !== 'assistant') return messages
     const index = messages.findLastIndex((message) => message.role === 'assistant' && message.id === null)
     if (event.type === 'message_start') {
+      // 之前已经有流式消息了，不需要处理
       if (index !== -1) return messages
+      // 之前没有流式消息，直接添加
       return [...messages, incoming]
     }
     if (index === -1) return [...messages, incoming]

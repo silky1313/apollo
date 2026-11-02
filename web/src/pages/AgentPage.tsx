@@ -48,10 +48,12 @@ export function AgentPage() {
   const gen = useRef(0)
   const listGen = useRef(0)
 
+  // 滚动到消息底部，平滑滚动？
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
   }, [messages])
 
+  // 初始化加载
   useEffect(() => {
     const token = ++gen.current
     const listToken = ++listGen.current
@@ -81,6 +83,7 @@ export function AgentPage() {
     }
   }, [open, setChats])
 
+  // 打开对话
   const openChat = async (id: string) => {
     if (id === useChatStore.getState().currentId && !loading) return
     const token = ++gen.current

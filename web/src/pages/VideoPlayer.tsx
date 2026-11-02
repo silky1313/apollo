@@ -16,7 +16,9 @@ interface VideoPlayerProps {
 }
 
 export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
+  // 视频容器
   const videoRef = useRef<HTMLDivElement>(null)
+  // 播放器容器
   const playerRef = useRef<Player | null>(null)
   const [subtitleOffset, setSubtitleOffset] = useState(0)
   const [showSubPicker, setShowSubPicker] = useState(false)
@@ -43,34 +45,19 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
 
     playerRef.current = player
 
-    // Try loading default subtitle
-    const subUrl = getSubtitleUrl(collection, path)
-    fetch(subUrl, { method: 'HEAD' })
-      .then((res) => {
-        if (res.ok) {
-          player.addRemoteTextTrack(
-            {
-              kind: 'subtitles',
-              src: subUrl,
-              srclang: 'zh',
-              label: '默认字幕',
-              default: true,
-            },
-            false,
-          )
-        }
-      })
-      .catch(() => {})
-
     let disposed = false
     // 续播位置生效之前不上报，避免片头的 0 秒覆盖掉上次的位置。
     let reportEnabled = false
+    // 续播位置
     let pendingSeek: number | null = null
+    // 上次上报位置
     let lastReported = -1
 
     const report = ({ ended = false, keepalive = false } = {}) => {
       if (!reportEnabled || player.isDisposed()) return
+      // 获取视频时长
       const durationSec = player.duration() ?? NaN
+      // 获取当前播放位置
       const positionSec = player.currentTime() ?? NaN
       if (!Number.isFinite(durationSec) || durationSec <= 0 || !Number.isFinite(positionSec)) return
       if (!ended && Math.abs(positionSec - lastReported) < 1) return
@@ -126,23 +113,27 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
     }
   }, [collection, path])
 
+  // 续播位置提示消失
   useEffect(() => {
     if (resumedAt === null) return
     const t = setTimeout(() => setResumedAt(null), RESUME_NOTICE_MS)
     return () => clearTimeout(t)
   }, [resumedAt])
 
+  // 从头播放
   const restartFromBeginning = () => {
     playerRef.current?.currentTime(0)
     setResumedAt(null)
   }
 
+  // 鼠标移动时显示控制栏
   const handleMouseMove = useCallback(() => {
     setShowControls(true)
     if (controlsTimer.current) clearTimeout(controlsTimer.current)
     controlsTimer.current = setTimeout(() => setShowControls(false), 3000)
   }, [])
 
+  // 调整字幕偏移
   const adjustOffset = (delta: number) => {
     const newOffset = subtitleOffset + delta
     setSubtitleOffset(newOffset)
@@ -161,6 +152,7 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
     }
   }
 
+  // 加载字幕选择器
   const loadSubtitlePicker = async () => {
     try {
       const dir = path.split('/').slice(0, -1).join('/')
@@ -172,6 +164,7 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
     setShowSubPicker(true)
   }
 
+  // 加载字幕
   const loadSubtitle = (subPath: string) => {
     if (playerRef.current) {
       // Remove existing tracks

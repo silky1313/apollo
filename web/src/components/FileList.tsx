@@ -2,8 +2,8 @@ import type { FileItem } from '../types'
 import { formatSize, formatDate, isVideo, isSubtitle } from '../utils/format'
 
 interface FileListProps {
-  files: FileItem[]
-  onClick: (file: FileItem) => void
+  files: FileItem[] // 当前目录的files
+  onClick: (file: FileItem) => void // 点击文件的回调
 }
 
 export function FileList({ files, onClick }: FileListProps) {

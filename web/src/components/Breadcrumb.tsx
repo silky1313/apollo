@@ -7,6 +7,7 @@ export function Breadcrumb({ path, onNavigate }: BreadcrumbProps) {
   const parts = path.split('/').filter(Boolean)
   if (parts.length === 0) return null
 
+  // label是value，i是index
   const crumbs = parts.map((label, i) => ({
     label,
     path: parts.slice(0, i + 1).join('/'),
