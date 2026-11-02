@@ -3,10 +3,14 @@
 	"compilerOptions": {
 		"noEmit": true,
 		"paths": {
-			"@apollo/agent": ["./packages/agent/src/index.ts"],
+			"@apollo/agent": ["../library/node/packages/agent/src/index.ts"],
 			"@apollo/telemetry": ["./packages/telemetry/src/index.ts"]
 		}
 	},
-	"include": ["packages/*/src/**/*.ts", "packages/*/test/**/*.ts"],
+	"include": [
+		"packages/*/src/**/*.ts",
+		"packages/*/test/**/*.ts",
+		"../library/node/packages/agent/src/**/*.ts"
+	],
 	"exclude": ["**/dist/**"]
 }

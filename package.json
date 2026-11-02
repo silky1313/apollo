@@ -14,6 +14,7 @@
     "build": "npm run build:agent && npm run build --workspace=apollo-web",
     "check": "npm run check --workspace=apollo-agent && npm run build --workspace=@apollo/chat-protocol && npm run build --workspace=apollo-web",
     "test": "npm run test --workspace=@apollo/server && npm run test --workspace=apollo-web",
+    "image:prepare": "bash scripts/stage-images.sh",
     "lint": "npm run lint --workspace=apollo-agent"
   },
   "dependencies": {

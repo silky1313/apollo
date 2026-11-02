@@ -10,6 +10,7 @@ agent/dist/
 agent/node_modules/
 agent/packages/*/dist/
 library/node/packages/*/dist/
+out/
 
 # IDE
 .idea/

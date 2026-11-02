@@ -20,7 +20,7 @@ Apollo 是一个自托管的本地影视库，支持浏览和播放本地视频�
 - Docker Compose v2
 - Make（可选）
 
-本地开发还需要 Go 1.24 和 Node.js 22。
+构建 Web 和 Agent 镜像需要 Node.js 22。本地开发 Go 服务还需要 Go 1.24。
 
 ### 2. 配置媒体目录
 
@@ -54,6 +54,7 @@ make up
 没有 Make 时执行：
 
 ```bash
+npm run image:prepare
 docker compose --env-file .env --env-file .env.local up --build
 ```
 
@@ -83,9 +84,9 @@ make e2e-dev       # 重建测试环境并执行 E2E
 
 ```text
 apollo/
-├── agent/          # TypeScript Agent、对话服务与工具
+├── agent/          # Agent 对话服务与工具
 ├── infra/          # MySQL 迁移和 Nginx 配置
-├── library/        # Node 共享协议包
+├── library/        # Agent loop 与聊天协议
 ├── locales/        # 中英文服务端文案
 ├── server/         # Go API、认证、媒体和观看记录
 ├── test/           # E2E 测试与固定数据
