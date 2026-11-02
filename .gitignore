@@ -2,12 +2,14 @@
 .env.local
 
 # 构建产物
+node_modules/
 server/apollo-server
 web/dist/
 web/node_modules/
 agent/dist/
 agent/node_modules/
 agent/packages/*/dist/
+library/node/packages/*/dist/
 
 # IDE
 .idea/

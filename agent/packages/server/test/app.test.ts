@@ -3,6 +3,7 @@ import type { AddressInfo } from "node:net";
 import test from "node:test";
 
 import type { AgentMessage } from "@apollo/agent";
+import type { ChatEvent } from "@apollo/chat-protocol";
 import express from "express";
 
 import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";
@@ -10,7 +11,6 @@ import type { Chat, ChatRepository } from "../src/dao/chat.ts";
 import { ChatHandler, encodeSSE } from "../src/handler/chat.ts";
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts";
 import { AgentJobManager } from "../src/harness/agent-job-manager.ts";
-import type { ChatEvent } from "../src/harness/types.ts";
 import type { AuthService } from "../src/service/auth.ts";
 import { ChatService } from "../src/service/chat.ts";
 import { chatRouter } from "../src/server/router.ts";
@@ -60,66 +60,66 @@ class FakeMessages implements ChatMessageRepository {
 		return this.rows;
 	}
 
-	async append(): Promise<string> {
+	async append(): Promise<never> {
 		throw new Error("not used");
 	}
 }
 
+const sendUser = { role: "user", content: "推荐一部电影", timestamp: 1 } satisfies AgentMessage;
+const sendAssistant = {
+	role: "assistant",
+	content: [{ type: "text", text: "推荐内容" }],
+	stopReason: "stop",
+	timestamp: 2,
+} as AgentMessage;
+const sendToolResult = {
+	role: "toolResult",
+	toolCallId: "call-1",
+	toolName: "search_videos",
+	content: [],
+	isError: false,
+	timestamp: 3,
+} satisfies AgentMessage;
 const sendEvents: ChatEvent[] = [
+	{ type: "agent_start" },
 	{
 		type: "message_end",
-		message: {
-			id: "1",
-			parentId: null,
-			role: "user",
-			content: "推荐一部电影",
-			createdAt: "2026-01-01T00:00:00.000Z",
-		},
+		message: sendUser,
+		id: "1",
+		parentId: null,
+		createdAt: "2026-01-01T00:00:00.000Z",
 	},
-	{
-		type: "message_start",
-		message: {
-			id: null,
-			parentId: "1",
-			role: "assistant",
-			content: "",
-			createdAt: "2026-01-01T00:00:01.000Z",
-		},
-	},
-	{
-		type: "message_update",
-		message: {
-			id: null,
-			parentId: "1",
-			role: "assistant",
-			content: "推荐内容",
-			createdAt: "2026-01-01T00:00:01.000Z",
-		},
-	},
-	{ type: "tool_execution_start", toolCallId: "call-1", toolName: "search_videos" },
+	{ type: "message_start", message: sendAssistant },
 	{
 		type: "message_end",
-		message: {
-			id: "2",
-			parentId: "1",
-			role: "assistant",
-			content: "推荐内容",
-			createdAt: "2026-01-01T00:00:01.000Z",
-			stopReason: "stop",
-		},
+		message: sendAssistant,
+		id: "2",
+		parentId: "1",
+		createdAt: "2026-01-01T00:00:01.000Z",
+	},
+	{ type: "tool_execution_start", toolCallId: "call-1", toolName: "search_videos", args: {} },
+	{
+		type: "tool_execution_update",
+		toolCallId: "call-1",
+		toolName: "search_videos",
+		args: {},
+		partialResult: { content: [], details: undefined },
+	},
+	{
+		type: "tool_execution_end",
+		toolCallId: "call-1",
+		toolName: "search_videos",
+		result: { content: [], details: undefined },
+		isError: false,
 	},
 	{
 		type: "message_end",
-		message: {
-			id: "3",
-			parentId: "2",
-			role: "toolResult",
-			createdAt: "2026-01-01T00:00:02.000Z",
-			toolCallId: "call-1",
-			toolName: "search_videos",
-			isError: false,
-		},
+		message: sendToolResult,
+		id: "3",
+		parentId: "2",
+		createdAt: "2026-01-01T00:00:02.000Z",
 	},
+	{ type: "agent_end", messages: [sendUser, sendAssistant, sendToolResult] },
 ];
 
 class FakeJobs extends AgentJobManager {
@@ -247,40 +247,15 @@ test("chat API creates, reads and sends with the authenticated user", async () =
 			},
 		];
 		response = await f.request(`/api/agent/chats/${chatId}`);
-		assert.deepEqual(await response.json(), [
-			{
-				id: "1",
-				parentId: null,
-				role: "user",
-				content: "你好",
-				createdAt: "2026-01-01T00:00:00.000Z",
-			},
-			{
-				id: "2",
-				parentId: "1",
-				role: "assistant",
-				content: "",
-				createdAt: "2026-01-01T00:00:01.000Z",
-				stopReason: "toolUse",
-			},
-			{
-				id: "3",
-				parentId: "2",
-				role: "toolResult",
-				createdAt: "2026-01-01T00:00:02.000Z",
-				toolCallId: "call-1",
-				toolName: "search_videos",
-				isError: true,
-			},
-			{
-				id: "4",
-				parentId: "3",
-				role: "assistant",
-				content: "推荐内容",
-				createdAt: "2026-01-01T00:00:03.000Z",
-				stopReason: "stop",
-			},
-		]);
+		assert.deepEqual(
+			await response.json(),
+			f.messages.rows.map((message) => ({
+				id: message.id,
+				parentId: message.parentId,
+				createdAt: message.createdAt.toISOString(),
+				message: message.payload,
+			})),
+		);
 
 		response = await f.request(`/api/agent/chats/${chatId}/messages`, {
 			method: "POST",
@@ -361,23 +336,27 @@ test("delete releases the closing gate when the chat is missing", async () => {
 test("SSE writes each agent event as one data frame", () => {
 	const start = {
 		type: "message_start",
-		message: {
-			id: null,
-			parentId: "1",
-			role: "assistant",
-			content: "",
-			createdAt: "2026-01-01T00:00:00.000Z",
-		},
+		message: sendAssistant,
 	} as const;
 	assert.equal(encodeSSE(start), `data: ${JSON.stringify(start)}\n\n`);
+	const end: ChatEvent = {
+		type: "tool_execution_end",
+		toolCallId: "c1",
+		toolName: "search",
+		result: { content: [], details: undefined },
+		isError: false,
+	};
 	assert.equal(
-		encodeSSE({ type: "tool_execution_end", toolCallId: "c1", toolName: "search", isError: false }),
-		'data: {"type":"tool_execution_end","toolCallId":"c1","toolName":"search","isError":false}\n\n',
+		encodeSSE(end),
+		'data: {"type":"tool_execution_end","toolCallId":"c1","toolName":"search","result":{"content":[]},"isError":false}\n\n',
 	);
-	assert.equal(encodeSSE({ type: "error", error: "failed" }), 'data: {"type":"error","error":"failed"}\n\n');
+	assert.equal(
+		encodeSSE({ type: "agent_end", messages: [sendAssistant] }),
+		`data: ${JSON.stringify({ type: "agent_end", messages: [sendAssistant] })}\n\n`,
+	);
 });
 
-test("history keeps empty assistant terminal states and assigns tools only to their branch owner", async () => {
+test("history returns raw agent messages with their persisted parent chain", async () => {
 	const f = await fixture();
 	const createdAt = new Date("2026-01-01T00:00:00Z");
 	const payloads: Array<{ parentId: string | null; payload: AgentMessage }> = [
@@ -478,13 +457,8 @@ test("history keeps empty assistant terminal states and assigns tools only to th
 		const history = (await response.json()) as Array<{
 			id: string;
 			parentId: string | null;
-			role: string;
-			content: string;
-			toolCallId?: string;
-			toolName?: string;
-			isError?: boolean;
-			stopReason?: string;
-			errorMessage?: string;
+			createdAt: string;
+			message: AgentMessage;
 		}>;
 		assert.deepEqual(
 			history.map((message) => message.id),
@@ -495,25 +469,8 @@ test("history keeps empty assistant terminal states and assigns tools only to th
 			[null, "1", "1", "2", "3", "4", "5", "6", "8", "1"],
 		);
 		assert.deepEqual(
-			history
-				.filter((message) => message.role === "toolResult")
-				.map((message) => [message.toolCallId, message.isError]),
-			[
-				["shared", false],
-				["shared", true],
-				["orphan", true],
-			],
-		);
-		assert.equal(history[1].content, "process");
-		assert.equal(history[2].content, "");
-		assert.deepEqual(
-			history.slice(5, 9).map((message) => [message.content, message.stopReason, message.errorMessage]),
-			[
-				["", "error", "failed"],
-				["", "aborted", "cancelled"],
-				["", "length", undefined],
-				["final", "stop", undefined],
-			],
+			history.map((message) => message.message),
+			payloads.map((message) => message.payload),
 		);
 	} finally {
 		await f.close();

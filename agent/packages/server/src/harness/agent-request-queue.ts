@@ -1,4 +1,4 @@
-import type { ChatEvent } from "./types.js";
+import type { ChatEvent } from "@apollo/chat-protocol";
 
 export type AgentRequestInput = {
 	userId: number;

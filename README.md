@@ -85,6 +85,7 @@ make e2e-dev       # 重建测试环境并执行 E2E
 apollo/
 ├── agent/          # TypeScript Agent、对话服务与工具
 ├── infra/          # MySQL 迁移和 Nginx 配置
+├── library/        # Node 共享协议包
 ├── locales/        # 中英文服务端文案
 ├── server/         # Go API、认证、媒体和观看记录
 ├── test/           # E2E 测试与固定数据
@@ -101,17 +102,11 @@ apollo/
 # Go
 make test
 
-# Agent
-cd agent
-npm ci
-npm run check
-npm test
-npm run lint
-
-# Web
-cd web
+# Node workspace（Agent、共享协议和 Web）
 npm ci
 npm run build
+npm test
+npm run lint
 ```
 
 Go 服务的默认配置位于 `server/config.yaml`，环境变量可覆盖同名配置项，例如 `mysql.log_level` 对应 `MYSQL_LOG_LEVEL`。

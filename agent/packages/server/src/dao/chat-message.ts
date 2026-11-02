@@ -5,9 +5,19 @@ import type { ChatMessageTable, Database } from "./database.js";
 
 export type ChatMessage = Selectable<ChatMessageTable>;
 
+export type AppendedChatMessage = {
+	id: string;
+	createdAt: Date;
+};
+
 export interface ChatMessageRepository {
 	list(userId: number, chatId: string): Promise<ChatMessage[]>;
-	append(userId: number, chatId: string, parentId: string | null, message: AgentMessage): Promise<string>;
+	append(
+		userId: number,
+		chatId: string,
+		parentId: string | null,
+		message: AgentMessage,
+	): Promise<AppendedChatMessage>;
 }
 
 export class MySQLChatMessageRepository implements ChatMessageRepository {
@@ -33,12 +43,18 @@ export class MySQLChatMessageRepository implements ChatMessageRepository {
 			.execute();
 	}
 
-	async append(userId: number, chatId: string, parentId: string | null, message: AgentMessage): Promise<string> {
+	async append(
+		userId: number,
+		chatId: string,
+		parentId: string | null,
+		message: AgentMessage,
+	): Promise<AppendedChatMessage> {
+		const createdAt = new Date();
 		const result = await this.db
 			.insertInto("chatMessages")
-			.values({ userId, chatId, parentId, payload: JSON.stringify(message) })
+			.values({ userId, chatId, parentId, payload: JSON.stringify(message), createdAt })
 			.executeTakeFirstOrThrow();
 		if (result.insertId === undefined) throw new Error("chat message insert did not return an id");
-		return result.insertId.toString();
+		return { id: result.insertId.toString(), createdAt };
 	}
 }

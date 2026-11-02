@@ -1,8 +1,8 @@
 import type {
   Collection,
   FileItem,
+  ChatEvent,
   ChatMessage,
-  ChatStreamEvent,
   ChatSummary,
   ChatTurnResult,
   User,
@@ -136,67 +136,11 @@ export async function deleteChat(id: string): Promise<void> {
   if (!res.ok) throw await errorFrom(res, '删除对话失败')
 }
 
-function isDisplayMessage(value: unknown): value is ChatMessage {
-  if (!value || typeof value !== 'object') return false
-  const message = value as {
-    id?: unknown
-    parentId?: unknown
-    role?: unknown
-    createdAt?: unknown
-    content?: unknown
-    toolCallId?: unknown
-    toolName?: unknown
-    isError?: unknown
-  }
-  const identity =
-    (message.id === null || typeof message.id === 'string') &&
-    (message.parentId === null || typeof message.parentId === 'string') &&
-    typeof message.createdAt === 'string'
-  if (!identity) return false
-  if (message.role === 'user' || message.role === 'assistant') return typeof message.content === 'string'
-  return (
-    message.role === 'toolResult' &&
-    typeof message.toolCallId === 'string' &&
-    typeof message.toolName === 'string' &&
-    typeof message.isError === 'boolean'
-  )
-}
-
-function readStreamEvent(parsed: Record<string, unknown>): ChatStreamEvent | undefined {
-  if (
-    (parsed.type === 'message_start' || parsed.type === 'message_update' || parsed.type === 'message_end') &&
-    isDisplayMessage(parsed.message)
-  ) {
-    return { type: parsed.type, message: parsed.message }
-  }
-  if (parsed.type === 'tool_execution_start' && typeof parsed.toolCallId === 'string' && typeof parsed.toolName === 'string') {
-    return {
-      type: 'tool_execution_start',
-      toolCallId: parsed.toolCallId,
-      toolName: parsed.toolName,
-    }
-  }
-  if (
-    parsed.type === 'tool_execution_end' &&
-    typeof parsed.toolCallId === 'string' &&
-    typeof parsed.toolName === 'string' &&
-    typeof parsed.isError === 'boolean'
-  ) {
-    return {
-      type: 'tool_execution_end',
-      toolCallId: parsed.toolCallId,
-      toolName: parsed.toolName,
-      isError: parsed.isError,
-    }
-  }
-  return undefined
-}
-
 export async function sendChatMessage(
   id: string,
   content: string,
   parentId: string | null,
-  onEvent: (event: ChatStreamEvent) => void,
+  onEvent: (event: ChatEvent) => void,
   signal?: AbortSignal,
 ): Promise<ChatTurnResult> {
   const res = await request(`/api/agent/chats/${id}/messages`, {
@@ -212,7 +156,7 @@ export async function sendChatMessage(
 
   const decoder = new TextDecoder()
   let buffer = ''
-  let streamError: string | undefined
+  let agentEnded = false
 
   try {
     while (true) {
@@ -223,17 +167,13 @@ export async function sendChatMessage(
 
       for (const line of lines) {
         if (!line.startsWith('data:')) continue
-        const parsed = JSON.parse(line.slice(5).trim())
-        if (typeof parsed.error === 'string') {
-          streamError = parsed.error
-          continue
-        }
-        const event = readStreamEvent(parsed)
-        if (event) onEvent(event)
+        const event: ChatEvent = JSON.parse(line.slice(5).trim())
+        if (event.type === 'agent_end') agentEnded = true
+        onEvent(event)
       }
       if (done) break
     }
-    return streamError ? { error: streamError } : {}
+    return agentEnded ? {} : { error: '响应流异常中断' }
   } finally {
     await reader.cancel().catch(() => {})
     reader.releaseLock()

@@ -1,0 +1,22 @@
+{
+  "name": "apollo",
+  "private": true,
+  "version": "0.0.0",
+  "packageManager": "npm@10.9.9",
+  "workspaces": [
+    "agent",
+    "agent/packages/*",
+    "web",
+    "library/node/packages/*"
+  ],
+  "scripts": {
+    "build:agent": "npm run build --workspace=@apollo/telemetry && npm run build --workspace=@apollo/agent && npm run build --workspace=@apollo/chat-protocol && npm run build --workspace=@apollo/server",
+    "build": "npm run build:agent && npm run build --workspace=apollo-web",
+    "check": "npm run check --workspace=apollo-agent && npm run build --workspace=@apollo/chat-protocol && npm run build --workspace=apollo-web",
+    "test": "npm run test --workspace=@apollo/server && npm run test --workspace=apollo-web",
+    "lint": "npm run lint --workspace=apollo-agent"
+  },
+  "dependencies": {
+    "mysql2": "^3.24.6"
+  }
+}

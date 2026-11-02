@@ -1,16 +1,23 @@
-import type { ChatMessageRepository } from "../dao/chat-message.js";
+import type { AgentMessage } from "@apollo/agent";
+import type { ChatEvent } from "@apollo/chat-protocol";
+
+import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
 import type { AgentJobManager } from "../harness/agent-job-manager.js";
-import { displayMessages, type ChatEvent, type DisplayMessage } from "../harness/types.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
-
-export type { ChatEvent } from "../harness/types.js";
 
 export type ChatSummary = {
 	id: string;
 	title: string;
 	createdAt: Date;
 	updatedAt: Date;
+};
+
+export type ChatMessageDto = {
+	id: string;
+	parentId: string | null;
+	createdAt: string;
+	message: AgentMessage;
 };
 
 export class ChatService {
@@ -29,11 +36,11 @@ export class ChatService {
 		return chats.map(({ id, title, createdAt, updatedAt }) => ({ id, title, createdAt, updatedAt }));
 	}
 
-	async get(userId: number, chatId: string): Promise<DisplayMessage[]> {
+	async get(userId: number, chatId: string): Promise<ChatMessageDto[]> {
 		if (!(await this.chats.isOwned(userId, chatId))) {
 			throw new ApplicationError("chat.not_found");
 		}
-		return displayMessages(await this.messages.list(userId, chatId));
+		return toChatMessageDtos(await this.messages.list(userId, chatId));
 	}
 
 	async delete(userId: number, chatId: string): Promise<void> {
@@ -59,4 +66,19 @@ export class ChatService {
 	): Promise<void> {
 		await this.jobManager.submit({ userId, chatId, content, parentId, ready, emit, signal });
 	}
+}
+
+function toChatMessageDtos(messages: ChatMessage[]): ChatMessageDto[] {
+	const known = new Set(messages.map((message) => message.id));
+	return messages.map((message) => {
+		if (message.parentId !== null && !known.has(message.parentId)) {
+			throw new Error(`chat message ${message.id} has an invalid parent`);
+		}
+		return {
+			id: message.id,
+			parentId: message.parentId,
+			createdAt: message.createdAt.toISOString(),
+			message: message.payload,
+		};
+	});
 }

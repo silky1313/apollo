@@ -1,9 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
-import { AgentMessage } from '../components/AgentMessage'
+import { AgentMessage, ToolExecutionLine } from '../components/AgentMessage'
 import { useChatStore } from '../store'
-import { failChatStream } from '../store/chat-stream'
-import type { ChatMessage, ChatSummary, UserMessage } from '../types'
+import type { AgentMessage as AgentMessageType, ChatMessage, ChatSummary } from '../types'
 
 function chatTitle(chat: ChatSummary): string {
   return chat.title || '新对话'
@@ -17,12 +16,19 @@ function selectChatUrl(id: string | null) {
 }
 
 interface ConversationGroup {
-  user?: UserMessage
+  user?: UserChatMessage
   items: ChatMessage[]
-  generating: boolean
 }
 
-function nearestUser(message: ChatMessage, byId: Map<string, ChatMessage>): UserMessage | undefined {
+type UserChatMessage = ChatMessage & {
+  message: Extract<AgentMessageType, { role: 'user' }>
+}
+
+function isUserMessage(message: ChatMessage): message is UserChatMessage {
+  return message.message.role === 'user'
+}
+
+function nearestUser(message: ChatMessage, byId: Map<string, ChatMessage>): UserChatMessage | undefined {
   const seen = new Set<string>()
   let current: ChatMessage | undefined = message
   while (current?.parentId) {
@@ -30,25 +36,25 @@ function nearestUser(message: ChatMessage, byId: Map<string, ChatMessage>): User
     seen.add(current.parentId)
     const parent = byId.get(current.parentId)
     if (!parent) return undefined
-    if (parent.role === 'user') return parent
+    if (isUserMessage(parent)) return parent
     current = parent
   }
   return undefined
 }
 
-function groupConversation(messages: ChatMessage[], generating = false): ConversationGroup[] {
+function groupConversation(messages: ChatMessage[]): ConversationGroup[] {
   const byId = new Map<string, ChatMessage>()
   for (const message of messages) {
-    if (message.id) byId.set(message.id, message)
+    byId.set(message.id, message)
   }
 
   const groups: ConversationGroup[] = []
-  const owners = new Map<ConversationGroup, UserMessage | undefined>()
-  const activeUser = messages.findLast((message): message is UserMessage => message.role === 'user')
+  const owners = new Map<ConversationGroup, UserChatMessage | undefined>()
 
   for (const message of messages) {
-    if (message.role === 'user') {
-      const group: ConversationGroup = { user: message, items: [], generating: false }
+    if (message.message.role === 'system') continue
+    if (isUserMessage(message)) {
+      const group: ConversationGroup = { user: message, items: [] }
       groups.push(group)
       owners.set(group, message)
       continue
@@ -57,20 +63,15 @@ function groupConversation(messages: ChatMessage[], generating = false): Convers
     const owner = message.parentId ? nearestUser(message, byId) : undefined
     let group: ConversationGroup | undefined
     if (owner) group = groups.findLast((candidate) => owners.get(candidate) === owner)
-    else if (message.id === null) group = groups.at(-1)
 
     if (group) {
       group.items.push(message)
       continue
     }
 
-    const branch: ConversationGroup = { items: [message], generating: false }
+    const branch: ConversationGroup = { items: [message] }
     groups.push(branch)
     owners.set(branch, owner)
-  }
-
-  for (const group of groups) {
-    group.generating = generating && owners.get(group) === activeUser
   }
   return groups
 }
@@ -79,7 +80,7 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
-function MessageView({ message, generating = false }: { message: ChatMessage; generating?: boolean }) {
+function MessageView({ message, generating = false }: { message: AgentMessageType; generating?: boolean }) {
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
@@ -96,10 +97,12 @@ export function AgentPage() {
   const chats = useChatStore((s) => s.chats)
   const currentId = useChatStore((s) => s.currentId)
   const messages = useChatStore((s) => s.messages)
+  const streamingMessage = useChatStore((s) => s.streamingMessage)
+  const toolExecutions = useChatStore((s) => s.toolExecutions)
   const setChats = useChatStore((s) => s.setChats)
   const open = useChatStore((s) => s.open)
-  const addMessage = useChatStore((s) => s.addMessage)
   const applyStreamEvent = useChatStore((s) => s.applyStreamEvent)
+  const clearStream = useChatStore((s) => s.clearStream)
 
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState(false)
@@ -113,7 +116,7 @@ export function AgentPage() {
   // 滚动到消息底部，平滑滚动？
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [messages])
+  }, [messages, streamingMessage, toolExecutions])
 
   // 初始化加载
   useEffect(() => {
@@ -219,14 +222,7 @@ export function AgentPage() {
         setChats([{ id, title: '', createdAt: '', updatedAt: '' }, ...useChatStore.getState().chats.filter((chat) => chat.id !== id)])
       }
       if (!isCurrent()) return
-      const parentId = useChatStore.getState().messages.findLast((message) => message.id !== null)?.id ?? null
-      addMessage({
-        id: null,
-        parentId,
-        role: 'user',
-        content: msg,
-        createdAt: new Date().toISOString(),
-      })
+      const parentId = useChatStore.getState().messages.at(-1)?.id ?? null
       const result = await sendChatMessage(
         id,
         msg,
@@ -242,7 +238,7 @@ export function AgentPage() {
       if (!isCurrent()) return
       const reason = err instanceof Error && err.name === 'AbortError' ? 'aborted' : 'error'
       const message = reason === 'aborted' ? '生成已中断' : errorMessage(err, '发送失败')
-      open(id, failChatStream(useChatStore.getState().messages, reason, message))
+      clearStream()
       setError(message)
     } finally {
       if (isCurrent() && id) {
@@ -266,7 +262,8 @@ export function AgentPage() {
     }
   }
 
-  const groups = groupConversation(messages, streaming)
+  const groups = groupConversation(messages)
+  const visibleMessageCount = messages.filter((message) => message.message.role !== 'system').length
 
   return (
     <div className="flex h-full min-h-0">
@@ -310,30 +307,24 @@ export function AgentPage() {
         {error && <p className="mb-3 text-sm text-red-500">{error}</p>}
         <div className="flex-1 space-y-4 overflow-y-auto pb-4">
           {loading && <p className="text-sm text-[var(--text-secondary)]">正在加载对话…</p>}
-          {!loading && messages.length === 0 && (
+          {!loading && visibleMessageCount === 0 && !streamingMessage && toolExecutions.size === 0 && (
             <div className="flex h-full items-center justify-center">
               <p className="text-[var(--text-secondary)]">告诉我你的心情或偏好，我来推荐电影</p>
             </div>
           )}
           {groups.map((group, index) => (
-            <div
-              key={
-                group.user?.id ??
-                group.items[0]?.id ??
-                (group.items[0]?.role === 'toolResult' ? group.items[0].toolCallId : undefined) ??
-                `pending-${index}`
-              }
-              className="space-y-4"
-            >
-              {group.user && <MessageView message={group.user} />}
+            <div key={group.user?.id ?? group.items[0]?.id ?? `pending-${index}`} className="space-y-4">
+              {group.user && <MessageView message={group.user.message} />}
               {group.items.map((message) => (
-                <MessageView
-                  key={message.id ?? (message.role === 'toolResult' ? message.toolCallId : message.createdAt)}
-                  message={message}
-                  generating={group.generating}
-                />
+                <MessageView key={message.id} message={message.message} />
               ))}
             </div>
+          ))}
+          {streamingMessage && streamingMessage.role !== 'system' && streamingMessage.role !== 'toolResult' && (
+            <MessageView message={streamingMessage} generating={streamingMessage.role === 'assistant'} />
+          )}
+          {[...toolExecutions.values()].map((event) => (
+            <ToolExecutionLine key={event.toolCallId} event={event} />
           ))}
           <div ref={endRef} />
         </div>

@@ -66,10 +66,13 @@ class FakeMessages implements ChatMessageRepository {
 		return [];
 	}
 
-	async append(): Promise<string> {
-		return String(this.nextId++);
+	async append() {
+		const id = String(this.nextId++);
+		return { id, createdAt: new Date(Number(id) * 1_000) };
 	}
 }
+
+const system = { role: "system", content: "system", timestamp: 0 } satisfies AgentMessage;
 
 const assistant = {
 	role: "assistant",
@@ -92,6 +95,7 @@ const assistant = {
 class FakeAgent {
 	private readonly listeners = new Set<(event: AgentEvent, signal: AbortSignal) => Promise<void> | void>();
 	private readonly controller = new AbortController();
+	readonly state = { messages: [system] as AgentMessage[] };
 
 	constructor(private readonly runPrompt: (content: string) => Promise<void>) {}
 
@@ -102,8 +106,10 @@ class FakeAgent {
 
 	async prompt(content: string): Promise<void> {
 		await this.runPrompt(content);
-		await this.emit({ type: "message_end", message: { role: "user", content, timestamp: 1 } });
+		const user = { role: "user", content, timestamp: 1 } satisfies AgentMessage;
+		await this.emit({ type: "message_end", message: user });
 		await this.emit({ type: "message_end", message: assistant });
+		await this.emit({ type: "agent_end", messages: [user, assistant] });
 	}
 
 	abort(): void {

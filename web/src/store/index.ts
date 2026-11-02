@@ -1,27 +1,26 @@
 import { create } from 'zustand'
-import type { ChatMessage, ChatStreamEvent, ChatSummary, NavSection, User } from '../types'
-import { applyChatStreamEvent } from './chat-stream'
+import type { ChatEvent, ChatMessage, ChatSummary, NavSection, User } from '../types'
+import { applyChatEvent, chatStreamState, clearChatStream, type ChatStreamState } from './chat-stream'
 
-interface ChatState {
+interface ChatState extends ChatStreamState {
   chats: ChatSummary[]
   currentId: string | null
-  messages: ChatMessage[]
   setChats: (chats: ChatSummary[]) => void
   open: (id: string | null, messages: ChatMessage[]) => void
-  addMessage: (msg: ChatMessage) => void
-  applyStreamEvent: (event: ChatStreamEvent) => void
+  applyStreamEvent: (event: ChatEvent) => void
+  clearStream: () => void
   reset: () => void
 }
 
-export const useChatStore = create<ChatState>((set, get) => ({
+export const useChatStore = create<ChatState>((set) => ({
   chats: [],
   currentId: null,
-  messages: [],
+  ...chatStreamState(),
   setChats: (chats) => set({ chats }),
-  open: (id, messages) => set({ currentId: id, messages }),
-  addMessage: (msg) => set({ messages: [...get().messages, msg] }),
-  applyStreamEvent: (event) => set((state) => ({ messages: applyChatStreamEvent(state.messages, event) })),
-  reset: () => set({ chats: [], currentId: null, messages: [] }),
+  open: (id, messages) => set({ currentId: id, ...chatStreamState(messages) }),
+  applyStreamEvent: (event) => set((state) => applyChatEvent(state, event)),
+  clearStream: () => set((state) => clearChatStream(state)),
+  reset: () => set({ chats: [], currentId: null, ...chatStreamState() }),
 }))
 
 interface NavState {

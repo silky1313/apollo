@@ -1,16 +1,17 @@
 import type { AgentEvent, AgentMessage } from "@apollo/agent";
+import type { ChatEvent } from "@apollo/chat-protocol";
 
 import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
 import type { AgentFactory } from "./agent-factory.js";
 import { BreakAgentRequestQueueError, type AgentRequest, type AgentRequestResult } from "./agent-request-queue.js";
-import { toDisplayAssistantMessage, toDisplayMessage } from "./types.js";
 
 export class AgentJob {
 	private persistenceError?: unknown;
 	private cursor: string | null;
 	private lastAssistant?: Extract<AgentMessage, { role: "assistant" }>;
+	private agentEnd?: Extract<AgentEvent, { type: "agent_end" }>;
 
 	constructor(
 		private readonly request: AgentRequest,
@@ -54,19 +55,15 @@ export class AgentJob {
 			if (this.request.signal.aborted) return { status: "aborted" };
 			const lastAssistant = this.lastAssistant;
 			if (!lastAssistant) throw new Error("agent completed without a persisted assistant message");
-
-			if (lastAssistant.stopReason !== "stop") {
-				this.request.emit({
-					type: "error",
-					error: lastAssistant.errorMessage ?? `agent stopped with ${lastAssistant.stopReason}`,
-				});
-			}
+			const agentEnd = this.agentEnd;
+			if (!agentEnd) throw new Error("agent completed without agent_end");
 			try {
 				// 更新chat的最后活动时间
 				await this.chats.touch(this.request.userId, this.request.chatId);
 			} catch (error) {
 				console.error(`failed to touch chat ${this.request.userId}/${this.request.chatId}`, error);
 			}
+			this.request.emit(agentEnd);
 			return { status: "completed" };
 		} finally {
 			this.request.signal.removeEventListener("abort", onAbort);
@@ -75,60 +72,40 @@ export class AgentJob {
 	}
 
 	private failForPersistence(): never {
-		this.request.emit({ type: "error", error: errorMessage(this.persistenceError) });
 		throw new BreakAgentRequestQueueError(this.persistenceError);
 	}
 
 	private async handleAgentEvent(event: AgentEvent): Promise<void> {
 		if (this.persistenceError !== undefined) return;
-		if (event.type === "message_start" && event.message.role === "assistant") {
-			if (!this.request.signal.aborted) {
-				this.request.emit({
-					type: "message_start",
-					message: toDisplayAssistantMessage(event.message, this.cursor),
-				});
-			}
+		if (event.type === "agent_end") {
+			this.agentEnd = event;
 			return;
 		}
-		if (event.type === "message_update" && event.message.role === "assistant") {
-			if (!this.request.signal.aborted) {
-				this.request.emit({
-					type: "message_update",
-					message: toDisplayAssistantMessage(event.message, this.cursor),
-				});
-			}
+		if ((event.type === "message_start" || event.type === "message_end") && event.message.role === "system") {
 			return;
 		}
-		if (event.type === "tool_execution_start") {
-			if (!this.request.signal.aborted) {
-				this.request.emit({
-					type: "tool_execution_start",
-					toolCallId: event.toolCallId,
-					toolName: event.toolName,
-				});
-			}
+		if (event.type === "message_end") {
+			await this.persistMessage(event.message);
 			return;
 		}
-		if (event.type === "tool_execution_end") {
-			if (!this.request.signal.aborted) {
-				this.request.emit({
-					type: "tool_execution_end",
-					toolCallId: event.toolCallId,
-					toolName: event.toolName,
-					isError: event.isError,
-				});
-			}
-			return;
-		}
-		if (event.type !== "message_end" || !keepMessage(event.message)) return;
+		if (!this.request.signal.aborted) this.request.emit(event);
+	}
 
+	private async persistMessage(message: AgentMessage): Promise<void> {
 		const parentId = this.cursor;
 		try {
-			const id = await this.messages.append(this.request.userId, this.request.chatId, parentId, event.message);
+			const stored = await this.messages.append(this.request.userId, this.request.chatId, parentId, message);
+			const { id, createdAt } = stored;
 			this.cursor = id;
-			if (event.message.role === "assistant") this.lastAssistant = event.message;
-			const visible = toDisplayMessage(id, parentId, event.message, new Date());
-			if (visible) this.request.emit({ type: "message_end", message: visible });
+			if (message.role === "assistant") this.lastAssistant = message;
+			const event: ChatEvent = {
+				type: "message_end",
+				message,
+				id,
+				parentId,
+				createdAt: createdAt.toISOString(),
+			};
+			this.request.emit(event);
 		} catch (error) {
 			this.persistenceError = error;
 			throw error;
@@ -149,17 +126,9 @@ function buildContext(messages: ChatMessage[], parentId: string | null): AgentMe
 		if (!message) throw new ApplicationError("common.invalid_params");
 
 		const isAbortedAssistant = message.payload.role === "assistant" && message.payload.stopReason === "aborted";
-		if (!isAbortedAssistant) branch.push(message.payload);
+		if (message.payload.role !== "system" && !isAbortedAssistant) branch.push(message.payload);
 
 		currentId = message.parentId;
 	}
 	return branch.reverse();
-}
-
-function keepMessage(message: AgentMessage): boolean {
-	return message.role === "user" || message.role === "assistant" || message.role === "toolResult";
-}
-
-function errorMessage(error: unknown): string {
-	return error instanceof Error ? error.message : String(error);
 }

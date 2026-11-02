@@ -3,15 +3,12 @@
 	"private": true,
 	"version": "0.0.0",
 	"type": "module",
-	"workspaces": [
-		"packages/*"
-	],
 	"scripts": {
-		"dev": "npm run dev --workspace=@apollo/server",
-		"build": "npm run build --workspace=@apollo/telemetry && npm run build --workspace=@apollo/agent && npm run build --workspace=@apollo/server",
-		"start": "npm run start --workspace=@apollo/server",
+		"dev": "npm --prefix .. run dev --workspace=@apollo/server",
+		"build": "npm --prefix .. run build:agent",
+		"start": "npm --prefix .. run start --workspace=@apollo/server",
 		"check": "tsc --noEmit",
-		"test": "npm run test --workspaces --if-present",
+		"test": "npm --prefix .. run test --workspace=@apollo/server",
 		"lint": "eslint \"packages/*/src/**/*.ts\" \"packages/*/test/**/*.ts\" && prettier --check \"packages/*/src/**/*.ts\" \"packages/*/test/**/*.ts\"",
 		"format": "prettier --write \"packages/*/src/**/*.ts\" \"packages/*/test/**/*.ts\""
 	},

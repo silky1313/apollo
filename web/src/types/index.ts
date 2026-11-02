@@ -1,3 +1,12 @@
+import type { AgentMessage, ChatEvent } from '@apollo/chat-protocol'
+
+export type { AgentMessage, ChatEvent }
+
+export type ToolExecutionEvent = Extract<
+  ChatEvent,
+  { type: 'tool_execution_start' | 'tool_execution_update' | 'tool_execution_end' }
+>
+
 export interface Collection {
   name: string
 }
@@ -10,45 +19,12 @@ export interface FileItem {
   isDir?: boolean
 }
 
-type ChatIdentity = {
-  id: string | null
+export interface ChatMessage {
+  id: string
   parentId: string | null
   createdAt: string
+  message: AgentMessage
 }
-
-export type UserMessage = ChatIdentity & {
-  role: 'user'
-  content: string
-}
-
-export type AssistantMessage = ChatIdentity & {
-  role: 'assistant'
-  content: string
-  stopReason?: 'stop' | 'length' | 'toolUse' | 'error' | 'aborted'
-  errorMessage?: string
-}
-
-export type ToolResultMessage = ChatIdentity & {
-  role: 'toolResult'
-  toolCallId: string
-  toolName: string
-  isError: boolean
-  status?: 'running' | 'success' | 'error'
-}
-
-export type ChatMessage = UserMessage | AssistantMessage | ToolResultMessage
-
-export type ChatStreamEvent =
-  | { type: 'message_start'; message: ChatMessage }
-  | { type: 'message_update'; message: ChatMessage }
-  | { type: 'message_end'; message: ChatMessage }
-  | { type: 'tool_execution_start'; toolCallId: string; toolName: string }
-  | {
-      type: 'tool_execution_end'
-      toolCallId: string
-      toolName: string
-      isError: boolean
-    }
 
 export interface ChatTurnResult {
   error?: string

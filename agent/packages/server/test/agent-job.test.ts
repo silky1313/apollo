@@ -2,13 +2,14 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { Agent, AgentEvent, AgentMessage } from "@apollo/agent";
+import type { ChatEvent } from "@apollo/chat-protocol";
 
 import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";
 import type { ChatRepository } from "../src/dao/chat.ts";
 import type { AgentFactory } from "../src/harness/agent-factory.ts";
 import { AgentJob } from "../src/harness/agent-job.ts";
 import type { AgentRequest } from "../src/harness/agent-request-queue.ts";
-import { displayMessages, type ChatEvent } from "../src/harness/types.ts";
+import type { ChatMessageDto } from "../src/service/chat.ts";
 
 const chatId = "6f1c0a2e-3b44-4d1a-9e77-0c5a8b2d11f0";
 
@@ -51,16 +52,18 @@ class FakeMessages implements ChatMessageRepository {
 		return this.rows;
 	}
 
-	async append(_userId: number, _chatId: string, parentId: string | null, message: AgentMessage): Promise<string> {
+	async append(_userId: number, _chatId: string, parentId: string | null, message: AgentMessage) {
 		if (this.appendError) throw this.appendError;
 		this.appended.push({ parentId, message });
-		return String(this.rows.length + this.appended.length);
+		const id = String(this.rows.length + this.appended.length);
+		return { id, createdAt: new Date(Number(id) * 1_000) };
 	}
 }
 
 class FakeAgent {
 	readonly listeners = new Set<(event: AgentEvent, signal: AbortSignal) => Promise<void> | void>();
 	readonly controller = new AbortController();
+	readonly state = { messages: [] as AgentMessage[] };
 	aborted = false;
 
 	constructor(private readonly events: AgentEvent[]) {}
@@ -72,6 +75,11 @@ class FakeAgent {
 
 	async prompt(): Promise<void> {
 		for (const event of this.events) {
+			for (const listener of this.listeners) await listener(event, this.controller.signal);
+		}
+		if (!this.events.some((event) => event.type === "agent_end")) {
+			const messages = this.events.flatMap((event) => (event.type === "message_end" ? [event.message] : []));
+			const event: AgentEvent = { type: "agent_end", messages };
 			for (const listener of this.listeners) await listener(event, this.controller.signal);
 		}
 	}
@@ -89,6 +97,7 @@ class FakeFactory implements AgentFactory {
 
 	create(_userId: number, messages: AgentMessage[]): Agent {
 		this.context = messages;
+		this.agent.state.messages = messages[0]?.role === "system" ? [...messages] : [system, ...messages];
 		return this.agent as unknown as Agent;
 	}
 }
@@ -121,6 +130,7 @@ function request(events: ChatEvent[], parentId: string | null): AgentRequest {
 }
 
 const user = { role: "user", content: "new", timestamp: 4 } satisfies AgentMessage;
+const system = { role: "system", content: "system", timestamp: 0 } satisfies AgentMessage;
 const assistant = {
 	role: "assistant",
 	content: [{ type: "text", text: "answer" }],
@@ -171,13 +181,15 @@ test("loads the selected context and persists the new message chain", async () =
 	);
 	const ends = events.filter((event) => event.type === "message_end");
 	assert.deepEqual(
-		ends.map((event) => [event.message.id, event.message.parentId, event.message.role]),
+		ends.map((event) => [event.id, event.parentId, event.message.role]),
 		[
 			["4", "2", "user"],
 			["5", "4", "assistant"],
 		],
 	);
-	assert.equal(ends[1].message.stopReason, "stop");
+	const persistedAssistant = ends[1].message;
+	if (persistedAssistant.role !== "assistant") assert.fail("expected assistant message");
+	assert.equal(persistedAssistant.stopReason, "stop");
 	assert.deepEqual(
 		events
 			.filter((event) => event.type === "tool_execution_start" || event.type === "tool_execution_end")
@@ -191,12 +203,12 @@ test("loads the selected context and persists the new message chain", async () =
 			["call-1", "search_videos", false],
 		],
 	);
-	assert.equal(events.at(-1)?.type, "message_end");
+	assert.equal(events.at(-1)?.type, "agent_end");
 	assert.equal(chats.titleCalls, 1);
 	assert.equal(chats.touchCalls, 1);
 });
 
-test("a persistence failure emits error and breaks the request queue", async () => {
+test("a persistence failure ends without agent_end and breaks the request queue", async () => {
 	const chats = new FakeChats();
 	const messages = new FakeMessages();
 	messages.appendError = new Error("write failed");
@@ -204,7 +216,7 @@ test("a persistence failure emits error and breaks the request queue", async () 
 	const events: ChatEvent[] = [];
 
 	await assert.rejects(new AgentJob(request(events, null), chats, messages, factory).run(), /write failed/);
-	assert.deepEqual(events, [{ type: "error", error: "write failed" }]);
+	assert.deepEqual(events, []);
 	assert.equal(chats.touchCalls, 0);
 });
 
@@ -243,12 +255,21 @@ test("multiple assistants keep independent boundaries, tool owners and the refre
 	});
 	const final = assistantMessage({ timestamp: 9 });
 	const agent = new FakeAgent([
+		{ type: "message_start", message: system },
+		{ type: "message_end", message: system },
 		{ type: "message_start", message: user },
 		{ type: "message_end", message: user },
 		{ type: "message_start", message: first },
 		delta(first, "searching"),
 		{ type: "message_end", message: first },
 		{ type: "tool_execution_start", toolCallId: "call-1", toolName: "search_videos", args: {} },
+		{
+			type: "tool_execution_update",
+			toolCallId: "call-1",
+			toolName: "search_videos",
+			args: {},
+			partialResult: { content: [{ type: "text", text: "partial" }], details: { count: 1 } },
+		},
 		{ type: "tool_execution_end", toolCallId: "call-1", toolName: "search_videos", result: {}, isError: false },
 		{ type: "message_start", message: toolResult("call-1") },
 		{ type: "message_end", message: toolResult("call-1") },
@@ -263,9 +284,12 @@ test("multiple assistants keep independent boundaries, tool owners and the refre
 	await new AgentJob(request(events, null), chats, messages, new FakeFactory(agent)).run();
 	const starts = events.filter((event) => event.type === "message_start");
 	const ends = events.filter((event) => event.type === "message_end");
-	assert.equal(starts.length, 3);
 	assert.deepEqual(
-		ends.map((event) => [event.message.id, event.message.parentId, event.message.role]),
+		starts.map((event) => event.message.role),
+		["user", "assistant", "toolResult", "assistant", "assistant"],
+	);
+	assert.deepEqual(
+		ends.map((event) => [event.id, event.parentId, event.message.role]),
 		[
 			["1", null, "user"],
 			["2", "1", "assistant"],
@@ -276,11 +300,11 @@ test("multiple assistants keep independent boundaries, tool owners and the refre
 		],
 	);
 	assert.deepEqual(
-		starts.map((event) => event.message.parentId),
-		["1", "3", "5"],
-	);
-	assert.deepEqual(
-		events.filter((event) => event.type === "message_update").map((event) => event.message.content),
+		events
+			.filter((event) => event.type === "message_update")
+			.map((event) =>
+				event.assistantMessageEvent.type === "text_delta" ? event.assistantMessageEvent.delta : undefined,
+			),
 		["searching", "answer"],
 	);
 	assert.deepEqual(
@@ -296,27 +320,36 @@ test("multiple assistants keep independent boundaries, tool owners and the refre
 			["call-1", "tool_execution_end", false],
 		],
 	);
-	assert.equal(ends[3].message.content, "");
-	assert.equal(ends[3].message.stopReason, "toolUse");
+	const update = events.find((event) => event.type === "tool_execution_update");
+	assert.deepEqual(update?.partialResult, {
+		content: [{ type: "text", text: "partial" }],
+		details: { count: 1 },
+	});
+	assert.deepEqual(ends[3].message.content, empty.content);
+	assert.equal(ends[2].message.role, "toolResult");
 	assert.equal(ends[2].message.toolName, "search_videos");
 	assert.equal(ends[2].message.isError, false);
+	assert.equal(ends[4].message.role, "toolResult");
 	assert.equal(ends[4].message.isError, true);
 	assert.deepEqual(
 		messages.appended.map((message) => message.parentId),
 		[null, "1", "2", "3", "4", "5"],
 	);
-	const refreshed = displayMessages(
-		messages.appended.map(({ parentId, message }, index) => stored(String(index + 1), parentId, message)),
-	);
+	const refreshed: ChatMessageDto[] = messages.appended.map(({ parentId, message }, index) => ({
+		id: String(index + 1),
+		parentId,
+		createdAt: new Date((index + 1) * 1_000).toISOString(),
+		message,
+	}));
 	assert.deepEqual(
 		refreshed,
-		ends.map((event) => event.message),
+		ends.map(({ id, parentId, createdAt, message }) => ({ id, parentId, createdAt, message })),
 	);
-	assert.equal(events.at(-1)?.type, "message_end");
+	assert.equal(events.at(-1)?.type, "agent_end");
 });
 
 for (const stopReason of ["length", "error", "aborted", "toolUse", "deferred", "pending"] as const) {
-	test(`persists ${stopReason} and sends error before compatible done rather than successful completion`, async () => {
+	test(`persists ${stopReason} and completes with the original agent events`, async () => {
 		const messages = new FakeMessages();
 		const events: ChatEvent[] = [];
 		const failed = assistantMessage({ content: [], stopReason, errorMessage: "not completed" });
@@ -333,12 +366,10 @@ for (const stopReason of ["length", "error", "aborted", "toolUse", "deferred", "
 		).run();
 		assert.equal(messages.appended.length, 2);
 		const end = events.filter((event) => event.type === "message_end").at(-1)!;
-		assert.equal(
-			end.message.stopReason,
-			stopReason === "deferred" || stopReason === "pending" ? "error" : stopReason,
-		);
+		if (end.message.role !== "assistant") assert.fail("expected assistant message");
+		assert.equal(end.message.stopReason, stopReason);
 		assert.equal(end.message.errorMessage, "not completed");
-		assert.deepEqual(events.at(-1), { type: "error", error: "not completed" });
+		assert.equal(events.at(-1)?.type, "agent_end");
 	});
 }
 
@@ -363,19 +394,21 @@ test("signal abort persists its final empty assistant without done and filters i
 	});
 	assert.equal(agent.aborted, true);
 	assert.equal(messages.appended.length, 2);
-	assert.equal(events.filter((event) => event.type === "message_end").at(-1)!.message.stopReason, "aborted");
+	const aborted = events.filter((event) => event.type === "message_end").at(-1)!.message;
+	if (aborted.role !== "assistant") assert.fail("expected assistant message");
+	assert.equal(aborted.stopReason, "aborted");
 	assert.equal(
-		events.some((event) => event.type === "error"),
+		events.some((event) => event.type === "agent_end"),
 		false,
 	);
-	messages.rows = [stored("1", null, user), stored("2", "1", failed)];
+	messages.rows = [stored("1", null, system), stored("2", "1", user), stored("3", "2", failed)];
 	const nextFactory = new FakeFactory(
 		new FakeAgent([
 			{ type: "message_end", message: user },
 			{ type: "message_end", message: assistant },
 		]),
 	);
-	await new AgentJob(request([], "2"), new FakeChats(), messages, nextFactory).run();
+	await new AgentJob(request([], "3"), new FakeChats(), messages, nextFactory).run();
 	assert.deepEqual(nextFactory.context, [user]);
 });
 
@@ -395,7 +428,7 @@ test("a selected hidden tool result is skipped only in the streamed visible pare
 	const events: ChatEvent[] = [];
 	await new AgentJob(request(events, "3"), new FakeChats(), messages, factory).run();
 	assert.equal(messages.appended[0].parentId, "3");
-	assert.equal(events.filter((event) => event.type === "message_end")[0].message.parentId, "3");
+	assert.equal(events.filter((event) => event.type === "message_end")[0].parentId, "3");
 	assert.deepEqual(
 		factory.context,
 		messages.rows.map((row) => row.payload),
