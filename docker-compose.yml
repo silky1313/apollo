@@ -17,12 +17,10 @@ services:
     env_file:
       - .env
       - .env.local
-    environment:
-      VIDEO_FOLDERS: ${VIDEO_FOLDERS}
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
     volumes:
-      - ${MEDIA_ROOT}:${MEDIA_ROOT}:ro
+      - ${MEDIA_ROOT}:/media:ro
 
   nginx:
     build:

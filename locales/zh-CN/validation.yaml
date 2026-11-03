@@ -1,6 +1,7 @@
 field:
   username: "用户名"
   password: "密码"
+  name: "名称"
   path: "路径"
   positionSec: "播放位置"
   durationSec: "总时长"

@@ -1,19 +1,19 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { fetchCollections, fetchFiles } from '../api'
+import { fetchFiles, fetchVideoCollections } from '../api'
 import { FileList } from '../components/FileList'
-import { CollectionGrid } from '../components/CollectionGrid'
+import { VideoCollectionGrid } from '../components/VideoCollectionGrid'
 import { Breadcrumb } from '../components/Breadcrumb'
-import type { Collection, FileItem } from '../types'
+import type { FileItem, VideoCollection } from '../types'
 import { isVideo } from '../utils/format'
 import { playPath, videosPath } from '../utils/route'
 
 export function VideoPage() {
   const params = useParams()
-  const collection = params.collection ?? ''
+  const videoCollection = params.collection ?? ''
   const path = params['*'] ?? ''
   const navigate = useNavigate()
-  const [collections, setCollections] = useState<Collection[]>([])
+  const [videoCollections, setVideoCollections] = useState<VideoCollection[]>([])
   const [files, setFiles] = useState<FileItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -23,12 +23,12 @@ export function VideoPage() {
     setLoading(true)
     setError('')
     const load = async () => {
-      if (collection) {
-        const data = await fetchFiles(collection, path)
+      if (videoCollection) {
+        const data = await fetchFiles(videoCollection, path)
         if (!cancelled) setFiles(data)
       } else {
-        const data = await fetchCollections()
-        if (!cancelled) setCollections(data)
+        const data = await fetchVideoCollections()
+        if (!cancelled) setVideoCollections(data)
       }
     }
     load()
@@ -41,19 +41,19 @@ export function VideoPage() {
     return () => {
       cancelled = true
     }
-  }, [collection, path])
+  }, [videoCollection, path])
 
   const handleClick = (file: FileItem) => {
     if (file.isDir) {
-      navigate(videosPath(collection, file.path))
+      navigate(videosPath(videoCollection, file.path))
     } else if (isVideo(file.name)) {
-      navigate(playPath(collection, file.path))
+      navigate(playPath(videoCollection, file.path))
     }
   }
 
   const handleTitle = () => {
     if (path) {
-      navigate(videosPath(collection))
+      navigate(videosPath(videoCollection))
       return
     }
     navigate('/videos')
@@ -61,22 +61,22 @@ export function VideoPage() {
 
   return (
     <div className="p-6">
-      {collection ? (
+      {videoCollection ? (
         <button type="button" onClick={handleTitle} className="mb-4 text-left text-2xl font-bold">
-          {collection}
+          {videoCollection}
         </button>
       ) : (
         <h1 className="mb-4 text-2xl font-bold">电影</h1>
       )}
-      {collection && <Breadcrumb path={path} onNavigate={(rel) => navigate(videosPath(collection, rel))} />}
+      {videoCollection && <Breadcrumb path={path} onNavigate={(rel) => navigate(videosPath(videoCollection, rel))} />}
       {loading && <Loading />}
       {error && <ErrorMsg msg={error} />}
       {!loading &&
         !error &&
-        (collection ? (
+        (videoCollection ? (
           <FileList files={files} onClick={handleClick} />
         ) : (
-          <CollectionGrid items={collections} onClick={(name) => navigate(videosPath(name))} />
+          <VideoCollectionGrid items={videoCollections} onClick={(name) => navigate(videosPath(name))} />
         ))}
     </div>
   )

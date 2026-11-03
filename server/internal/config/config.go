@@ -4,7 +4,6 @@ import (
 	"errors"
 	"flag"
 	"fmt"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -20,7 +19,6 @@ func init() {
 
 type Config struct {
 	Server ServerConfig `mapstructure:"server"`
-	Video  MediaConfig  `mapstructure:"video"`
 	Agent  AgentConfig  `mapstructure:"agent"`
 	MySQL  MySQLConfig  `mapstructure:"mysql"`
 	Auth   AuthConfig   `mapstructure:"auth"`
@@ -64,18 +62,6 @@ type CORSConfig struct {
 	AllowedOrigins []string `mapstructure:"allowed_origins"`
 }
 
-type MediaConfig struct {
-	// RawFolders 每项为 "名称:路径"，省略名称时取目录名；字符串形式按逗号拆分。
-	RawFolders []string `mapstructure:"folders"`
-
-	Folders []FolderConfig `mapstructure:"-"`
-}
-
-type FolderConfig struct {
-	Path string
-	Name string
-}
-
 type AgentConfig struct {
 	// Token 是 agent 调内部接口的口令。空值一律 401。
 	Token string `mapstructure:"internal_token"`
@@ -111,11 +97,6 @@ func Load(path string) (*Config, error) {
 	}
 
 	cfg.Server.CORS.AllowedOrigins = trimEmpty(cfg.Server.CORS.AllowedOrigins)
-	folders, err := parseFolders(cfg.Video.RawFolders)
-	if err != nil {
-		return nil, err
-	}
-	cfg.Video.Folders = folders
 
 	if err := cfg.validate(); err != nil {
 		return nil, err
@@ -146,27 +127,4 @@ func trimEmpty(items []string) []string {
 		}
 	}
 	return out
-}
-
-func parseFolders(raw []string) ([]FolderConfig, error) {
-	items := trimEmpty(raw)
-	out := make([]FolderConfig, 0, len(items))
-	seen := make(map[string]bool, len(items))
-	for _, item := range items {
-		name, path, ok := strings.Cut(item, ":")
-		if !ok {
-			path = name
-			name = filepath.Base(filepath.Clean(path))
-		}
-		name, path = strings.TrimSpace(name), strings.TrimSpace(path)
-		if name == "" || path == "" {
-			return nil, fmt.Errorf("invalid video.folders item %q", item)
-		}
-		if seen[name] {
-			return nil, fmt.Errorf("duplicate video folder name %q", name)
-		}
-		seen[name] = true
-		out = append(out, FolderConfig{Name: name, Path: path})
-	}
-	return out, nil
 }

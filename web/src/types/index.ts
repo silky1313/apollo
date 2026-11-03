@@ -7,8 +7,19 @@ export type ToolExecutionEvent = Extract<
   { type: 'tool_execution_start' | 'tool_execution_update' | 'tool_execution_end' }
 >
 
-export interface Collection {
+export interface VideoCollection {
   name: string
+}
+
+export interface VideoCollectionDetails {
+  id: number
+  name: string
+  path: string
+}
+
+export interface VideoCollectionInput {
+  name: string
+  path: string
 }
 
 export interface FileItem {

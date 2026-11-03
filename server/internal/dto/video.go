@@ -2,7 +2,7 @@ package dto
 
 import "time"
 
-type Collection struct {
+type VideoCollection struct {
 	Name string `json:"name"`
 }
 
@@ -15,10 +15,10 @@ type FileInfo struct {
 }
 
 type VideoHit struct {
-	CollectionName string `json:"collectionName"`
-	Path           string `json:"path"`
-	Name           string `json:"name"`
-	Size           int64  `json:"size"`
+	VideoCollectionName string `json:"collectionName"`
+	Path                string `json:"path"`
+	Name                string `json:"name"`
+	Size                int64  `json:"size"`
 }
 
 type Subtitle struct {

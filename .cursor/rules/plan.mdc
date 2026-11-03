@@ -1,13 +1,15 @@
 ---
-description: 未完成的 plan 文件名加 todo- 前缀
+description: 功能先写待评审 plan，通过后再实施
 alwaysApply: true
 ---
 
-# Plan 文件名
+# Plan
 
-`plan/` 里未完成的方案，文件名以 `todo-` 开头。做完后去掉前缀，其余文件名不变。
+- 新功能先分析现状，在 `docs/plan/` 创建 `todo-<name>.md`。
+- Plan 未经用户明确评审通过，不修改业务代码；评审意见只更新 Plan。
+- 实施完成并通过验证后，去掉文件名的 `todo-` 前缀，其余名称不变。
 
 ```
-plan/todo-handler-split.md   # 未完成
-plan/handler-split.md        # 已完成
+docs/plan/todo-handler-split.md   # 待评审或未完成
+docs/plan/handler-split.md        # 已完成
 ```

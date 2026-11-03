@@ -10,22 +10,22 @@ const (
 )
 
 type UpdateHistory struct {
-	UserID      uint64
-	Collection  string
-	Path        string
-	PositionSec float64
-	DurationSec float64
-	Ended       bool
+	UserID          uint64
+	VideoCollection string
+	Path            string
+	PositionSec     float64
+	DurationSec     float64
+	Ended           bool
 }
 
 type Record struct {
-	UserID      uint64    `json:"-"`
-	Collection  string    `json:"collection"`
-	Path        string    `json:"path"`
-	PositionSec float64   `json:"positionSec"`
-	DurationSec float64   `json:"durationSec"`
-	CreatedAt   time.Time `json:"createdAt"`
-	UpdatedAt   time.Time `json:"updatedAt"`
+	UserID          uint64    `json:"-"`
+	VideoCollection string    `json:"collection"`
+	Path            string    `json:"path"`
+	PositionSec     float64   `json:"positionSec"`
+	DurationSec     float64   `json:"durationSec"`
+	CreatedAt       time.Time `json:"createdAt"`
+	UpdatedAt       time.Time `json:"updatedAt"`
 }
 
 func (r *Record) Finished() bool {
@@ -47,23 +47,23 @@ func (r *Record) ResumeSec() float64 {
 }
 
 type WatchingItem struct {
-	Collection string `json:"collection"`
-	Path       string `json:"path"`
-	Position   string `json:"position"`
-	Duration   string `json:"duration"`
-	CreatedAt  string `json:"createdAt"`
+	VideoCollection string `json:"collection"`
+	Path            string `json:"path"`
+	Position        string `json:"position"`
+	Duration        string `json:"duration"`
+	CreatedAt       string `json:"createdAt"`
 }
 
 type FinishedItem struct {
-	Collection string `json:"collection"`
-	Path       string `json:"path"`
-	CreatedAt  string `json:"createdAt"`
+	VideoCollection string `json:"collection"`
+	Path            string `json:"path"`
+	CreatedAt       string `json:"createdAt"`
 }
 
 type BarelyItem struct {
-	Collection string `json:"collection"`
-	Path       string `json:"path"`
-	CreatedAt  string `json:"createdAt"`
+	VideoCollection string `json:"collection"`
+	Path            string `json:"path"`
+	CreatedAt       string `json:"createdAt"`
 }
 
 type VideoViewHistory struct {

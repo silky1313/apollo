@@ -20,6 +20,12 @@ history:
   not_found: "No video view history"
   position_out_of_range: "Playback position exceeds the video duration"
 
+video_collection:
+  not_found: "Video collection not found"
+  name_taken: "Video collection name already exists"
+  invalid_name: "Invalid video collection name"
+  invalid_path: "Video collection path must be an existing directory"
+
 media:
   folder_not_found: "Folder \"{{.Folder}}\" not found"
   path_forbidden: "Path is not allowed"

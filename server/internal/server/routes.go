@@ -10,10 +10,14 @@ import (
 )
 
 func newHandler(cfg *config.Config) *handler.Handler {
-	videos := service.NewVideoService(cfg.Video.Folders)
+	videoCollectionRepo := dao.VideoCollectionRepository()
+	videoViewHistoryRepo := dao.VideoViewHistoryRepository()
+	transactions := dao.Transactor()
+	videoCollections := service.NewVideoCollectionService(videoCollectionRepo, videoViewHistoryRepo, transactions)
+	videos := service.NewVideoService(videoCollectionRepo)
 	users := service.NewUserService(dao.UserRepository())
-	history := service.NewHistoryService(dao.HistoryRepository(), videos)
-	return handler.New(cfg, users, history, videos)
+	videoViewHistory := service.NewVideoViewHistoryService(videoViewHistoryRepo, videoCollectionRepo, videos, transactions)
+	return handler.New(cfg, users, videoViewHistory, videos, videoCollections)
 }
 
 func NewRouter(cfg *config.Config, h *handler.Handler) *gin.Engine {
@@ -38,12 +42,16 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 	protected := api.Group("", mid.RequireToken(cfg.Auth.JWTSecret))
 	{
 		protected.GET("/auth/me", h.Me)
-		protected.GET("/videos/collections", h.ListCollections)
+		protected.GET("/videos/collections", h.ListVideoCollections)
 		protected.GET("/videos", h.ListVideos)
 		protected.GET("/videos/stream", h.StreamVideo)
 		protected.GET("/videos/subtitle", h.GetSubtitle)
 		protected.GET("/videos/view_history", h.GetUserVideoViewHistory)
 		protected.PUT("/videos/view_history", h.UpdateVideoViewHistory)
+		protected.GET("/settings/videos/collections", h.ListVideoCollectionDetails)
+		protected.POST("/settings/videos/collections", h.CreateVideoCollection)
+		protected.PUT("/settings/videos/collections/:id", h.UpdateVideoCollection)
+		protected.DELETE("/settings/videos/collections/:id", h.DeleteVideoCollection)
 	}
 
 	// 内部接口，需要 agent token，供agent调用

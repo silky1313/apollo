@@ -1,6 +1,7 @@
 field:
   username: "Username"
   password: "Password"
+  name: "Name"
   path: "Path"
   positionSec: "Playback position"
   durationSec: "Duration"

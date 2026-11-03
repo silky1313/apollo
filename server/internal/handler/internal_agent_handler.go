@@ -42,7 +42,7 @@ func (h *Handler) SearchVideos(c *gin.Context) {
 	if !bindQuery(c, &q) {
 		return
 	}
-	hits, err := h.videos.SearchVideos(q.Query, q.Limit)
+	hits, err := h.videos.SearchVideos(c.Request.Context(), q.Query, q.Limit)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -55,7 +55,7 @@ func (h *Handler) GetVideoViewHistory(c *gin.Context) {
 	if !bindQuery(c, &q) {
 		return
 	}
-	out, err := h.history.GetVideoViewHistory(c.Request.Context(), q.UserID)
+	out, err := h.videoViewHistory.GetVideoViewHistory(c.Request.Context(), q.UserID)
 	if err != nil {
 		mid.Fail(c, err)
 		return

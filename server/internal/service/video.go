@@ -1,6 +1,8 @@
 package service
 
 import (
+	"context"
+	"errors"
 	"io"
 	"io/fs"
 	"net/http"
@@ -8,9 +10,10 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/silky1313/apollo/server/internal/config"
+	"github.com/silky1313/apollo/server/internal/dao"
 	"github.com/silky1313/apollo/server/internal/dto"
 	"github.com/silky1313/apollo/server/internal/http/apperr"
+	"gorm.io/gorm"
 )
 
 const (
@@ -32,24 +35,33 @@ type OpenedMedia struct {
 	Size   int64
 }
 
+type videoCollectionReader interface {
+	List(context.Context) ([]dao.VideoCollection, error)
+	GetByName(context.Context, string) (*dao.VideoCollection, error)
+}
+
 type VideoService struct {
-	folders []config.FolderConfig
+	videoCollections videoCollectionReader
 }
 
-func NewVideoService(folders []config.FolderConfig) *VideoService {
-	return &VideoService{folders: folders}
+func NewVideoService(videoCollections videoCollectionReader) *VideoService {
+	return &VideoService{videoCollections: videoCollections}
 }
 
-func (s *VideoService) ListCollections() []dto.Collection {
-	items := make([]dto.Collection, 0, len(s.folders))
-	for _, folder := range s.folders {
-		items = append(items, dto.Collection{Name: folder.Name})
+func (s *VideoService) ListVideoCollections(ctx context.Context) ([]dto.VideoCollection, error) {
+	videoCollections, err := s.videoCollections.List(ctx)
+	if err != nil {
+		return nil, err
 	}
-	return items
+	items := make([]dto.VideoCollection, 0, len(videoCollections))
+	for i := range videoCollections {
+		items = append(items, dto.VideoCollection{Name: videoCollections[i].Name})
+	}
+	return items, nil
 }
 
-func (s *VideoService) ListVideos(collection, queryPath string) ([]dto.FileInfo, error) {
-	baseDir, err := s.collectionDir(collection)
+func (s *VideoService) ListVideos(ctx context.Context, videoCollection, queryPath string) ([]dto.FileInfo, error) {
+	baseDir, err := s.videoCollectionDir(ctx, videoCollection)
 	if err != nil {
 		return nil, err
 	}
@@ -59,8 +71,8 @@ func (s *VideoService) ListVideos(collection, queryPath string) ([]dto.FileInfo,
 	return listFiles(baseDir, queryPath, kindVideo)
 }
 
-func (s *VideoService) OpenVideo(collection, relPath string) (*OpenedMedia, error) {
-	fullPath, err := s.collectionFile(collection, relPath, isVideoFile, ErrNotVideo)
+func (s *VideoService) OpenVideo(ctx context.Context, videoCollection, relPath string) (*OpenedMedia, error) {
+	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isVideoFile, ErrNotVideo)
 	if err != nil {
 		return nil, err
 	}
@@ -81,8 +93,8 @@ func (s *VideoService) OpenVideo(collection, relPath string) (*OpenedMedia, erro
 	return &OpenedMedia{Reader: file, Path: fullPath, Size: info.Size()}, nil
 }
 
-func (s *VideoService) ReadSubtitle(collection, relPath string) (*dto.Subtitle, error) {
-	fullPath, err := s.collectionFile(collection, relPath, isSubtitleFile, ErrNotSubtitle)
+func (s *VideoService) ReadSubtitle(ctx context.Context, videoCollection, relPath string) (*dto.Subtitle, error) {
+	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isSubtitleFile, ErrNotSubtitle)
 	if err != nil {
 		return nil, err
 	}
@@ -93,7 +105,7 @@ func (s *VideoService) ReadSubtitle(collection, relPath string) (*dto.Subtitle, 
 	return &dto.Subtitle{Path: fullPath, Data: data}, nil
 }
 
-func (s *VideoService) SearchVideos(query string, limit int) ([]dto.VideoHit, error) {
+func (s *VideoService) SearchVideos(ctx context.Context, query string, limit int) ([]dto.VideoHit, error) {
 	if query == "" {
 		return nil, apperr.ErrInvalidParams
 	}
@@ -107,18 +119,22 @@ func (s *VideoService) SearchVideos(query string, limit int) ([]dto.VideoHit, er
 	}
 
 	needle := strings.ToLower(query)
+	videoCollections, err := s.videoCollections.List(ctx)
+	if err != nil {
+		return nil, err
+	}
 	hits := make([]dto.VideoHit, 0)
-	for _, folder := range s.folders {
-		found, err := findVideos(folder.Path, needle, limit-len(hits))
+	for i := range videoCollections {
+		found, err := findVideos(videoCollections[i].Path, needle, limit-len(hits))
 		if err != nil {
 			return nil, err
 		}
 		for _, hit := range found {
 			hits = append(hits, dto.VideoHit{
-				CollectionName: folder.Name,
-				Path:           hit.Path,
-				Name:           hit.Name,
-				Size:           hit.Size,
+				VideoCollectionName: videoCollections[i].Name,
+				Path:                hit.Path,
+				Name:                hit.Name,
+				Size:                hit.Size,
 			})
 		}
 		if len(hits) >= limit {
@@ -128,8 +144,8 @@ func (s *VideoService) SearchVideos(query string, limit int) ([]dto.VideoHit, er
 	return hits, nil
 }
 
-func (s *VideoService) ValidateVideo(collection, relPath string) error {
-	fullPath, err := s.collectionFile(collection, relPath, isVideoFile, ErrNotVideo)
+func (s *VideoService) ValidateVideo(ctx context.Context, videoCollection, relPath string) error {
+	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isVideoFile, ErrNotVideo)
 	if err != nil {
 		return err
 	}
@@ -140,11 +156,17 @@ func (s *VideoService) ValidateVideo(collection, relPath string) error {
 	return nil
 }
 
-func (s *VideoService) collectionFile(collection, relPath string, matches func(string) bool, typeErr error) (string, error) {
+func (s *VideoService) videoCollectionFile(
+	ctx context.Context,
+	videoCollection,
+	relPath string,
+	matches func(string) bool,
+	typeErr error,
+) (string, error) {
 	if !matches(relPath) {
 		return "", typeErr
 	}
-	baseDir, err := s.collectionDir(collection)
+	baseDir, err := s.videoCollectionDir(ctx, videoCollection)
 	if err != nil {
 		return "", err
 	}
@@ -154,16 +176,18 @@ func (s *VideoService) collectionFile(collection, relPath string, matches func(s
 	return withinDir(baseDir, relPath)
 }
 
-func (s *VideoService) collectionDir(name string) (string, error) {
+func (s *VideoService) videoCollectionDir(ctx context.Context, name string) (string, error) {
 	if name == "" {
 		return "", apperr.ErrInvalidParams
 	}
-	for _, folder := range s.folders {
-		if folder.Name == name {
-			return folder.Path, nil
-		}
+	videoCollection, err := s.videoCollections.GetByName(ctx, name)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", ErrFolderNotFound.With("Folder", name)
 	}
-	return "", ErrFolderNotFound.With("Folder", name)
+	if err != nil {
+		return "", err
+	}
+	return videoCollection.Path, nil
 }
 
 // 判断 subPath 是否在 baseDir 的子目录下

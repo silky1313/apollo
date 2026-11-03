@@ -46,13 +46,7 @@ func loadTestConfig() (testConfig, error) {
 		}
 	}
 
-	_, mediaDir, err := firstVideoFolder(values["VIDEO_FOLDERS"])
-	if err != nil {
-		return testConfig{}, err
-	}
-	if value := values["E2E_MEDIA_DIR"]; value != "" {
-		mediaDir = value
-	}
+	mediaDir := valueOr(values, "E2E_MEDIA_DIR", filepath.Join(root, "test/testdata/media"))
 
 	webPort := valueOr(values, "WEB_PORT", "5173")
 	serverPort := valueOr(values, "SERVER_PORT", "8080")
@@ -96,24 +90,6 @@ func loadEnvFile(path string, values map[string]string) error {
 		return fmt.Errorf("read %s: %w", path, err)
 	}
 	return nil
-}
-
-func firstVideoFolder(value string) (string, string, error) {
-	item, _, _ := strings.Cut(value, ",")
-	item = strings.TrimSpace(item)
-	if item == "" {
-		return "", "", fmt.Errorf("VIDEO_FOLDERS is empty")
-	}
-	name, path, ok := strings.Cut(item, ":")
-	if !ok {
-		path = name
-		name = filepath.Base(filepath.Clean(path))
-	}
-	name, path = strings.TrimSpace(name), strings.TrimSpace(path)
-	if name == "" || path == "" {
-		return "", "", fmt.Errorf("invalid VIDEO_FOLDERS item %q", item)
-	}
-	return name, path, nil
 }
 
 func valueOr(values map[string]string, key, fallback string) string {

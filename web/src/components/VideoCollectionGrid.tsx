@@ -1,7 +1,7 @@
-import type { Collection } from '../types'
+import type { VideoCollection } from '../types'
 
-interface CollectionGridProps {
-  items: Collection[]
+interface VideoCollectionGridProps {
+  items: VideoCollection[]
   onClick: (name: string) => void
 }
 
@@ -13,7 +13,7 @@ const COLORS = [
   'from-blue-400 to-sky-500',
 ]
 
-export function CollectionGrid({ items, onClick }: CollectionGridProps) {
+export function VideoCollectionGrid({ items, onClick }: VideoCollectionGridProps) {
   if (items.length === 0) {
     return <div className="py-16 text-center text-[var(--text-secondary)]">暂无集合</div>
   }

@@ -10,7 +10,7 @@ import (
 )
 
 // configEnvPrefixes 对应 config.yaml 的顶层 key；AutomaticEnv 会读到外部 shell 的同名变量，测试前先清掉。
-var configEnvPrefixes = []string{"SERVER_", "VIDEO_", "AGENT_", "MYSQL_", "AUTH_", "I18N_"}
+var configEnvPrefixes = []string{"SERVER_", "AGENT_", "MYSQL_", "AUTH_", "I18N_"}
 
 func clearConfigEnv(t *testing.T) {
 	for _, kv := range os.Environ() {
@@ -52,7 +52,6 @@ func TestLoad(t *testing.T) {
 	env := baseEnv()
 	env["SERVER_PORT"] = "9090"
 	env["SERVER_CORS_ALLOWED_ORIGINS"] = "http://a, http://b"
-	env["VIDEO_FOLDERS"] = "电影:/data/a, 纪录片:/data/b,/data/动画"
 	env["AGENT_INTERNAL_TOKEN"] = "s3cret"
 	env["MYSQL_PORT"] = "3306"
 
@@ -61,14 +60,6 @@ func TestLoad(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	wantFolders := []FolderConfig{
-		{Name: "电影", Path: "/data/a"},
-		{Name: "纪录片", Path: "/data/b"},
-		{Name: "动画", Path: "/data/动画"},
-	}
-	if !reflect.DeepEqual(cfg.Video.Folders, wantFolders) {
-		t.Errorf("folders = %+v", cfg.Video.Folders)
-	}
 	if !reflect.DeepEqual(cfg.Server.CORS.AllowedOrigins, []string{"http://a", "http://b"}) {
 		t.Errorf("allowed_origins = %v", cfg.Server.CORS.AllowedOrigins)
 	}
@@ -119,8 +110,8 @@ func TestLoadUnsetDefaults(t *testing.T) {
 	if cfg.Server.Port != 8080 {
 		t.Errorf("port = %d", cfg.Server.Port)
 	}
-	if len(cfg.Video.Folders) != 0 || len(cfg.Server.CORS.AllowedOrigins) != 0 {
-		t.Errorf("folders = %+v, origins = %v", cfg.Video.Folders, cfg.Server.CORS.AllowedOrigins)
+	if len(cfg.Server.CORS.AllowedOrigins) != 0 {
+		t.Errorf("origins = %v", cfg.Server.CORS.AllowedOrigins)
 	}
 	m := cfg.MySQL
 	if m.MaxOpenConns != 16 || m.MaxIdleConns != 8 || m.ConnMaxLifeTime != time.Hour ||
@@ -134,11 +125,5 @@ func TestLoadRequiresSecret(t *testing.T) {
 	env["AUTH_JWT_SECRET"] = ""
 	if _, err := loadWithEnv(t, env); err == nil {
 		t.Fatal("expected error when auth.jwt_secret is empty")
-	}
-}
-
-func TestParseFoldersDuplicate(t *testing.T) {
-	if _, err := parseFolders([]string{"a:/x", "a:/y"}); err == nil {
-		t.Fatal("expected duplicate name error")
 	}
 }

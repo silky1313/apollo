@@ -19,7 +19,7 @@ type UserService interface {
 	Get(context.Context, uint64) (*dto.User, error)
 }
 
-type HistoryService interface {
+type VideoViewHistoryService interface {
 	UpdateHistory(context.Context, dto.UpdateHistory) error
 	Get(context.Context, uint64, string, string) (*dto.Record, error)
 	List(context.Context, uint64) ([]dto.Record, error)
@@ -27,22 +27,42 @@ type HistoryService interface {
 }
 
 type VideoService interface {
-	ListCollections() []dto.Collection
-	ListVideos(string, string) ([]dto.FileInfo, error)
-	OpenVideo(string, string) (*service.OpenedMedia, error)
-	ReadSubtitle(string, string) (*dto.Subtitle, error)
-	SearchVideos(string, int) ([]dto.VideoHit, error)
+	ListVideoCollections(context.Context) ([]dto.VideoCollection, error)
+	ListVideos(context.Context, string, string) ([]dto.FileInfo, error)
+	OpenVideo(context.Context, string, string) (*service.OpenedMedia, error)
+	ReadSubtitle(context.Context, string, string) (*dto.Subtitle, error)
+	SearchVideos(context.Context, string, int) ([]dto.VideoHit, error)
+}
+
+type VideoCollectionService interface {
+	List(context.Context) ([]dto.VideoCollectionDetails, error)
+	Create(context.Context, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
+	Update(context.Context, uint64, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
+	Delete(context.Context, uint64) error
 }
 
 type Handler struct {
-	cfg     *config.Config
-	users   UserService
-	history HistoryService
-	videos  VideoService
+	cfg              *config.Config
+	users            UserService
+	videoViewHistory VideoViewHistoryService
+	videos           VideoService
+	videoCollections VideoCollectionService
 }
 
-func New(cfg *config.Config, users UserService, history HistoryService, videos VideoService) *Handler {
-	return &Handler{cfg: cfg, users: users, history: history, videos: videos}
+func New(
+	cfg *config.Config,
+	users UserService,
+	videoViewHistory VideoViewHistoryService,
+	videos VideoService,
+	videoCollections VideoCollectionService,
+) *Handler {
+	return &Handler{
+		cfg:              cfg,
+		users:            users,
+		videoViewHistory: videoViewHistory,
+		videos:           videos,
+		videoCollections: videoCollections,
+	}
 }
 
 func bindJSON(c *gin.Context, req any) bool {

@@ -22,6 +22,8 @@ var _ = []*apperr.Error{
 	mid.ErrUnauthorized, mid.ErrAgentUnauthorized,
 	service.ErrUserNotFound, service.ErrUsernameTaken, service.ErrBadCredentials,
 	service.ErrHistoryNotFound, service.ErrPositionOutOfRange,
+	service.ErrVideoCollectionNotFound, service.ErrVideoCollectionNameTaken,
+	service.ErrVideoCollectionInvalidName, service.ErrVideoCollectionInvalidPath,
 	service.ErrFolderNotFound, service.ErrPathForbidden, service.ErrNotVideo, service.ErrNotSubtitle, service.ErrFileNotFound,
 }
 

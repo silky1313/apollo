@@ -49,6 +49,10 @@ func (c *apiClient) put(path string, body any, headers ...string) apiResponse {
 	return c.do(http.MethodPut, path, body, headers...)
 }
 
+func (c *apiClient) delete(path string, headers ...string) apiResponse {
+	return c.do(http.MethodDelete, path, nil, headers...)
+}
+
 func (c *apiClient) do(method, path string, body any, headers ...string) apiResponse {
 	c.t.Helper()
 	var reader io.Reader

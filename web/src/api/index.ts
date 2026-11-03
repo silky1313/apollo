@@ -1,5 +1,7 @@
 import type {
-  Collection,
+  VideoCollection,
+  VideoCollectionDetails,
+  VideoCollectionInput,
   FileItem,
   ChatEvent,
   ChatMessage,
@@ -70,15 +72,47 @@ export async function fetchMe(): Promise<User | null> {
   return res.json()
 }
 
-export async function fetchCollections(): Promise<Collection[]> {
+export async function fetchVideoCollections(): Promise<VideoCollection[]> {
   const res = await request('/api/videos/collections')
   if (!res.ok) throw new Error('Failed to fetch collections')
   const data = await res.json()
   return data ?? []
 }
 
-export async function fetchFiles(collection: string, path = ''): Promise<FileItem[]> {
-  const params = new URLSearchParams({ collection })
+export async function fetchVideoCollectionDetails(): Promise<VideoCollectionDetails[]> {
+  const res = await request('/api/settings/videos/collections')
+  if (!res.ok) throw await errorFrom(res, '加载 Video Collection 失败')
+  const data = await res.json()
+  return data ?? []
+}
+
+export async function createVideoCollection(input: VideoCollectionInput): Promise<VideoCollectionDetails> {
+  const res = await request('/api/settings/videos/collections', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw await errorFrom(res, '新增 Video Collection 失败')
+  return res.json()
+}
+
+export async function updateVideoCollection(id: number, input: VideoCollectionInput): Promise<VideoCollectionDetails> {
+  const res = await request(`/api/settings/videos/collections/${id}`, {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(input),
+  })
+  if (!res.ok) throw await errorFrom(res, '保存 Video Collection 失败')
+  return res.json()
+}
+
+export async function deleteVideoCollection(id: number): Promise<void> {
+  const res = await request(`/api/settings/videos/collections/${id}`, { method: 'DELETE' })
+  if (!res.ok) throw await errorFrom(res, '删除 Video Collection 失败')
+}
+
+export async function fetchFiles(videoCollection: string, path = ''): Promise<FileItem[]> {
+  const params = new URLSearchParams({ collection: videoCollection })
   if (path) params.set('path', path)
   const res = await request(`/api/videos?${params}`)
   if (!res.ok) throw new Error('Failed to fetch videos')
@@ -86,8 +120,8 @@ export async function fetchFiles(collection: string, path = ''): Promise<FileIte
   return data ?? []
 }
 
-export async function fetchVideoViewHistory(collection: string, path: string): Promise<VideoViewHistory | null> {
-  const params = new URLSearchParams({ collection, path })
+export async function fetchVideoViewHistory(videoCollection: string, path: string): Promise<VideoViewHistory | null> {
+  const params = new URLSearchParams({ collection: videoCollection, path })
   const res = await request(`/api/videos/view_history?${params}`)
   if (res.status === 404) return null
   if (!res.ok) throw await errorFrom(res, '加载播放进度失败')
@@ -105,12 +139,12 @@ export async function reportProgress(report: ProgressReport, keepalive = false):
   if (!res.ok) throw await errorFrom(res, '保存进度失败')
 }
 
-export function getStreamUrl(collection: string, path: string): string {
-  return `/api/videos/stream?${new URLSearchParams({ collection, path })}`
+export function getStreamUrl(videoCollection: string, path: string): string {
+  return `/api/videos/stream?${new URLSearchParams({ collection: videoCollection, path })}`
 }
 
-export function getSubtitleUrl(collection: string, path: string): string {
-  return `/api/videos/subtitle?${new URLSearchParams({ collection, path })}`
+export function getSubtitleUrl(videoCollection: string, path: string): string {
+  return `/api/videos/subtitle?${new URLSearchParams({ collection: videoCollection, path })}`
 }
 
 export async function fetchChats(): Promise<ChatSummary[]> {

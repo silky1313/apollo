@@ -12,8 +12,8 @@ make e2e-dev
 
 1. 删除 dev 容器和数据库卷；
 2. 从当前代码重建全部服务；
-3. 将 `test/testdata/media` 下的目录挂载为 5 个片库；
-4. 导入 `test/testdata/fixtures.sql`；
+3. 将 `test/testdata/media` 挂载到 server 的 `/media`；
+4. 导入包含 5 个 Video Collection 的 `test/testdata/fixtures.sql`；
 5. 执行功能和真实 Agent 测试。
 
 ## 固定数据

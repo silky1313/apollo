@@ -2,8 +2,7 @@
 
 COMPOSE := docker compose --env-file .env --env-file .env.local
 E2E_DEV_MEDIA_ROOT := $(CURDIR)/test/testdata/media
-E2E_DEV_VIDEO_FOLDERS := 科幻电影:$(E2E_DEV_MEDIA_ROOT)/科幻电影,历史影视:$(E2E_DEV_MEDIA_ROOT)/历史影视,美剧:$(E2E_DEV_MEDIA_ROOT)/美剧,诺兰精选:$(E2E_DEV_MEDIA_ROOT)/诺兰精选,宫崎骏动画:$(E2E_DEV_MEDIA_ROOT)/宫崎骏动画
-E2E_DEV_COMPOSE := MEDIA_ROOT="$(E2E_DEV_MEDIA_ROOT)" VIDEO_FOLDERS="$(E2E_DEV_VIDEO_FOLDERS)" $(COMPOSE)
+E2E_DEV_COMPOSE := MEDIA_ROOT="$(E2E_DEV_MEDIA_ROOT)" $(COMPOSE)
 
 help: ## 显示命令
 	@grep -E '^[a-zA-Z0-9_][a-zA-Z0-9_-]*:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'

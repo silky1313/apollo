@@ -23,9 +23,11 @@ var logLevels = map[string]logger.LogLevel{
 
 // repositories 在 Open 成功后注册，进程内复用同一组仓储。
 type repositories struct {
-	db      *gorm.DB
-	users   *userRepository
-	history *historyRepository
+	db               *gorm.DB
+	transactions     *transactor
+	users            *userRepository
+	videoCollections *videoCollectionRepository
+	videoViewHistory *videoViewHistoryRepository
 }
 
 var gm atomic.Pointer[repositories]
@@ -37,9 +39,23 @@ func UserRepository() *userRepository {
 	return nil
 }
 
-func HistoryRepository() *historyRepository {
+func Transactor() *transactor {
 	if s := gm.Load(); s != nil {
-		return s.history
+		return s.transactions
+	}
+	return nil
+}
+
+func VideoViewHistoryRepository() *videoViewHistoryRepository {
+	if s := gm.Load(); s != nil {
+		return s.videoViewHistory
+	}
+	return nil
+}
+
+func VideoCollectionRepository() *videoCollectionRepository {
+	if s := gm.Load(); s != nil {
+		return s.videoCollections
 	}
 	return nil
 }
@@ -89,9 +105,11 @@ func Open(ctx context.Context, cfg config.MySQLConfig) error {
 		return fmt.Errorf("connect mysql %s: %w", dsn.Addr, err)
 	}
 	gm.Store(&repositories{
-		db:      gdb,
-		users:   &userRepository{db: gdb},
-		history: &historyRepository{db: gdb},
+		db:               gdb,
+		transactions:     &transactor{db: gdb},
+		users:            &userRepository{db: gdb},
+		videoCollections: &videoCollectionRepository{db: gdb},
+		videoViewHistory: &videoViewHistoryRepository{db: gdb},
 	})
 	return nil
 }

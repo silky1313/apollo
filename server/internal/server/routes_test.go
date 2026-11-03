@@ -1,6 +1,7 @@
 package server
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -12,11 +13,13 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky1313/apollo/server/internal/config"
+	"github.com/silky1313/apollo/server/internal/dao"
 	"github.com/silky1313/apollo/server/internal/dto"
 	"github.com/silky1313/apollo/server/internal/handler"
 	"github.com/silky1313/apollo/server/internal/http/i18n"
 	"github.com/silky1313/apollo/server/internal/http/mid"
 	"github.com/silky1313/apollo/server/internal/service"
+	"gorm.io/gorm"
 )
 
 func TestMain(m *testing.M) {
@@ -28,7 +31,7 @@ func TestMain(m *testing.M) {
 
 func TestRoutePaths(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	r := NewRouter(&config.Config{}, handler.New(nil, nil, nil, nil))
+	r := NewRouter(&config.Config{}, handler.New(nil, nil, nil, nil, nil))
 	got := map[string]bool{}
 	for _, route := range r.Routes() {
 		got[route.Method+" "+route.Path] = true
@@ -41,6 +44,10 @@ func TestRoutePaths(t *testing.T) {
 		"GET /api/videos/stream",
 		"GET /api/videos/view_history",
 		"PUT /api/videos/view_history",
+		"GET /api/settings/videos/collections",
+		"POST /api/settings/videos/collections",
+		"PUT /api/settings/videos/collections/:id",
+		"DELETE /api/settings/videos/collections/:id",
 		"GET /internal/agent/videos/search",
 		"GET /internal/agent/video_view_history",
 	} {
@@ -56,12 +63,11 @@ func TestInternalAgentRoutes(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "keep.mp4"), []byte("abc"), 0o644); err != nil {
 		t.Fatal(err)
 	}
-	cfg := &config.Config{
-		Agent: config.AgentConfig{Token: "secret"},
-		Video: config.MediaConfig{Folders: []config.FolderConfig{{Name: "电影", Path: dir}}},
-	}
-	videos := service.NewVideoService(cfg.Video.Folders)
-	r := NewRouter(cfg, handler.New(cfg, nil, nil, videos))
+	cfg := &config.Config{Agent: config.AgentConfig{Token: "secret"}}
+	videos := service.NewVideoService(staticVideoCollectionRepository{
+		items: []dao.VideoCollection{{ID: 1, Name: "电影", Path: dir}},
+	})
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, videos, nil))
 
 	t.Run("missing token", func(t *testing.T) {
 		expectInternal(t, r, "/internal/agent/videos/search?query=keep", "", http.StatusUnauthorized, "agent.unauthorized")
@@ -71,7 +77,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 	})
 	t.Run("empty configured token", func(t *testing.T) {
 		emptyCfg := &config.Config{}
-		empty := NewRouter(emptyCfg, handler.New(emptyCfg, nil, nil, service.NewVideoService(nil)))
+		empty := NewRouter(emptyCfg, handler.New(emptyCfg, nil, nil, service.NewVideoService(staticVideoCollectionRepository{}), nil))
 		req := httptest.NewRequest(http.MethodGet, "/internal/agent/videos/search?query=keep", nil)
 		req.Header.Set("Authorization", "Bearer ")
 		w := httptest.NewRecorder()
@@ -92,13 +98,179 @@ func TestInternalAgentRoutes(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &hits); err != nil {
 			t.Fatal(err)
 		}
-		if len(hits) != 1 || hits[0].CollectionName != "电影" || hits[0].Path != "keep.mp4" || hits[0].Name != "keep.mp4" || hits[0].Size != 3 {
+		if len(hits) != 1 || hits[0].VideoCollectionName != "电影" || hits[0].Path != "keep.mp4" || hits[0].Name != "keep.mp4" || hits[0].Size != 3 {
 			t.Fatalf("hits = %+v", hits)
 		}
 	})
 	t.Run("history requires user", func(t *testing.T) {
 		expectInternal(t, r, "/internal/agent/video_view_history", "secret", http.StatusBadRequest, "common.invalid_params")
 	})
+}
+
+type staticVideoCollectionRepository struct {
+	items []dao.VideoCollection
+}
+
+func (s staticVideoCollectionRepository) List(context.Context) ([]dao.VideoCollection, error) {
+	return append([]dao.VideoCollection(nil), s.items...), nil
+}
+
+func (s staticVideoCollectionRepository) GetByName(_ context.Context, name string) (*dao.VideoCollection, error) {
+	for i := range s.items {
+		if s.items[i].Name == name {
+			item := s.items[i]
+			return &item, nil
+		}
+	}
+	return nil, gorm.ErrRecordNotFound
+}
+
+type stubVideoCollectionService struct {
+	list   func(context.Context) ([]dto.VideoCollectionDetails, error)
+	create func(context.Context, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
+	update func(context.Context, uint64, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
+	delete func(context.Context, uint64) error
+}
+
+func (s stubVideoCollectionService) List(ctx context.Context) ([]dto.VideoCollectionDetails, error) {
+	return s.list(ctx)
+}
+
+func (s stubVideoCollectionService) Create(ctx context.Context, in dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+	return s.create(ctx, in)
+}
+
+func (s stubVideoCollectionService) Update(
+	ctx context.Context,
+	id uint64,
+	in dto.VideoCollectionInput,
+) (*dto.VideoCollectionDetails, error) {
+	return s.update(ctx, id, in)
+}
+
+func (s stubVideoCollectionService) Delete(ctx context.Context, id uint64) error {
+	return s.delete(ctx, id)
+}
+
+func TestVideoCollectionRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const secret = "jwt-secret"
+	token, err := mid.Generate(secret, time.Hour, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := stubVideoCollectionService{
+		list: func(context.Context) ([]dto.VideoCollectionDetails, error) {
+			return []dto.VideoCollectionDetails{{ID: 1, Name: "电影", Path: "/media"}}, nil
+		},
+		create: func(_ context.Context, in dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+			return &dto.VideoCollectionDetails{ID: 2, Name: in.Name, Path: in.Path}, nil
+		},
+		update: func(_ context.Context, id uint64, in dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+			return &dto.VideoCollectionDetails{ID: id, Name: in.Name, Path: in.Path}, nil
+		},
+		delete: func(context.Context, uint64) error { return nil },
+	}
+	cfg := &config.Config{Auth: config.AuthConfig{JWTSecret: secret}}
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, nil, svc))
+
+	tests := []struct {
+		name   string
+		method string
+		path   string
+		body   string
+		status int
+		want   string
+	}{
+		{name: "list", method: http.MethodGet, path: "/api/settings/videos/collections", status: http.StatusOK,
+			want: `[{"id":1,"name":"电影","path":"/media"}]`},
+		{name: "create", method: http.MethodPost, path: "/api/settings/videos/collections",
+			body: `{"name":"纪录片","path":"/docs"}`, status: http.StatusCreated,
+			want: `{"id":2,"name":"纪录片","path":"/docs"}`},
+		{name: "update", method: http.MethodPut, path: "/api/settings/videos/collections/7",
+			body: `{"name":"动画","path":"/anime"}`, status: http.StatusOK,
+			want: `{"id":7,"name":"动画","path":"/anime"}`},
+		{name: "delete", method: http.MethodDelete, path: "/api/settings/videos/collections/7", status: http.StatusNoContent},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			w := doVideoCollectionRequest(r, tt.method, tt.path, tt.body, token)
+			if w.Code != tt.status || w.Body.String() != tt.want {
+				t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
+			}
+		})
+	}
+
+	w := doVideoCollectionRequest(r, http.MethodGet, "/api/settings/videos/collections", "", "")
+	if w.Code != http.StatusUnauthorized {
+		t.Fatalf("unauthorized status = %d body = %s", w.Code, w.Body.Bytes())
+	}
+}
+
+func TestVideoCollectionRouteErrors(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const secret = "jwt-secret"
+	token, err := mid.Generate(secret, time.Hour, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	svc := stubVideoCollectionService{
+		list: func(context.Context) ([]dto.VideoCollectionDetails, error) { return nil, nil },
+		create: func(context.Context, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+			return nil, service.ErrVideoCollectionNameTaken
+		},
+		update: func(context.Context, uint64, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+			return nil, service.ErrVideoCollectionNotFound
+		},
+		delete: func(context.Context, uint64) error { return service.ErrVideoCollectionNotFound },
+	}
+	cfg := &config.Config{Auth: config.AuthConfig{JWTSecret: secret}}
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, nil, svc))
+
+	tests := []struct {
+		method string
+		path   string
+		body   string
+		status int
+		code   string
+	}{
+		{method: http.MethodPost, path: "/api/settings/videos/collections", body: `{"name":"电影","path":"/media"}`,
+			status: http.StatusConflict, code: "video_collection.name_taken"},
+		{method: http.MethodPut, path: "/api/settings/videos/collections/9", body: `{"name":"电影","path":"/media"}`,
+			status: http.StatusNotFound, code: "video_collection.not_found"},
+		{method: http.MethodDelete, path: "/api/settings/videos/collections/9",
+			status: http.StatusNotFound, code: "video_collection.not_found"},
+		{method: http.MethodDelete, path: "/api/settings/videos/collections/not-an-id",
+			status: http.StatusBadRequest, code: "common.invalid_params"},
+	}
+	for _, tt := range tests {
+		w := doVideoCollectionRequest(r, tt.method, tt.path, tt.body, token)
+		if w.Code != tt.status {
+			t.Fatalf("%s %s: status = %d body = %s", tt.method, tt.path, w.Code, w.Body.Bytes())
+		}
+		var body struct {
+			Code string `json:"code"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatal(err)
+		}
+		if body.Code != tt.code {
+			t.Fatalf("%s %s: code = %q", tt.method, tt.path, body.Code)
+		}
+	}
+}
+
+func doVideoCollectionRequest(r http.Handler, method, path, body, token string) *httptest.ResponseRecorder {
+	req := httptest.NewRequest(method, path, bytes.NewBufferString(body))
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if token != "" {
+		req.AddCookie(&http.Cookie{Name: mid.CookieName, Value: token})
+	}
+	w := httptest.NewRecorder()
+	r.ServeHTTP(w, req)
+	return w
 }
 
 type stubUsers struct {
@@ -134,7 +306,7 @@ func TestInternalAuthVerify(t *testing.T) {
 			Agent: config.AgentConfig{Token: internalToken},
 			Auth:  config.AuthConfig{JWTSecret: jwtSecret},
 		}
-		return NewRouter(cfg, handler.New(cfg, stubUsers{get: get}, nil, nil))
+		return NewRouter(cfg, handler.New(cfg, stubUsers{get: get}, nil, nil, nil))
 	}
 
 	t.Run("valid", func(t *testing.T) {

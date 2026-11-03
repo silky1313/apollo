@@ -20,6 +20,12 @@ history:
   not_found: "没有播放记录"
   position_out_of_range: "播放位置超出视频时长"
 
+video_collection:
+  not_found: "Video Collection 不存在"
+  name_taken: "Video Collection 名称已存在"
+  invalid_name: "Video Collection 名称不合法"
+  invalid_path: "Video Collection 路径必须是现存目录"
+
 media:
   folder_not_found: "目录「{{.Folder}}」不存在"
   path_forbidden: "路径不合法"

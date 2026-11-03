@@ -4,7 +4,7 @@ Apollo 是一个自托管的本地影视库，支持浏览和播放本地视频�
 
 ## 功能
 
-- 多目录媒体库与文件名搜索
+- 设置页管理多目录媒体库与文件名搜索
 - HTTP Range 视频播放、断点续播和观看记录
 - 字幕选择与时间轴偏移调整
 - 用户注册、登录及数据隔离
@@ -24,12 +24,13 @@ Apollo 是一个自托管的本地影视库，支持浏览和播放本地视频�
 
 ### 2. 配置媒体目录
 
-修改 `.env` 中的媒体路径。`VIDEO_FOLDERS` 中的目录必须位于 `MEDIA_ROOT` 下：
+修改 `.env` 中的宿主机媒体根目录：
 
 ```dotenv
 MEDIA_ROOT=/Users/your-name/Media
-VIDEO_FOLDERS=电影:/Users/your-name/Media/Movies,剧集:/Users/your-name/Media/Shows
 ```
+
+该目录会只读挂载到 server 容器的 `/media`。服务启动后在「设置」中添加 Video Collection，例如宿主机的 `Media/Movies` 对应 `/media/Movies`。
 
 ### 3. 配置密钥
 

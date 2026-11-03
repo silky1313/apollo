@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -18,8 +19,19 @@ import (
 )
 
 type viewKey struct {
-	collection string
-	path       string
+	videoCollection string
+	path            string
+}
+
+type videoCollectionDetails struct {
+	ID   uint64 `json:"id"`
+	Name string `json:"name"`
+	Path string `json:"path"`
+}
+
+type actionResponse struct {
+	action   string
+	response apiResponse
 }
 
 var (
@@ -52,7 +64,7 @@ func TestDevFeatures(t *testing.T) {
 	seededHistory := make(map[viewKey]fixtureVideo)
 	for _, video := range fixtures.All {
 		if video.DurationSec > 0 {
-			seededHistory[viewKey{video.Collection, video.Path}] = video
+			seededHistory[viewKey{video.VideoCollection, video.Path}] = video
 		}
 	}
 	if len(seededHistory) != 16 {
@@ -73,8 +85,8 @@ func TestDevFeatures(t *testing.T) {
 		routes := []string{
 			"/",
 			"/videos",
-			"/videos/" + url.PathEscape(video.Collection) + "/" + escapePath(dir),
-			"/play/" + url.PathEscape(video.Collection) + "/" + escapePath(video.Path),
+			"/videos/" + url.PathEscape(video.VideoCollection) + "/" + escapePath(dir),
+			"/play/" + url.PathEscape(video.VideoCollection) + "/" + escapePath(video.Path),
 			"/agent",
 			"/agent/00000000-0000-0000-0000-000000000000",
 			"/settings",
@@ -91,36 +103,36 @@ func TestDevFeatures(t *testing.T) {
 	t.Run("media", func(t *testing.T) {
 		response := client.get("/api/videos/collections")
 		expectStatus(t, response, http.StatusOK)
-		var collections []struct {
+		var videoCollections []struct {
 			Name string `json:"name"`
 		}
-		response.decode(t, &collections)
+		response.decode(t, &videoCollections)
 
-		expectedCollections := make(map[string]bool)
+		expectedVideoCollections := make(map[string]bool)
 		depths := make(map[int]bool)
 		for _, video := range fixtures.All {
-			expectedCollections[video.Collection] = true
+			expectedVideoCollections[video.VideoCollection] = true
 			depths[strings.Count(video.Path, "/")] = true
 		}
-		foundCollections := make(map[string]bool)
-		for _, collection := range collections {
-			foundCollections[collection.Name] = true
+		foundVideoCollections := make(map[string]bool)
+		for _, videoCollection := range videoCollections {
+			foundVideoCollections[videoCollection.Name] = true
 		}
-		if len(foundCollections) != len(expectedCollections) {
-			t.Errorf("collection count=%d, want %d: %v", len(foundCollections), len(expectedCollections), foundCollections)
+		if len(foundVideoCollections) != len(expectedVideoCollections) {
+			t.Errorf("video collection count=%d, want %d: %v", len(foundVideoCollections), len(expectedVideoCollections), foundVideoCollections)
 		}
-		for collection := range expectedCollections {
-			if !foundCollections[collection] {
-				t.Errorf("missing collection %q", collection)
+		for videoCollection := range expectedVideoCollections {
+			if !foundVideoCollections[videoCollection] {
+				t.Errorf("missing video collection %q", videoCollection)
 			}
 		}
 
 		found := make(map[viewKey]bool)
-		for collection := range expectedCollections {
-			collectVideos(t, client, collection, "", found)
+		for videoCollection := range expectedVideoCollections {
+			collectVideos(t, client, videoCollection, "", found)
 		}
 		for _, video := range fixtures.All {
-			key := viewKey{video.Collection, video.Path}
+			key := viewKey{video.VideoCollection, video.Path}
 			if !found[key] {
 				t.Errorf("missing media fixture %+v", key)
 			}
@@ -134,7 +146,7 @@ func TestDevFeatures(t *testing.T) {
 			}
 		}
 
-		response = client.get("/api/videos/stream?collection="+query(fixtures.GameOfThrones.Collection)+"&path="+query(fixtures.GameOfThrones.Path), "Range", "bytes=0-9")
+		response = client.get("/api/videos/stream?collection="+query(fixtures.GameOfThrones.VideoCollection)+"&path="+query(fixtures.GameOfThrones.Path), "Range", "bytes=0-9")
 		expectStatus(t, response, http.StatusPartialContent)
 		if len(response.body) != 10 {
 			t.Fatalf("range body length=%d", len(response.body))
@@ -143,7 +155,7 @@ func TestDevFeatures(t *testing.T) {
 
 	t.Run("history", func(t *testing.T) {
 		expectStatus(t, client.put("/api/videos/view_history", map[string]any{
-			"collection":  fixtures.GameOfThrones.Collection,
+			"collection":  fixtures.GameOfThrones.VideoCollection,
 			"path":        fixtures.GameOfThrones.Path,
 			"positionSec": fixtures.GameOfThrones.PositionSec,
 			"durationSec": fixtures.GameOfThrones.DurationSec,
@@ -151,10 +163,10 @@ func TestDevFeatures(t *testing.T) {
 		response := client.get("/api/videos/view_history")
 		expectStatus(t, response, http.StatusOK)
 		var records []struct {
-			Collection  string  `json:"collection"`
-			Path        string  `json:"path"`
-			PositionSec float64 `json:"positionSec"`
-			ResumeSec   float64 `json:"resumeSec"`
+			VideoCollection string  `json:"collection"`
+			Path            string  `json:"path"`
+			PositionSec     float64 `json:"positionSec"`
+			ResumeSec       float64 `json:"resumeSec"`
 		}
 		response.decode(t, &records)
 		byPath := make(map[viewKey]struct {
@@ -162,7 +174,7 @@ func TestDevFeatures(t *testing.T) {
 			resume   float64
 		})
 		for _, record := range records {
-			byPath[viewKey{record.Collection, record.Path}] = struct {
+			byPath[viewKey{record.VideoCollection, record.Path}] = struct {
 				position float64
 				resume   float64
 			}{position: record.PositionSec, resume: record.ResumeSec}
@@ -180,6 +192,125 @@ func TestDevFeatures(t *testing.T) {
 			if got.position != video.PositionSec || got.resume != resume {
 				t.Errorf("history %+v=%+v, want position=%v resume=%v", key, got, video.PositionSec, resume)
 			}
+		}
+	})
+
+	t.Run("video collection settings", func(t *testing.T) {
+		const (
+			name        = "E2E 临时片库"
+			renamed     = "E2E 重命名片库"
+			path        = "/media/科幻电影"
+			historyPath = "星际穿越.2014.mp4"
+		)
+
+		response := client.post("/api/settings/videos/collections", map[string]string{"name": name, "path": path})
+		expectStatus(t, response, http.StatusCreated)
+		var created videoCollectionDetails
+		response.decode(t, &created)
+		if created.ID == 0 || created.Name != name || created.Path != path {
+			t.Fatalf("created video collection = %+v", created)
+		}
+
+		expectStatus(t, client.post("/api/settings/videos/collections", map[string]string{"name": name, "path": path}), http.StatusConflict)
+
+		response = client.get("/api/settings/videos/collections")
+		expectStatus(t, response, http.StatusOK)
+		var videoCollections []videoCollectionDetails
+		response.decode(t, &videoCollections)
+		found := false
+		for _, videoCollection := range videoCollections {
+			if videoCollection == created {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Fatalf("created video collection missing from settings: %+v", videoCollections)
+		}
+
+		expectStatus(t, client.put("/api/videos/view_history", map[string]any{
+			"collection":  name,
+			"path":        historyPath,
+			"positionSec": 60,
+			"durationSec": 10140,
+		}), http.StatusNoContent)
+
+		videoCollectionPath := "/api/settings/videos/collections/" + strconv.FormatUint(created.ID, 10)
+		response = client.put(videoCollectionPath, map[string]string{"name": renamed, "path": path})
+		expectStatus(t, response, http.StatusOK)
+		var updated videoCollectionDetails
+		response.decode(t, &updated)
+		if updated.ID != created.ID || updated.Name != renamed || updated.Path != path {
+			t.Fatalf("updated video collection = %+v", updated)
+		}
+
+		response = client.get("/api/videos/view_history?collection=" + query(renamed) + "&path=" + query(historyPath))
+		expectStatus(t, response, http.StatusOK)
+		var history struct {
+			VideoCollection string `json:"collection"`
+		}
+		response.decode(t, &history)
+		if history.VideoCollection != renamed {
+			t.Fatalf("renamed history video collection = %q", history.VideoCollection)
+		}
+
+		expectStatus(t, client.delete(videoCollectionPath), http.StatusNoContent)
+		expectStatus(t, client.get("/api/videos?collection="+query(renamed)), http.StatusNotFound)
+		expectStatus(t, client.get("/api/videos/view_history?collection="+query(renamed)+"&path="+query(historyPath)), http.StatusNotFound)
+
+		var collectionCount, historyCount int
+		if err := database.QueryRow("SELECT COUNT(*) FROM video_collections WHERE id = ?", created.ID).Scan(&collectionCount); err != nil {
+			t.Fatal(err)
+		}
+		if err := database.QueryRow("SELECT COUNT(*) FROM video_view_history WHERE video_collection_id = ?", created.ID).Scan(&historyCount); err != nil {
+			t.Fatal(err)
+		}
+		if collectionCount != 0 || historyCount != 0 {
+			t.Fatalf("deleted rows: collections=%d history=%d", collectionCount, historyCount)
+		}
+
+		response = client.post("/api/settings/videos/collections", map[string]string{"name": renamed, "path": path})
+		expectStatus(t, response, http.StatusCreated)
+		var recreated videoCollectionDetails
+		response.decode(t, &recreated)
+		if recreated.ID == created.ID {
+			t.Fatalf("recreated video collection reused id %d", recreated.ID)
+		}
+
+		recreatedVideoCollectionPath := "/api/settings/videos/collections/" + strconv.FormatUint(recreated.ID, 10)
+		start := make(chan struct{})
+		results := make(chan actionResponse, 2)
+		go func() {
+			<-start
+			results <- actionResponse{action: "progress", response: client.put("/api/videos/view_history", map[string]any{
+				"collection":  renamed,
+				"path":        historyPath,
+				"positionSec": 90,
+				"durationSec": 10140,
+			})}
+		}()
+		go func() {
+			<-start
+			results <- actionResponse{action: "delete", response: client.delete(recreatedVideoCollectionPath)}
+		}()
+		close(start)
+
+		for range 2 {
+			result := <-results
+			switch result.action {
+			case "delete":
+				expectStatus(t, result.response, http.StatusNoContent)
+			case "progress":
+				if result.response.status != http.StatusNoContent && result.response.status != http.StatusNotFound {
+					t.Fatalf("concurrent progress status=%d body=%s", result.response.status, result.response.body)
+				}
+			}
+		}
+		if err := database.QueryRow("SELECT COUNT(*) FROM video_view_history WHERE video_collection_id = ?", recreated.ID).Scan(&historyCount); err != nil {
+			t.Fatal(err)
+		}
+		if historyCount != 0 {
+			t.Fatalf("concurrent delete left %d history rows", historyCount)
 		}
 	})
 
@@ -206,9 +337,9 @@ func TestDevFeatures(t *testing.T) {
 			"barelyWatched": history.BarelyWatched,
 		} {
 			for _, record := range records {
-				collection, _ := record["collection"].(string)
+				videoCollection, _ := record["collection"].(string)
 				path, _ := record["path"].(string)
-				key := viewKey{collection, path}
+				key := viewKey{videoCollection, path}
 				if _, seeded := seededHistory[key]; !seeded {
 					continue
 				}
@@ -282,9 +413,9 @@ func filepathForLog() string {
 	return devConfig.mediaDir
 }
 
-func collectVideos(t *testing.T, client *apiClient, collection, directory string, found map[viewKey]bool) {
+func collectVideos(t *testing.T, client *apiClient, videoCollection, directory string, found map[viewKey]bool) {
 	t.Helper()
-	response := client.get("/api/videos?collection=" + query(collection) + "&path=" + query(directory))
+	response := client.get("/api/videos?collection=" + query(videoCollection) + "&path=" + query(directory))
 	expectStatus(t, response, http.StatusOK)
 	var files []struct {
 		Path  string `json:"path"`
@@ -294,11 +425,11 @@ func collectVideos(t *testing.T, client *apiClient, collection, directory string
 	response.decode(t, &files)
 	for _, file := range files {
 		if file.IsDir {
-			collectVideos(t, client, collection, strings.TrimSuffix(file.Path, "/"), found)
+			collectVideos(t, client, videoCollection, strings.TrimSuffix(file.Path, "/"), found)
 			continue
 		}
 		if file.Size > 0 {
-			found[viewKey{collection, file.Path}] = true
+			found[viewKey{videoCollection, file.Path}] = true
 		}
 	}
 }

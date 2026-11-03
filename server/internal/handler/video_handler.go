@@ -15,8 +15,8 @@ import (
 )
 
 type videoQuery struct {
-	Collection string `form:"collection" binding:"required"`
-	Path       string `form:"path"`
+	VideoCollection string `form:"collection" binding:"required"`
+	Path            string `form:"path"`
 }
 
 type videoViewHistoryResponse struct {
@@ -25,15 +25,20 @@ type videoViewHistoryResponse struct {
 }
 
 type progressRequest struct {
-	Collection  string  `json:"collection" binding:"required"`
-	Path        string  `json:"path" binding:"required"`
-	PositionSec float64 `json:"positionSec" binding:"gte=0"`
-	DurationSec float64 `json:"durationSec" binding:"gt=0"`
-	Ended       bool    `json:"ended"`
+	VideoCollection string  `json:"collection" binding:"required"`
+	Path            string  `json:"path" binding:"required"`
+	PositionSec     float64 `json:"positionSec" binding:"gte=0"`
+	DurationSec     float64 `json:"durationSec" binding:"gt=0"`
+	Ended           bool    `json:"ended"`
 }
 
-func (h *Handler) ListCollections(c *gin.Context) {
-	c.JSON(http.StatusOK, h.videos.ListCollections())
+func (h *Handler) ListVideoCollections(c *gin.Context) {
+	items, err := h.videos.ListVideoCollections(c.Request.Context())
+	if err != nil {
+		mid.Fail(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, items)
 }
 
 func (h *Handler) ListVideos(c *gin.Context) {
@@ -41,7 +46,7 @@ func (h *Handler) ListVideos(c *gin.Context) {
 	if !bindQuery(c, &q) {
 		return
 	}
-	files, err := h.videos.ListVideos(q.Collection, q.Path)
+	files, err := h.videos.ListVideos(c.Request.Context(), q.VideoCollection, q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -59,7 +64,7 @@ func (h *Handler) StreamVideo(c *gin.Context) {
 		return
 	}
 
-	media, err := h.videos.OpenVideo(q.Collection, q.Path)
+	media, err := h.videos.OpenVideo(c.Request.Context(), q.VideoCollection, q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -133,7 +138,7 @@ func (h *Handler) GetSubtitle(c *gin.Context) {
 		return
 	}
 
-	subtitle, err := h.videos.ReadSubtitle(q.Collection, q.Path)
+	subtitle, err := h.videos.ReadSubtitle(c.Request.Context(), q.VideoCollection, q.Path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -155,10 +160,10 @@ func (h *Handler) GetSubtitle(c *gin.Context) {
 func (h *Handler) GetUserVideoViewHistory(c *gin.Context) {
 	userID := mid.UserID(c)
 
-	collection := c.Query("collection")
+	videoCollection := c.Query("collection")
 	path := c.Query("path")
-	if collection == "" && path == "" {
-		recs, err := h.history.List(c.Request.Context(), userID)
+	if videoCollection == "" && path == "" {
+		recs, err := h.videoViewHistory.List(c.Request.Context(), userID)
 		if err != nil {
 			mid.Fail(c, err)
 			return
@@ -170,12 +175,12 @@ func (h *Handler) GetUserVideoViewHistory(c *gin.Context) {
 		c.JSON(http.StatusOK, out)
 		return
 	}
-	if collection == "" || path == "" {
+	if videoCollection == "" || path == "" {
 		mid.Fail(c, apperr.ErrInvalidParams)
 		return
 	}
 
-	rec, err := h.history.Get(c.Request.Context(), userID, collection, path)
+	rec, err := h.videoViewHistory.Get(c.Request.Context(), userID, videoCollection, path)
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -189,13 +194,13 @@ func (h *Handler) UpdateVideoViewHistory(c *gin.Context) {
 		return
 	}
 
-	err := h.history.UpdateHistory(c.Request.Context(), dto.UpdateHistory{
-		UserID:      mid.UserID(c),
-		Collection:  req.Collection,
-		Path:        req.Path,
-		PositionSec: req.PositionSec,
-		DurationSec: req.DurationSec,
-		Ended:       req.Ended,
+	err := h.videoViewHistory.UpdateHistory(c.Request.Context(), dto.UpdateHistory{
+		UserID:          mid.UserID(c),
+		VideoCollection: req.VideoCollection,
+		Path:            req.Path,
+		PositionSec:     req.PositionSec,
+		DurationSec:     req.DurationSec,
+		Ended:           req.Ended,
 	})
 	if err != nil {
 		mid.Fail(c, err)
