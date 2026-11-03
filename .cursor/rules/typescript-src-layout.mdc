@@ -1,6 +1,6 @@
 ---
 description: TypeScript 服务端 src 目录编排与依赖方向
-globs: **/src/**/*.ts
+globs: agent/packages/server/src/**/*.ts
 alwaysApply: false
 ---
 

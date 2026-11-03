@@ -1,0 +1,17 @@
+---
+description: Go 中按路径语义选择标准库函数拼接
+globs: **/*.go
+alwaysApply: false
+---
+
+# 路径拼接
+
+不要用 `+ "/"` 或字符串模板拼路径。逻辑路径、URL 和入库键用 `path.Join`，分隔符固定为 `/`；磁盘路径用 `filepath.Join`，分隔符跟随操作系统。
+
+```go
+// 以 / 存储的逻辑键
+key := path.Join(logicalRoot, relPath)
+
+// 本地文件
+full := filepath.Join(baseDir, relPath)
+```

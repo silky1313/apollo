@@ -1,0 +1,28 @@
+---
+description: 避免在同一调用链中重复写入无独立语义的状态
+globs: **/*.{ts,tsx,js,jsx,go}
+alwaysApply: false
+---
+
+# 状态写入
+
+新增状态写入前检查上游和 `finally/defer`。两次写入之间没有读取或不同状态语义时，只保留一次。
+
+```ts
+// ❌ getOrCreate 已更新，submit 前又写一次，finally 再写一次
+const session = await getOrCreate(key)
+lastUsedAt.set(key, Date.now())
+try {
+  return await session.submit(request)
+} finally {
+  lastUsedAt.set(key, Date.now())
+}
+
+// ✅ 只在 turn 完成后记录空闲计时起点
+const session = await getOrCreate(key)
+try {
+  return await session.submit(request)
+} finally {
+  lastUsedAt.set(key, Date.now())
+}
+```
