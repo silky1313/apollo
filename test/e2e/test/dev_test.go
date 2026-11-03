@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"os"
 	"strings"
 	"testing"
@@ -63,6 +64,27 @@ func TestDevFeatures(t *testing.T) {
 		expectStatus(t, response, http.StatusOK)
 		if !strings.Contains(string(response.body), devConfig.username) {
 			t.Fatalf("auth response=%s", response.body)
+		}
+	})
+
+	t.Run("spa routes", func(t *testing.T) {
+		video := fixtures.GameOfThrones
+		dir := video.Path[:strings.LastIndex(video.Path, "/")]
+		routes := []string{
+			"/",
+			"/videos",
+			"/videos/" + url.PathEscape(video.Collection) + "/" + escapePath(dir),
+			"/play/" + url.PathEscape(video.Collection) + "/" + escapePath(video.Path),
+			"/agent",
+			"/agent/00000000-0000-0000-0000-000000000000",
+			"/settings",
+		}
+		for _, route := range routes {
+			response := client.get(route)
+			expectStatus(t, response, http.StatusOK)
+			if !strings.Contains(string(response.body), `<div id="root">`) {
+				t.Errorf("route %s body is not SPA index.html", route)
+			}
 		}
 	})
 
@@ -279,6 +301,15 @@ func collectVideos(t *testing.T, client *apiClient, collection, directory string
 			found[viewKey{collection, file.Path}] = true
 		}
 	}
+}
+
+// escapePath 逐段转义，与前端路由拼法一致。
+func escapePath(path string) string {
+	parts := strings.Split(path, "/")
+	for i, part := range parts {
+		parts[i] = url.PathEscape(part)
+	}
+	return strings.Join(parts, "/")
 }
 
 func decodeJSONText(t *testing.T, text string, out any) {
