@@ -33,19 +33,13 @@ type I18nConfig struct {
 }
 
 type MySQLConfig struct {
-	Host     string `mapstructure:"host"`
-	Port     string `mapstructure:"port"`
-	Database string `mapstructure:"database"`
-	User     string `mapstructure:"user"`
-	Password string `mapstructure:"password"`
-
+	DSN             string        `mapstructure:"dsn"`
 	MaxOpenConns    int           `mapstructure:"max_open_conns"`
 	MaxIdleConns    int           `mapstructure:"max_idle_conns"`
 	ConnMaxLifeTime time.Duration `mapstructure:"conn_max_life_time"`
 	ConnMaxIdleTime time.Duration `mapstructure:"conn_max_idle_time"`
 	// LogLevel 为 GORM 日志级别：silent / error / warn / info。
-	LogLevel      string        `mapstructure:"log_level"`
-	SlowThreshold time.Duration `mapstructure:"slow_threshold"`
+	LogLevel string `mapstructure:"log_level"`
 }
 
 type AuthConfig struct {
@@ -67,7 +61,7 @@ type AgentConfig struct {
 	Token string `mapstructure:"internal_token"`
 }
 
-// loadConfig 读取配置文件到 v，环境变量覆盖同名 key（如 mysql.host -> MYSQL_HOST）。
+// loadConfig 读取配置文件到 v，环境变量覆盖同名 key（如 mysql.dsn -> MYSQL_DSN）。
 func loadConfig(in string, v any) error {
 	if in == "" {
 		return errors.New("in cannot be empty")
@@ -110,6 +104,8 @@ func (c *Config) validate() error {
 		return fmt.Errorf("auth.jwt_secret is not set")
 	case c.Auth.JWTTTL <= 0:
 		return fmt.Errorf("auth.jwt_ttl must be positive")
+	case c.MySQL.DSN == "":
+		return fmt.Errorf("mysql.dsn is not set")
 	}
 	switch c.MySQL.LogLevel {
 	case "silent", "error", "warn", "info":

@@ -17,6 +17,8 @@ services:
     env_file:
       - .env
       - .env.local
+    environment:
+      MYSQL_DSN: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(mysql:3306)/${MYSQL_DATABASE}"
     ports:
       - "${SERVER_PORT}:${SERVER_PORT}"
     volumes:

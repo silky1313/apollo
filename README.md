@@ -45,6 +45,7 @@ AI_API_KEY=<DeepSeek API Key>
 ```
 
 `.env.local` 已被 Git 忽略。端口、模型和数据库名等非敏感配置位于 `.env`。
+Compose 会用这些分项变量为 Go Server 组装 `MYSQL_DSN`；直接运行 Server 时需自行设置完整的 go-sql-driver DSN。
 
 ### 4. 启动
 

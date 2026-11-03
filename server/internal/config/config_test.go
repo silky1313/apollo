@@ -45,6 +45,7 @@ func baseEnv() map[string]string {
 	return map[string]string{
 		"AUTH_JWT_SECRET": "secret",
 		"AUTH_JWT_TTL":    "720h",
+		"MYSQL_DSN":       "apollo:password@tcp(mysql:3306)/apollo",
 	}
 }
 
@@ -53,7 +54,6 @@ func TestLoad(t *testing.T) {
 	env["SERVER_PORT"] = "9090"
 	env["SERVER_CORS_ALLOWED_ORIGINS"] = "http://a, http://b"
 	env["AGENT_INTERNAL_TOKEN"] = "s3cret"
-	env["MYSQL_PORT"] = "3306"
 
 	cfg, err := loadWithEnv(t, env)
 	if err != nil {
@@ -63,8 +63,8 @@ func TestLoad(t *testing.T) {
 	if !reflect.DeepEqual(cfg.Server.CORS.AllowedOrigins, []string{"http://a", "http://b"}) {
 		t.Errorf("allowed_origins = %v", cfg.Server.CORS.AllowedOrigins)
 	}
-	if cfg.Server.Port != 9090 || cfg.MySQL.Port != "3306" {
-		t.Errorf("port = %d, mysql port = %q", cfg.Server.Port, cfg.MySQL.Port)
+	if cfg.Server.Port != 9090 || cfg.MySQL.DSN != env["MYSQL_DSN"] {
+		t.Errorf("port = %d, mysql dsn = %q", cfg.Server.Port, cfg.MySQL.DSN)
 	}
 	if cfg.Agent.Token != "s3cret" {
 		t.Errorf("agent = %+v", cfg.Agent)
@@ -81,7 +81,6 @@ func TestLoadMySQLPool(t *testing.T) {
 	env["MYSQL_CONN_MAX_LIFE_TIME"] = "30m"
 	env["MYSQL_CONN_MAX_IDLE_TIME"] = "1m"
 	env["MYSQL_LOG_LEVEL"] = "info"
-	env["MYSQL_SLOW_THRESHOLD"] = "1s"
 
 	cfg, err := loadWithEnv(t, env)
 	if err != nil {
@@ -89,7 +88,7 @@ func TestLoadMySQLPool(t *testing.T) {
 	}
 	m := cfg.MySQL
 	if m.MaxOpenConns != 32 || m.MaxIdleConns != 4 || m.ConnMaxLifeTime != 30*time.Minute ||
-		m.ConnMaxIdleTime != time.Minute || m.LogLevel != "info" || m.SlowThreshold != time.Second {
+		m.ConnMaxIdleTime != time.Minute || m.LogLevel != "info" {
 		t.Errorf("mysql = %+v", m)
 	}
 }
@@ -115,7 +114,7 @@ func TestLoadUnsetDefaults(t *testing.T) {
 	}
 	m := cfg.MySQL
 	if m.MaxOpenConns != 16 || m.MaxIdleConns != 8 || m.ConnMaxLifeTime != time.Hour ||
-		m.ConnMaxIdleTime != 10*time.Minute || m.LogLevel != "warn" || m.SlowThreshold != 200*time.Millisecond {
+		m.ConnMaxIdleTime != 10*time.Minute || m.LogLevel != "warn" {
 		t.Errorf("mysql defaults = %+v", m)
 	}
 }
@@ -125,5 +124,13 @@ func TestLoadRequiresSecret(t *testing.T) {
 	env["AUTH_JWT_SECRET"] = ""
 	if _, err := loadWithEnv(t, env); err == nil {
 		t.Fatal("expected error when auth.jwt_secret is empty")
+	}
+}
+
+func TestLoadRequiresMySQLDSN(t *testing.T) {
+	env := baseEnv()
+	env["MYSQL_DSN"] = ""
+	if _, err := loadWithEnv(t, env); err == nil {
+		t.Fatal("expected error when mysql.dsn is empty")
 	}
 }

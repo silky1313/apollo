@@ -1,4 +1,4 @@
-# 这里写默认值；环境变量按 key 大写、点换下划线覆盖，如 mysql.host -> MYSQL_HOST。
+# 这里写默认值；环境变量按 key 大写、点换下划线覆盖，如 mysql.dsn -> MYSQL_DSN。
 # 注意：设了但为空的环境变量也会覆盖成空值。
 server:
   port: 8080
@@ -11,18 +11,13 @@ agent:
   internal_token: ""
 
 mysql:
-  host: ""
-  port: "3306"
-  database: ""
-  user: ""
-  password: ""
+  dsn: ""
   max_open_conns: 16
   max_idle_conns: 8
   conn_max_life_time: 1h
   conn_max_idle_time: 10m
   # GORM 日志级别：silent / error / warn / info
   log_level: warn
-  slow_threshold: 200ms
 
 auth:
   jwt_secret: ""

@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"gorm.io/gorm"
+	gormclient "github.com/silky1313/apollo/server/internal/dao/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -22,11 +22,11 @@ type VideoViewHistory struct {
 func (VideoViewHistory) TableName() string { return "video_view_history" }
 
 type videoViewHistoryRepository struct {
-	db *gorm.DB
+	client gormclient.Client
 }
 
 func (r *videoViewHistoryRepository) UpdateHistory(ctx context.Context, rec VideoViewHistory) error {
-	return database(ctx, r.db).Clauses(clause.OnConflict{
+	return r.client.DB(ctx).Clauses(clause.OnConflict{
 		DoUpdates: clause.Assignments(map[string]any{
 			"position_sec": rec.PositionSec,
 			"duration_sec": rec.DurationSec,
@@ -35,7 +35,7 @@ func (r *videoViewHistoryRepository) UpdateHistory(ctx context.Context, rec Vide
 }
 
 func (r *videoViewHistoryRepository) DeleteByVideoCollection(ctx context.Context, videoCollectionID uint64) error {
-	return database(ctx, r.db).
+	return r.client.DB(ctx).
 		Where("video_collection_id = ?", videoCollectionID).
 		Delete(&VideoViewHistory{}).Error
 }
@@ -47,7 +47,7 @@ func (r *videoViewHistoryRepository) Get(
 	path string,
 ) (*VideoViewHistory, error) {
 	var rec VideoViewHistory
-	err := database(ctx, r.db).
+	err := r.client.DB(ctx).
 		Where("user_id = ? AND video_collection_id = ? AND path = ?", userID, videoCollectionID, path).
 		Take(&rec).Error
 	if err != nil {
@@ -58,7 +58,7 @@ func (r *videoViewHistoryRepository) Get(
 
 func (r *videoViewHistoryRepository) List(ctx context.Context, userID uint64, limit int) ([]VideoViewHistory, error) {
 	out := make([]VideoViewHistory, 0)
-	err := database(ctx, r.db).
+	err := r.client.DB(ctx).
 		Where("user_id = ?", userID).
 		Order("updated_at DESC").
 		Limit(limit).

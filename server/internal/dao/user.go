@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"gorm.io/gorm"
+	gormclient "github.com/silky1313/apollo/server/internal/dao/gorm"
 )
 
 type User struct {
@@ -15,12 +15,12 @@ type User struct {
 }
 
 type userRepository struct {
-	db *gorm.DB
+	client gormclient.Client
 }
 
 func (r *userRepository) Create(ctx context.Context, username, passwordHash string) (*User, error) {
 	u := User{Username: username, PasswordHash: passwordHash}
-	if err := database(ctx, r.db).Create(&u).Error; err != nil {
+	if err := r.client.DB(ctx).Create(&u).Error; err != nil {
 		return nil, err
 	}
 	return r.GetByID(ctx, u.ID)
@@ -36,7 +36,7 @@ func (r *userRepository) GetByID(ctx context.Context, id uint64) (*User, error) 
 
 func (r *userRepository) first(ctx context.Context, query string, args ...any) (*User, error) {
 	var u User
-	if err := database(ctx, r.db).Where(query, args...).Take(&u).Error; err != nil {
+	if err := r.client.DB(ctx).Where(query, args...).Take(&u).Error; err != nil {
 		return nil, err
 	}
 	return &u, nil

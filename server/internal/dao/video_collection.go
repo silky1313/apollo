@@ -4,6 +4,7 @@ import (
 	"context"
 	"time"
 
+	gormclient "github.com/silky1313/apollo/server/internal/dao/gorm"
 	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
@@ -19,12 +20,12 @@ type VideoCollection struct {
 func (VideoCollection) TableName() string { return "video_collections" }
 
 type videoCollectionRepository struct {
-	db *gorm.DB
+	client gormclient.Client
 }
 
 func (r *videoCollectionRepository) List(ctx context.Context) ([]VideoCollection, error) {
 	out := make([]VideoCollection, 0)
-	err := database(ctx, r.db).Order("id ASC").Find(&out).Error
+	err := r.client.DB(ctx).Order("id ASC").Find(&out).Error
 	return out, err
 }
 
@@ -42,14 +43,14 @@ func (r *videoCollectionRepository) GetByName(ctx context.Context, name string) 
 
 func (r *videoCollectionRepository) Create(ctx context.Context, name, path string) (*VideoCollection, error) {
 	item := VideoCollection{Name: name, Path: path}
-	if err := database(ctx, r.db).Create(&item).Error; err != nil {
+	if err := r.client.DB(ctx).Create(&item).Error; err != nil {
 		return nil, err
 	}
 	return &item, nil
 }
 
 func (r *videoCollectionRepository) Update(ctx context.Context, id uint64, name, path string) (*VideoCollection, error) {
-	result := database(ctx, r.db).Model(&VideoCollection{}).Where("id = ?", id).Updates(map[string]any{
+	result := r.client.DB(ctx).Model(&VideoCollection{}).Where("id = ?", id).Updates(map[string]any{
 		"name": name,
 		"path": path,
 	})
@@ -60,7 +61,7 @@ func (r *videoCollectionRepository) Update(ctx context.Context, id uint64, name,
 }
 
 func (r *videoCollectionRepository) Delete(ctx context.Context, id uint64) error {
-	result := database(ctx, r.db).Where("id = ?", id).Delete(&VideoCollection{})
+	result := r.client.DB(ctx).Where("id = ?", id).Delete(&VideoCollection{})
 	if result.Error != nil {
 		return result.Error
 	}
@@ -72,7 +73,7 @@ func (r *videoCollectionRepository) Delete(ctx context.Context, id uint64) error
 
 func (r *videoCollectionRepository) first(ctx context.Context, query string, args ...any) (*VideoCollection, error) {
 	var item VideoCollection
-	if err := database(ctx, r.db).Where(query, args...).Take(&item).Error; err != nil {
+	if err := r.client.DB(ctx).Where(query, args...).Take(&item).Error; err != nil {
 		return nil, err
 	}
 	return &item, nil
@@ -80,7 +81,7 @@ func (r *videoCollectionRepository) first(ctx context.Context, query string, arg
 
 func (r *videoCollectionRepository) firstForUpdate(ctx context.Context, query string, args ...any) (*VideoCollection, error) {
 	var item VideoCollection
-	if err := database(ctx, r.db).
+	if err := r.client.DB(ctx).
 		Clauses(clause.Locking{Strength: "UPDATE"}).
 		Where(query, args...).
 		Take(&item).Error; err != nil {
