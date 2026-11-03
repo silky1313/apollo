@@ -1,18 +1,14 @@
-import { useAuthStore, useNavStore } from '../store'
+import { NavLink } from 'react-router-dom'
+import { useAuthStore } from '../store'
 import { logout } from '../api'
-import type { NavSection } from '../types'
 
-const NAV_ITEMS: { key: NavSection; label: string; icon: string }[] = [
-  { key: 'video', label: '电影', icon: '🎬' },
-  { key: 'agent', label: 'AI 推荐', icon: '🤖' },
+const NAV_ITEMS = [
+  { to: '/videos', label: '电影', icon: '🎬' },
+  { to: '/agent', label: 'AI 推荐', icon: '🤖' },
+  { to: '/settings', label: '设置', icon: '⚙️' },
 ]
 
-interface SidebarProps {
-  onNavigate: () => void
-}
-
-export function Sidebar({ onNavigate }: SidebarProps) {
-  const { section, setSection } = useNavStore()
+export function Sidebar() {
   const user = useAuthStore((s) => s.user)
   const signedOut = useAuthStore((s) => s.signedOut)
 
@@ -34,21 +30,20 @@ export function Sidebar({ onNavigate }: SidebarProps) {
       </div>
       <nav className="mt-2 flex flex-col gap-1 px-3">
         {NAV_ITEMS.map((item) => (
-          <button
-            key={item.key}
-            onClick={() => {
-              setSection(item.key)
-              onNavigate()
-            }}
-            className={`flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
-              section === item.key
-                ? 'bg-[var(--bg-tertiary)] text-[var(--accent)]'
-                : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-            }`}
+          <NavLink
+            key={item.to}
+            to={item.to}
+            className={({ isActive }) =>
+              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+                isActive
+                  ? 'bg-[var(--bg-tertiary)] text-[var(--accent)]'
+                  : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+              }`
+            }
           >
             <span className="text-base">{item.icon}</span>
             {item.label}
-          </button>
+          </NavLink>
         ))}
       </nav>
       <div className="mt-auto border-t border-black/5 px-5 py-4">

@@ -1,73 +1,62 @@
-import { useState, useCallback } from 'react'
+import { useEffect, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { fetchCollections, fetchFiles } from '../api'
 import { FileList } from '../components/FileList'
 import { CollectionGrid } from '../components/CollectionGrid'
 import { Breadcrumb } from '../components/Breadcrumb'
 import type { Collection, FileItem } from '../types'
 import { isVideo } from '../utils/format'
+import { playPath, videosPath } from '../utils/route'
 
-interface VideoPageProps {
-  onPlayVideo: (collection: string, path: string) => void
-}
-
-export function VideoPage({ onPlayVideo }: VideoPageProps) {
-  const [collection, setCollection] = useState('')
-  const [path, setPath] = useState('')
+export function VideoPage() {
+  const params = useParams()
+  const collection = params.collection ?? ''
+  const path = params['*'] ?? ''
+  const navigate = useNavigate()
   const [collections, setCollections] = useState<Collection[]>([])
   const [files, setFiles] = useState<FileItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
-  const [initialized, setInitialized] = useState(false)
 
-  const loadCollections = useCallback(async () => {
+  useEffect(() => {
+    let cancelled = false
     setLoading(true)
     setError('')
-    try {
-      setCollections(await fetchCollections())
-      setCollection('')
-      setPath('')
-    } catch {
-      setError('加载失败，请检查后端服务是否启动')
-    } finally {
-      setLoading(false)
+    const load = async () => {
+      if (collection) {
+        const data = await fetchFiles(collection, path)
+        if (!cancelled) setFiles(data)
+      } else {
+        const data = await fetchCollections()
+        if (!cancelled) setCollections(data)
+      }
     }
-  }, [])
-
-  const loadFiles = useCallback(async (collectionName: string, relPath: string) => {
-    setLoading(true)
-    setError('')
-    try {
-      setFiles(await fetchFiles(collectionName, relPath))
-      setCollection(collectionName)
-      setPath(relPath)
-    } catch {
-      setError('加载失败，请检查后端服务是否启动')
-    } finally {
-      setLoading(false)
+    load()
+      .catch(() => {
+        if (!cancelled) setError('加载失败，请检查后端服务是否启动')
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false)
+      })
+    return () => {
+      cancelled = true
     }
-  }, [])
-
-  if (!initialized) {
-    setInitialized(true)
-    loadCollections()
-  }
+  }, [collection, path])
 
   const handleClick = (file: FileItem) => {
     if (file.isDir) {
-      loadFiles(collection, file.path)
+      navigate(videosPath(collection, file.path))
     } else if (isVideo(file.name)) {
-      onPlayVideo(collection, file.path)
+      navigate(playPath(collection, file.path))
     }
   }
 
   const handleTitle = () => {
-    // 如果已经在collection里，则直接跳转到collection root目录
     if (path) {
-      loadFiles(collection, '')
+      navigate(videosPath(collection))
       return
     }
-    // 否则加载所有collection
-    loadCollections()
+    navigate('/videos')
   }
 
   return (
@@ -79,7 +68,7 @@ export function VideoPage({ onPlayVideo }: VideoPageProps) {
       ) : (
         <h1 className="mb-4 text-2xl font-bold">电影</h1>
       )}
-      {collection && <Breadcrumb path={path} onNavigate={(rel) => loadFiles(collection, rel)} />}
+      {collection && <Breadcrumb path={path} onNavigate={(rel) => navigate(videosPath(collection, rel))} />}
       {loading && <Loading />}
       {error && <ErrorMsg msg={error} />}
       {!loading &&
@@ -87,7 +76,7 @@ export function VideoPage({ onPlayVideo }: VideoPageProps) {
         (collection ? (
           <FileList files={files} onClick={handleClick} />
         ) : (
-          <CollectionGrid items={collections} onClick={(name) => loadFiles(name, '')} />
+          <CollectionGrid items={collections} onClick={(name) => navigate(videosPath(name))} />
         ))}
     </div>
   )

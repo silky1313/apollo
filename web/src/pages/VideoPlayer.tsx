@@ -1,21 +1,30 @@
 import { useEffect, useRef, useState, useCallback } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import videojs from 'video.js'
 import type Player from 'video.js/dist/types/player'
 import 'video.js/dist/video-js.css'
 import { getStreamUrl, getSubtitleUrl, fetchFiles, fetchVideoViewHistory, reportProgress } from '../api'
 import { formatClock, isSubtitle } from '../utils/format'
+import { videosPath } from '../utils/route'
 import type { FileItem } from '../types'
 
 const PROGRESS_INTERVAL_MS = 5000
 const RESUME_NOTICE_MS = 6000
 
-interface VideoPlayerProps {
-  collection: string
-  path: string
-  onBack: () => void
-}
+export function VideoPlayer() {
+  const params = useParams()
+  const collection = params.collection ?? ''
+  const path = params['*'] ?? ''
+  const navigate = useNavigate()
 
-export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
+  const handleBack = () => {
+    if (window.history.length > 1) {
+      navigate(-1)
+      return
+    }
+    const dir = path.split('/').slice(0, -1).join('/')
+    navigate(videosPath(collection, dir))
+  }
   // 视频容器
   const videoRef = useRef<HTMLDivElement>(null)
   // 播放器容器
@@ -200,7 +209,7 @@ export function VideoPlayer({ collection, path, onBack }: VideoPlayerProps) {
         }`}
       >
         <button
-          onClick={onBack}
+          onClick={handleBack}
           className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white"
         >
           ← 返回

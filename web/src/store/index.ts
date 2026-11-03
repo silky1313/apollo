@@ -1,5 +1,5 @@
 import { create } from 'zustand'
-import type { ChatEvent, ChatMessage, ChatSummary, NavSection, User } from '../types'
+import type { ChatEvent, ChatMessage, ChatSummary, User } from '../types'
 import { applyChatEvent, chatStreamState, clearChatStream, type ChatStreamState } from './chat-stream'
 
 interface ChatState extends ChatStreamState {
@@ -23,16 +23,6 @@ export const useChatStore = create<ChatState>((set) => ({
   reset: () => set({ chats: [], currentId: null, ...chatStreamState() }),
 }))
 
-interface NavState {
-  section: NavSection
-  setSection: (s: NavSection) => void
-}
-
-export const useNavStore = create<NavState>((set) => ({
-  section: 'video',
-  setSection: (section) => set({ section }),
-}))
-
 type AuthStatus = 'loading' | 'guest' | 'authed'
 
 interface AuthState {
@@ -48,7 +38,6 @@ export const useAuthStore = create<AuthState>((set) => ({
   signedIn: (user) => set({ status: 'authed', user }),
   signedOut: () => {
     useChatStore.getState().reset()
-    useNavStore.getState().setSection('video')
     set({ status: 'guest', user: null })
   },
 }))

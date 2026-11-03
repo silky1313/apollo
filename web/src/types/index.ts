@@ -37,8 +37,6 @@ export interface ChatSummary {
   updatedAt: string
 }
 
-export type NavSection = 'video' | 'agent'
-
 export interface User {
   id: number
   username: string

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useNavigate, useParams } from 'react-router-dom'
 import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
 import { AgentMessage, ToolExecutionLine } from '../components/AgentMessage'
 import { useChatStore } from '../store'
@@ -6,13 +7,6 @@ import type { AgentMessage as AgentMessageType, ChatMessage, ChatSummary } from 
 
 function chatTitle(chat: ChatSummary): string {
   return chat.title || '新对话'
-}
-
-function selectChatUrl(id: string | null) {
-  const url = new URL(window.location.href)
-  if (id) url.searchParams.set('chat', id)
-  else url.searchParams.delete('chat')
-  window.history.replaceState(null, '', url)
 }
 
 interface ConversationGroup {
@@ -94,6 +88,8 @@ function MessageView({ message, generating = false }: { message: AgentMessageTyp
 }
 
 export function AgentPage() {
+  const { chatId } = useParams()
+  const navigate = useNavigate()
   const chats = useChatStore((s) => s.chats)
   const currentId = useChatStore((s) => s.currentId)
   const messages = useChatStore((s) => s.messages)
@@ -112,6 +108,7 @@ export function AgentPage() {
   const endRef = useRef<HTMLDivElement>(null)
   const gen = useRef(0)
   const listGen = useRef(0)
+  const routeSynced = useRef(false)
 
   // 滚动到消息底部，平滑滚动？
   useEffect(() => {
@@ -127,10 +124,10 @@ export function AgentPage() {
       .then(async (list) => {
         if (cancelled || gen.current !== token) return
         if (listGen.current === listToken) setChats(list)
-        const id = new URLSearchParams(window.location.search).get('chat') || useChatStore.getState().currentId || list[0]?.id
+        const id = chatId || useChatStore.getState().currentId || list[0]?.id
         if (!id) return
         open(id, [])
-        selectChatUrl(id)
+        navigate(`/agent/${id}`, { replace: true })
         const history = await fetchChat(id)
         if (!cancelled && gen.current === token && useChatStore.getState().currentId === id) open(id, history)
       })
@@ -160,7 +157,7 @@ export function AgentPage() {
     setLoading(true)
     setError('')
     open(id, [])
-    selectChatUrl(id)
+    navigate(`/agent/${id}`)
     try {
       const history = await fetchChat(id)
       if (gen.current === token && useChatStore.getState().currentId === id) open(id, history)
@@ -179,8 +176,29 @@ export function AgentPage() {
     setLoading(false)
     setError('')
     open(null, [])
-    selectChatUrl(null)
+    navigate('/agent')
   }
+
+  // 浏览器前进/后退时 URL 与当前对话同步；内部 navigate 已先 open，命中的是相同 id 时自动跳过。
+  useEffect(() => {
+    if (!routeSynced.current) {
+      routeSynced.current = true
+      return
+    }
+    const target = chatId ?? null
+    if (target === useChatStore.getState().currentId) return
+    if (target) {
+      void openChat(target)
+    } else {
+      gen.current += 1
+      listGen.current += 1
+      abortRef.current?.abort()
+      setStreaming(false)
+      setLoading(false)
+      setError('')
+      open(null, [])
+    }
+  }, [chatId])
 
   const removeChat = async (id: string) => {
     if (streaming && id === currentId) return
@@ -217,7 +235,7 @@ export function AgentPage() {
         if (!isCurrent()) return
         id = created.id
         open(id, [])
-        selectChatUrl(id)
+        navigate(`/agent/${id}`, { replace: true })
         // 将新chat放到chats的顶部
         setChats([{ id, title: '', createdAt: '', updatedAt: '' }, ...useChatStore.getState().chats.filter((chat) => chat.id !== id)])
       }
