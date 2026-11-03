@@ -1,0 +1,48 @@
+---
+description: Apollo 的项目范围、服务端架构、命名与代码约束
+alwaysApply: true
+---
+
+# Apollo 项目 Style
+
+## 项目范围
+
+- `apollo/` 是本工作区唯一主项目，需求分析、实现、测试和文档默认以它为目标。
+- 执行 Git 仓库命令前先进入 `apollo/`，不得在外层聚合目录判断状态。
+- `pi/`、`chatbot/` 等项目仅供参考，除非用户明确要求，不得修改。
+- 借鉴参考项目时结合 Apollo 的架构和约束重新实现，不直接照搬。
+
+## 服务端架构
+
+- `config`：集中定义、加载和校验运行配置，其他层不得重复定义配置类型。
+- `server`：负责生命周期、依赖组装、路由和通用中间件，不承载业务逻辑。
+- `handler/controller`：适配协议、校验请求、调用 service、封装响应和转换错误。
+- `service`：实现业务规则和用例编排；单一用途的简单外部调用可直接封装在对应 Service。
+- `dao`：只负责数据库 CRUD 和数据对象转换，不放业务级联或外部调用。
+- `client`：封装需要复用或实现较复杂的外部 HTTP、RPC 或 SDK。
+- `store`：封装本地文件等非数据库存储。
+- 跨实体写入、关联 ID 解析和事务边界放在 service；事务通过 context 传给 DAO。
+- 启动入口是组合根，只创建连接、组装依赖并启动服务，不调用业务方法。
+- TypeScript 服务端 `src/` 按上述职责使用单数目录，可按需增加 `job/` 和 `subscriber/`。
+- 类型默认放所属模块；仅跨多个职责共享的纯类型放 `types/`。
+- 依赖方向为 `server -> handler -> service -> dao`；service 可依赖 client、store。
+- 不创建含混的 `helpers/`、`utils/`、`common/`，不为单个简单文件预设抽象层。
+- 职责已分开的配置使用子结构组合，不把不同职责的字段平铺在一起。
+
+## DTO
+
+- handler 和 service 的边界数据结构统一放在 `server/internal/dto`，DTO 只承载数据。
+- DTO 类型必须以 `Request`、`Response`、`Query`、`Params`、`Result` 之一结尾。
+- `Request`、`Query` 表示 HTTP 输入；`Params` 表示 service 输入。
+- `Request`、`Params` 必须包含用例动作，不跨创建、更新等操作复用。
+- `Result` 表示 service 输出；`Response` 只用于与 Result 不同的协议响应。
+- 禁止以 `DTO/Dto`、`Input`、`Output`、`Details`、`Info`、`Data`、`Item`、`Record`、`Entry`、`Summary` 结尾。
+- DAO 模型、配置和层内实现类型不属于 DTO。
+
+## 状态写入
+
+同一调用链两次写入之间没有读取或不同状态语义时，只保留一次。
+
+## Go 路径
+
+逻辑路径、URL 和入库键使用 `path.Join`；磁盘路径使用 `filepath.Join`，不得手工拼接分隔符。

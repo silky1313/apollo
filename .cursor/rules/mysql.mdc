@@ -1,10 +1,11 @@
 ---
-description: Apollo 的 MySQL 表禁止使用外键约束
+description: Apollo 的 MySQL 结构与审计时间约束
 alwaysApply: true
 ---
 
-# MySQL 外键
+# MySQL
 
 - 禁止在 DDL、迁移和 ORM Schema 中创建 MySQL 外键。
 - 表之间只保存关联字段并建立必要索引，引用完整性、级联删除和清理由业务代码负责。
 - 新增或合并 SQL 时，确认不存在 `FOREIGN KEY`、`REFERENCES` 或外键 `CONSTRAINT`。
+- `created_at`、`updated_at` 的默认值及自动更新时间由 MySQL 维护；除导入历史数据外，业务代码不重复写入。

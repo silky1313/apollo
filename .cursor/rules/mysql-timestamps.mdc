@@ -1,9 +1,0 @@
----
-description: MySQL 审计时间由数据库自动维护
-globs: infra/mysql/**/*.sql, server/**/*.go
-alwaysApply: false
----
-
-# MySQL 时间字段
-
-`created_at`、`updated_at` 的默认值及自动更新时间由 MySQL 维护。除导入指定历史时间外，业务代码不重复写入。
