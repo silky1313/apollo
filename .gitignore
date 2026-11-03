@@ -3,12 +3,12 @@
 
 # 构建产物
 node_modules/
-server/apollo-server
+video-server/video-server
 web/dist/
 web/node_modules/
-agent/dist/
-agent/node_modules/
-agent/packages/*/dist/
+agent-server/dist/
+agent-server/node_modules/
+agent-server/packages/*/dist/
 library/node/packages/*/dist/
 out/
 

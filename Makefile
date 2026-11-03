@@ -1,13 +1,13 @@
-.PHONY: help image-prepare up down logs-server logs-nginx logs-agent test e2e-dev
+.PHONY: help image-prepare up down logs-video-server logs-nginx logs-agent-server test e2e-dev
 
 COMPOSE := docker compose --env-file .env --env-file .env.local
 E2E_DEV_MEDIA_ROOT := $(CURDIR)/test/testdata/media
 E2E_DEV_COMPOSE := MEDIA_ROOT="$(E2E_DEV_MEDIA_ROOT)" $(COMPOSE)
 
 help: ## 显示命令
-	@grep -E '^[a-zA-Z0-9_][a-zA-Z0-9_-]*:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-14s\033[0m %s\n", $$1, $$2}'
+	@grep -E '^[a-zA-Z0-9_][a-zA-Z0-9_-]*:.*## .*$$' $(MAKEFILE_LIST) | awk 'BEGIN {FS = ":.*## "}; {printf "  \033[36m%-20s\033[0m %s\n", $$1, $$2}'
 
-image-prepare: ## 编译 Web 和 Agent 镜像所需产物
+image-prepare: ## 编译 Web 和 Agent Server 镜像所需产物
 	bash scripts/stage-images.sh
 
 up: image-prepare ## 构建并启动，日志输出到终端
@@ -17,17 +17,17 @@ up: image-prepare ## 构建并启动，日志输出到终端
 down: ## 停止并移除容器
 	$(COMPOSE) down
 
-logs-server: ## 查看后端日志
-	$(COMPOSE) logs -f server
+logs-video-server: ## 查看 Video Server 日志
+	$(COMPOSE) logs -f video-server
 
 logs-nginx: ## 查看 nginx 日志
 	$(COMPOSE) logs -f nginx
 
-logs-agent: ## 查看 agent 日志
-	$(COMPOSE) logs -f agent
+logs-agent-server: ## 查看 Agent Server 日志
+	$(COMPOSE) logs -f agent-server
 
-test: ## 后端单元测试
-	cd server && go vet ./... && go test -count=1 ./...
+test: ## Video Server 单元测试
+	cd video-server && go vet ./... && go test -count=1 ./...
 
 e2e-dev: image-prepare ## 清空并重建 dev 环境，导入固定数据后测试
 	@test -f .env.local || { echo "缺少 .env.local"; exit 1; }

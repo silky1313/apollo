@@ -1,26 +1,26 @@
 services:
-  agent:
+  agent-server:
     build:
       context: .
-      dockerfile: agent/Dockerfile
+      dockerfile: agent-server/Dockerfile
     env_file:
       - .env
       - .env.local
     environment:
-      AGENT_SERVER_URL: http://server:${SERVER_PORT}
+      VIDEO_SERVER_URL: http://video-server:${VIDEO_SERVER_PORT}
       LOCALES_DIR: /app/locales
 
-  server:
+  video-server:
     build:
       context: .
-      dockerfile: server/Dockerfile
+      dockerfile: video-server/Dockerfile
     env_file:
       - .env
       - .env.local
     environment:
       MYSQL_DSN: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(mysql:3306)/${MYSQL_DATABASE}"
     ports:
-      - "${SERVER_PORT}:${SERVER_PORT}"
+      - "${VIDEO_SERVER_PORT}:${VIDEO_SERVER_PORT}"
     volumes:
       - ${MEDIA_ROOT}:/media:ro
 
@@ -29,10 +29,10 @@ services:
       context: .
       dockerfile: web/Dockerfile
     environment:
-      SERVER_PORT: ${SERVER_PORT}
-      AGENT_PORT: ${AGENT_PORT}
+      VIDEO_SERVER_PORT: ${VIDEO_SERVER_PORT}
+      AGENT_SERVER_PORT: ${AGENT_SERVER_PORT}
     ports:
       - "${WEB_PORT}:80"
     depends_on:
-      - agent
-      - server
+      - agent-server
+      - video-server

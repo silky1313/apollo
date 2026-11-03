@@ -12,19 +12,19 @@ import (
 )
 
 type testConfig struct {
-	baseURL       string
-	serverURL     string
-	mediaDir      string
-	mysqlHost     string
-	mysqlPort     string
-	mysqlDatabase string
-	mysqlUser     string
-	mysqlPassword string
-	agentToken    string
-	username      string
-	password      string
-	agentEnabled  bool
-	aiConfigured  bool
+	baseURL        string
+	videoServerURL string
+	mediaDir       string
+	mysqlHost      string
+	mysqlPort      string
+	mysqlDatabase  string
+	mysqlUser      string
+	mysqlPassword  string
+	agentToken     string
+	username       string
+	password       string
+	agentEnabled   bool
+	aiConfigured   bool
 }
 
 func loadTestConfig() (testConfig, error) {
@@ -49,21 +49,21 @@ func loadTestConfig() (testConfig, error) {
 	mediaDir := valueOr(values, "E2E_MEDIA_DIR", filepath.Join(root, "test/testdata/media"))
 
 	webPort := valueOr(values, "WEB_PORT", "5173")
-	serverPort := valueOr(values, "SERVER_PORT", "8080")
+	videoServerPort := valueOr(values, "VIDEO_SERVER_PORT", "8080")
 	return testConfig{
-		baseURL:       valueOr(values, "E2E_BASE_URL", "http://localhost:"+webPort),
-		serverURL:     valueOr(values, "E2E_SERVER_URL", "http://localhost:"+serverPort),
-		mediaDir:      mediaDir,
-		mysqlHost:     valueOr(values, "E2E_MYSQL_HOST", "127.0.0.1"),
-		mysqlPort:     valueOr(values, "MYSQL_PORT", "3306"),
-		mysqlDatabase: valueOr(values, "MYSQL_DATABASE", "apollo"),
-		mysqlUser:     valueOr(values, "MYSQL_USER", "apollo"),
-		mysqlPassword: values["MYSQL_PASSWORD"],
-		agentToken:    values["AGENT_INTERNAL_TOKEN"],
-		username:      valueOr(values, "E2E_USERNAME", "apollo_e2e_dev"),
-		password:      valueOr(values, "E2E_PASSWORD", "password123"),
-		agentEnabled:  values["E2E_AGENT"] != "0",
-		aiConfigured:  values["AI_API_KEY"] != "",
+		baseURL:        valueOr(values, "E2E_BASE_URL", "http://localhost:"+webPort),
+		videoServerURL: valueOr(values, "E2E_VIDEO_SERVER_URL", "http://localhost:"+videoServerPort),
+		mediaDir:       mediaDir,
+		mysqlHost:      valueOr(values, "E2E_MYSQL_HOST", "127.0.0.1"),
+		mysqlPort:      valueOr(values, "MYSQL_PORT", "3306"),
+		mysqlDatabase:  valueOr(values, "MYSQL_DATABASE", "apollo"),
+		mysqlUser:      valueOr(values, "MYSQL_USER", "apollo"),
+		mysqlPassword:  values["MYSQL_PASSWORD"],
+		agentToken:     values["AGENT_INTERNAL_TOKEN"],
+		username:       valueOr(values, "E2E_USERNAME", "apollo_e2e_dev"),
+		password:       valueOr(values, "E2E_PASSWORD", "password123"),
+		agentEnabled:   values["E2E_AGENT"] != "0",
+		aiConfigured:   values["AI_API_KEY"] != "",
 	}, nil
 }
 

@@ -8,8 +8,8 @@ export default defineConfig([
   globalIgnores(["**/dist", "node_modules", "out"]),
   {
     files: [
-      "agent/packages/*/src/**/*.ts",
-      "agent/packages/*/test/**/*.ts",
+      "agent-server/packages/*/src/**/*.ts",
+      "agent-server/packages/*/test/**/*.ts",
       "library/node/packages/agent/src/**/*.ts",
     ],
     extends: [js.configs.recommended, tseslint.configs.recommended, eslintConfigPrettier],

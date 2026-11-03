@@ -31,12 +31,12 @@ services:
       mysql:
         condition: service_healthy
 
-  agent:
+  agent-server:
     depends_on:
       flyway:
         condition: service_completed_successfully
 
-  server:
+  video-server:
     depends_on:
       flyway:
         condition: service_completed_successfully

@@ -3,7 +3,7 @@
 ## 目录边界
 
 ```text
-agent/packages/ai/
+agent-server/packages/ai/
 ├── package.json
 ├── src/
 │   ├── index.ts
@@ -116,7 +116,7 @@ Provider 差异通过 Model 的 `compat` 表达，不在 agent loop 中判断。
 
 ### `auth`
 
-声明 API Key 或 OAuth 的解析方式。Apollo server 直接注入 API Key 时，可以不使用 Provider auth resolver；Provider factory 仍可保留与 pi 一致的鉴权声明。
+声明 API Key 或 OAuth 的解析方式。Apollo agent-server 直接注入 API Key 时，可以不使用 Provider auth resolver；Provider factory 仍可保留与 pi 一致的鉴权声明。
 
 ### `utils`
 
@@ -168,7 +168,7 @@ Provider ID，用于模型归属、鉴权和兼容判断。
 
 `baseUrl`
 
-默认 API 根地址。API 实现负责追加具体路径。server 可以通过复制 Model 并覆盖 `baseUrl` 支持代理。
+默认 API 根地址。API 实现负责追加具体路径。agent-server 可以通过复制 Model 并覆盖 `baseUrl` 支持代理。
 
 不要在模型目录和 Provider factory 中写相互冲突的默认地址。
 
@@ -589,7 +589,7 @@ Provider finish reason 映射到：
 - proxy client
 - Provider 官方库
 
-版本与 pi 对齐，写入 `agent/packages/ai/package.json`，随后在 `agent` 目录执行：
+版本与 pi 对齐，写入 `agent-server/packages/ai/package.json`，随后在 `agent-server` 目录执行：
 
 ```bash
 npm install --workspace=@apollo/ai
@@ -610,7 +610,7 @@ import {
 } from "@apollo/ai";
 ```
 
-server 组装：
+agent-server 组装：
 
 ```ts
 const model = PROVIDER_MODELS[config.model];
@@ -623,7 +623,7 @@ return {
 };
 ```
 
-这种路径绕过 Provider auth resolver，由 server 直接提供 API Key。
+这种路径绕过 Provider auth resolver，由 agent-server 直接提供 API Key。
 
 Provider factory 适用于需要模型枚举和 Provider 自带鉴权解析的调用方。
 

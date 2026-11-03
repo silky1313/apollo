@@ -315,7 +315,7 @@ func TestDevFeatures(t *testing.T) {
 	})
 
 	t.Run("tool backends", func(t *testing.T) {
-		internal := newAPIClient(t, devConfig.serverURL)
+		internal := newAPIClient(t, devConfig.videoServerURL)
 		authHeader := []string{"Authorization", "Bearer " + devConfig.agentToken}
 
 		response := internal.get(

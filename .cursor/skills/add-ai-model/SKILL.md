@@ -7,12 +7,12 @@ description: 在 Apollo 的 @apollo/ai 包中引入新模型、Provider 或模�
 
 ## 目标
 
-在 `agent/packages/ai` 增加模型能力，同时保持：
+在 `agent-server/packages/ai` 增加模型能力，同时保持：
 
 - 运行时不依赖 `@earendil-works/pi-ai`
 - 请求体、响应解析和流事件协议与 pi 一致
 - `@apollo/agent` loop 不感知模型厂商
-- server 只选择模型、注入 `streamFn` 和 API Key
+- agent-server 只选择模型、注入 `streamFn` 和 API Key
 - 只复制目标模型调用链需要的代码，不复制其他 Provider 入口或完整 `models.ts`
 
 详细字段和文件职责见 [REFERENCE.md](REFERENCE.md)，具体范例见 [EXAMPLES.md](EXAMPLES.md)。
@@ -20,10 +20,10 @@ description: 在 Apollo 的 @apollo/ai 包中引入新模型、Provider 或模�
 ## 开始前
 
 1. 阅读：
-   - `agent/packages/ai/src/index.ts`
-   - `agent/packages/ai/src/types.ts`
-   - `agent/packages/ai/src/models.ts`
-   - `agent/packages/ai/package.json`
+   - `agent-server/packages/ai/src/index.ts`
+   - `agent-server/packages/ai/src/types.ts`
+   - `agent-server/packages/ai/src/models.ts`
+   - `agent-server/packages/ai/package.json`
 2. 在参考项目 `../pi/packages/ai/src` 查找目标 Provider、模型目录和 API 实现。
 3. 检查 Git 状态，区分用户已有改动；不要覆盖或回退无关文件。
 4. 明确本次属于哪一种变更：
@@ -118,7 +118,7 @@ api: openAICompletionsApi()
    - `api/<api>.lazy.ts`
 2. 递归检查每个静态 import，把目标调用链依赖一起复制。
 3. 已存在文件先比较，确认是否需要整体同步；不要拼接不同版本实现。
-4. 将外部运行依赖加入 `agent/packages/ai/package.json`。
+4. 将外部运行依赖加入 `agent-server/packages/ai/package.json`。
 5. 补齐 `types.ts` 中 API、options、stream contract 所需类型。
 6. Provider 绑定新 API。
 7. 从 `src/index.ts` 只导出调用方需要的入口。
@@ -197,7 +197,7 @@ rg '^import ' ../pi/packages/ai/src/utils/<dependency>.ts
 
 ```bash
 diff -q \
-  agent/packages/ai/src/api/<file>.ts \
+  agent-server/packages/ai/src/api/<file>.ts \
   ../pi/packages/ai/src/api/<file>.ts
 ```
 
@@ -230,7 +230,7 @@ export { PROVIDER_MODELS } from "./providers/<provider>.models.ts";
 ### 1. 类型检查
 
 ```bash
-cd agent
+cd agent-server
 ./node_modules/.bin/tsc --noEmit -p packages/ai/tsconfig.build.json
 ./node_modules/.bin/tsc --noEmit -p tsconfig.json
 ```
@@ -238,7 +238,7 @@ cd agent
 ### 2. 构建
 
 ```bash
-cd agent
+cd agent-server
 npm run build --workspace=@apollo/ai
 npm run build
 ```
@@ -281,7 +281,7 @@ done
 完成前确认：
 
 - 未修改 `@apollo/agent` loop
-- 未修改 server，除非用户明确要求继续接入
+- 未修改 agent-server，除非用户明确要求继续接入
 - 未引入 pi 运行时依赖
 - 未复制无关 Provider 入口
 - 未复制完整 `models.ts`

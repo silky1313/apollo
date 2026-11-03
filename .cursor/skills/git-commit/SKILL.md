@@ -1,6 +1,6 @@
 ---
 name: git-commit
-description: 按约定式提交信息创建 git commit。用户要求提交代码、commit、git commit 时使用。格式为 type(scope): 中文摘要。scope 只允许 agent、server、web、infra、test、skill。
+description: 按约定式提交信息创建 git commit。用户要求提交代码、commit、git commit 时使用。格式为 type(scope): 中文摘要。scope 只允许 agent-server、video-server、web、infra、test、skill。
 ---
 
 # Git 提交
@@ -12,8 +12,8 @@ description: 按约定式提交信息创建 git commit。用户要求提交代�
 ## 格式
 
 ```
-feat(agent): xxx
-feat(server): xxx
+feat(agent-server): xxx
+feat(video-server): xxx
 feat(web): xxx
 ```
 
@@ -37,7 +37,7 @@ feat(web): xxx
 
 只允许这 6 个，不新增其他 scope：
 
-`agent`、`server`、`web`、`infra`、`test`、`skill`
+`agent-server`、`video-server`、`web`、`infra`、`test`、`skill`
 
 `.cursor/skills/` 用 `skill`。`plan/` 是附属改动，并入相关 scope 的同一次提交。其余根目录文件同样并入相关 scope。
 
@@ -46,9 +46,9 @@ feat(web): xxx
 ## 示例
 
 ```
-feat(agent): src按照职责拆分为两个文件夹
-feat(server): 增加agent调用接口
+feat(agent-server): src按照职责拆分为两个文件夹
+feat(video-server): 增加agent调用接口
 fix(web): 修正播放器进度不同步
-refactor(agent): config从平铺改为嵌套
+refactor(agent-server): config从平铺改为嵌套
 chore(skill): 增加 git commit skill
 ```

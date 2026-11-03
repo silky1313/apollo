@@ -31,7 +31,7 @@ alwaysApply: true
 
 ## DTO
 
-- handler 和 service 的边界数据结构统一放在 `server/internal/dto`，DTO 只承载数据。
+- handler 和 service 的边界数据结构统一放在 `video-server/internal/dto`，DTO 只承载数据。
 - DTO 类型必须以 `Request`、`Response`、`Query`、`Params`、`Result` 之一结尾。
 - `Request`、`Query` 表示 HTTP 输入；`Params` 表示 service 输入。
 - `Request`、`Params` 必须包含用例动作，不跨创建、更新等操作复用。

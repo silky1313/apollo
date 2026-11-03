@@ -20,7 +20,7 @@ Apollo 是一个自托管的本地影视库，支持浏览和播放本地视频�
 - Docker Compose v2
 - Make（可选）
 
-构建 Web 和 Agent 镜像需要 Node.js 22。本地开发 Go 服务还需要 Go 1.24。
+构建 Web 和 Agent Server 镜像需要 Node.js 22。本地开发 Video Server 还需要 Go 1.24。
 
 ### 2. 配置媒体目录
 
@@ -30,7 +30,7 @@ Apollo 是一个自托管的本地影视库，支持浏览和播放本地视频�
 MEDIA_ROOT=/Users/your-name/Media
 ```
 
-该目录会只读挂载到 server 容器的 `/media`。服务启动后在「设置」中添加 Video Collection，例如宿主机的 `Media/Movies` 对应 `/media/Movies`。
+该目录会只读挂载到 video-server 容器的 `/media`。服务启动后在「设置」中添加 Video Collection，例如宿主机的 `Media/Movies` 对应 `/media/Movies`。
 
 ### 3. 配置密钥
 
@@ -45,7 +45,7 @@ AI_API_KEY=<DeepSeek API Key>
 ```
 
 `.env.local` 已被 Git 忽略。端口、模型和数据库名等非敏感配置位于 `.env`。
-Compose 会用这些分项变量为 Go Server 组装 `MYSQL_DSN`；直接运行 Server 时需自行设置完整的 go-sql-driver DSN。
+Compose 会用这些分项变量为 Video Server 组装 `MYSQL_DSN`；直接运行 Video Server 时需自行设置完整的 go-sql-driver DSN。
 
 ### 4. 启动
 
@@ -73,10 +73,10 @@ make down
 ```bash
 make up            # 构建并启动全部服务
 make down          # 停止服务
-make logs-server   # 查看 Go 服务日志
-make logs-agent    # 查看 Agent 日志
+make logs-video-server # 查看 Video Server 日志
+make logs-agent-server # 查看 Agent Server 日志
 make logs-nginx    # 查看 Web 网关日志
-make test          # Go 静态检查与单元测试
+make test          # Video Server 静态检查与单元测试
 make e2e-dev       # 重建测试环境并执行 E2E
 ```
 
@@ -86,33 +86,33 @@ make e2e-dev       # 重建测试环境并执行 E2E
 
 ```text
 apollo/
-├── agent/          # Agent 对话服务与工具
+├── agent-server/   # Agent 对话服务与工具
 ├── infra/          # MySQL 迁移和 Nginx 配置
 ├── library/        # Agent loop 与聊天协议
 ├── locales/        # 中英文服务端文案
-├── server/         # Go API、认证、媒体和观看记录
+├── video-server/   # Go API、认证、媒体和观看记录
 ├── test/           # E2E 测试与固定数据
 ├── web/            # React + Vite 前端
 ├── docker-compose.yml
 └── docker-compose.infra.yml
 ```
 
-请求由 Nginx 统一入口转发：`/api/agent/*` 进入 Agent 服务，其余 `/api/*` 进入 Go 服务。两个服务共享 MySQL；媒体目录仅以只读方式挂载到 Go 服务。
+请求由 Nginx 统一入口转发：`/api/agent/*` 进入 Agent Server，其余 `/api/*` 进入 Video Server。两个服务共享 MySQL；媒体目录仅以只读方式挂载到 Video Server。
 
 ## 开发检查
 
 ```bash
-# Go
+# Video Server
 make test
 
-# Node workspace（Agent、共享协议和 Web）
+# Node workspace（Agent Server、共享协议和 Web）
 npm ci
 npm run build
 npm test
 npm run lint
 ```
 
-Go 服务的默认配置位于 `server/config.yaml`，环境变量可覆盖同名配置项，例如 `mysql.log_level` 对应 `MYSQL_LOG_LEVEL`。
+Video Server 的默认配置位于 `video-server/config.yaml`，环境变量可覆盖同名配置项，例如 `mysql.log_level` 对应 `MYSQL_LOG_LEVEL`。
 
 ## 媒体格式
 

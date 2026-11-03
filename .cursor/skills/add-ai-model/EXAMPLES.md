@@ -89,7 +89,7 @@ export const openAICompletionsApi = (): ProviderStreams =>
 
 ### 直接注入 Agent
 
-Apollo server 不需要 Provider registry：
+Apollo agent-server 不需要 Provider registry：
 
 ```ts
 const model = DEEPSEEK_MODELS[config.model];

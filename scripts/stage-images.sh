@@ -9,5 +9,5 @@ if [ ! -d node_modules ]; then
 	npm ci
 fi
 
-npm run build:agent
+npm run build:agent-server
 npm run build --workspace=apollo-web

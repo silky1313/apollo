@@ -1,0 +1,27 @@
+{
+	"name": "apollo-agent-server",
+	"private": true,
+	"version": "0.0.0",
+	"type": "module",
+	"scripts": {
+		"dev": "npm --prefix .. run dev --workspace=@apollo/agent-server",
+		"build": "npm --prefix .. run build:agent-server",
+		"start": "npm --prefix .. run start --workspace=@apollo/agent-server",
+		"check": "tsc --noEmit",
+		"test": "npm --prefix .. run test --workspace=@apollo/agent-server",
+		"lint": "cd .. && eslint \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\" \"library/node/packages/agent/src/**/*.ts\" && prettier --check \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\" \"library/node/packages/agent/src/**/*.ts\"",
+		"format": "cd .. && prettier --write \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\" \"library/node/packages/agent/src/**/*.ts\""
+	},
+	"devDependencies": {
+		"@eslint/js": "^10.0.1",
+		"@types/express": "^5.0.6",
+		"@types/node": "^22.13.10",
+		"eslint": "^10.13.0",
+		"eslint-config-prettier": "^10.1.8",
+		"globals": "^17.13.0",
+		"prettier": "^3.9.10",
+		"tsx": "^4.19.3",
+		"typescript": "6.0.3",
+		"typescript-eslint": "^8.72.0"
+	}
+}
