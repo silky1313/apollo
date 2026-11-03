@@ -28,16 +28,11 @@ var (
 	ErrFileNotFound   = apperr.New(http.StatusNotFound, "media.file_not_found")
 )
 
-type videoCollectionReader interface {
-	List(context.Context) ([]dao.VideoCollection, error)
-	GetByName(context.Context, string) (*dao.VideoCollection, error)
-}
-
 type VideoService struct {
-	videoCollections videoCollectionReader
+	videoCollections *dao.VideoCollectionRepository
 }
 
-func NewVideoService(videoCollections videoCollectionReader) *VideoService {
+func NewVideoService(videoCollections *dao.VideoCollectionRepository) *VideoService {
 	return &VideoService{videoCollections: videoCollections}
 }
 

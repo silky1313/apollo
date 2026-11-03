@@ -27,29 +27,16 @@ var (
 	ErrVideoCollectionInvalidPath = apperr.New(http.StatusBadRequest, "video_collection.invalid_path")
 )
 
-type videoCollectionRepository interface {
-	List(context.Context) ([]dao.VideoCollection, error)
-	Create(context.Context, string, string) (*dao.VideoCollection, error)
-	Update(context.Context, uint64, string, string) (*dao.VideoCollection, error)
-	Delete(context.Context, uint64) error
-}
-
-type videoViewHistoryDeleter interface {
-	DeleteByVideoCollection(context.Context, uint64) error
-}
-
 type VideoCollectionService struct {
-	repo         videoCollectionRepository
-	history      videoViewHistoryDeleter
-	transactions transactor
+	repo    *dao.VideoCollectionRepository
+	history *dao.VideoViewHistoryRepository
 }
 
 func NewVideoCollectionService(
-	repo videoCollectionRepository,
-	history videoViewHistoryDeleter,
-	transactions transactor,
+	repo *dao.VideoCollectionRepository,
+	history *dao.VideoViewHistoryRepository,
 ) *VideoCollectionService {
-	return &VideoCollectionService{repo: repo, history: history, transactions: transactions}
+	return &VideoCollectionService{repo: repo, history: history}
 }
 
 func (s *VideoCollectionService) List(ctx context.Context) ([]dto.VideoCollectionResult, error) {
@@ -106,7 +93,7 @@ func (s *VideoCollectionService) Update(
 }
 
 func (s *VideoCollectionService) Delete(ctx context.Context, id uint64) error {
-	err := s.transactions.WithinTransaction(ctx, func(txCtx context.Context) error {
+	err := dao.Transaction(ctx, func(txCtx context.Context) error {
 		if err := s.repo.Delete(txCtx, id); err != nil {
 			return err
 		}

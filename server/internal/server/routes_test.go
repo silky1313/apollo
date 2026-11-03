@@ -7,19 +7,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky1313/apollo/server/internal/config"
-	"github.com/silky1313/apollo/server/internal/dao"
 	"github.com/silky1313/apollo/server/internal/dto"
 	"github.com/silky1313/apollo/server/internal/handler"
 	"github.com/silky1313/apollo/server/internal/http/i18n"
 	"github.com/silky1313/apollo/server/internal/http/mid"
 	"github.com/silky1313/apollo/server/internal/service"
-	"gorm.io/gorm"
 )
 
 func TestMain(m *testing.M) {
@@ -59,14 +56,23 @@ func TestRoutePaths(t *testing.T) {
 
 func TestInternalAgentRoutes(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "keep.mp4"), []byte("abc"), 0o644); err != nil {
-		t.Fatal(err)
-	}
 	cfg := &config.Config{Agent: config.AgentConfig{Token: "secret"}}
-	videos := service.NewVideoService(staticVideoCollectionRepository{
-		items: []dao.VideoCollection{{ID: 1, Name: "电影", Path: dir}},
-	})
+	videos := stubVideoService{search: func(_ context.Context, query string, _ int) ([]dto.VideoSearchResult, error) {
+		switch query {
+		case "/tmp/x.mp4":
+			return nil, service.ErrPathForbidden
+		case "KEEP":
+			return []dto.VideoSearchResult{{
+				VideoCollectionName: "电影",
+				Path:                "keep.mp4",
+				Name:                "keep.mp4",
+				Size:                3,
+			}}, nil
+		default:
+			t.Fatalf("unexpected query %q", query)
+			return nil, nil
+		}
+	}}
 	r := NewRouter(cfg, handler.New(cfg, nil, nil, videos, nil))
 
 	t.Run("missing token", func(t *testing.T) {
@@ -77,7 +83,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 	})
 	t.Run("empty configured token", func(t *testing.T) {
 		emptyCfg := &config.Config{}
-		empty := NewRouter(emptyCfg, handler.New(emptyCfg, nil, nil, service.NewVideoService(staticVideoCollectionRepository{}), nil))
+		empty := NewRouter(emptyCfg, handler.New(emptyCfg, nil, nil, stubVideoService{}, nil))
 		req := httptest.NewRequest(http.MethodGet, "/internal/agent/videos/search?query=keep", nil)
 		req.Header.Set("Authorization", "Bearer ")
 		w := httptest.NewRecorder()
@@ -107,22 +113,32 @@ func TestInternalAgentRoutes(t *testing.T) {
 	})
 }
 
-type staticVideoCollectionRepository struct {
-	items []dao.VideoCollection
+type stubVideoService struct {
+	search func(context.Context, string, int) ([]dto.VideoSearchResult, error)
 }
 
-func (s staticVideoCollectionRepository) List(context.Context) ([]dao.VideoCollection, error) {
-	return append([]dao.VideoCollection(nil), s.items...), nil
+func (stubVideoService) ListVideoCollections(context.Context) ([]dto.VideoCollectionNameResult, error) {
+	panic("unexpected ListVideoCollections call")
 }
 
-func (s staticVideoCollectionRepository) GetByName(_ context.Context, name string) (*dao.VideoCollection, error) {
-	for i := range s.items {
-		if s.items[i].Name == name {
-			item := s.items[i]
-			return &item, nil
-		}
-	}
-	return nil, gorm.ErrRecordNotFound
+func (stubVideoService) ListVideos(context.Context, string, string) ([]dto.VideoResult, error) {
+	panic("unexpected ListVideos call")
+}
+
+func (stubVideoService) OpenVideo(context.Context, string, string) (*dto.OpenedMediaResult, error) {
+	panic("unexpected OpenVideo call")
+}
+
+func (stubVideoService) ReadSubtitle(context.Context, string, string) (*dto.SubtitleResult, error) {
+	panic("unexpected ReadSubtitle call")
+}
+
+func (s stubVideoService) SearchVideos(
+	ctx context.Context,
+	query string,
+	limit int,
+) ([]dto.VideoSearchResult, error) {
+	return s.search(ctx, query, limit)
 }
 
 type stubVideoCollectionService struct {

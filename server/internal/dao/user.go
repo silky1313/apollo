@@ -14,11 +14,11 @@ type User struct {
 	CreatedAt    time.Time `gorm:"<-:false"` // 由 MySQL 默认值生成
 }
 
-type userRepository struct {
+type UserRepository struct {
 	client gormclient.Client
 }
 
-func (r *userRepository) Create(ctx context.Context, username, passwordHash string) (*User, error) {
+func (r *UserRepository) Create(ctx context.Context, username, passwordHash string) (*User, error) {
 	u := User{Username: username, PasswordHash: passwordHash}
 	if err := r.client.DB(ctx).Create(&u).Error; err != nil {
 		return nil, err
@@ -26,15 +26,15 @@ func (r *userRepository) Create(ctx context.Context, username, passwordHash stri
 	return r.GetByID(ctx, u.ID)
 }
 
-func (r *userRepository) GetByUsername(ctx context.Context, username string) (*User, error) {
+func (r *UserRepository) GetByUsername(ctx context.Context, username string) (*User, error) {
 	return r.first(ctx, "username = ?", username)
 }
 
-func (r *userRepository) GetByID(ctx context.Context, id uint64) (*User, error) {
+func (r *UserRepository) GetByID(ctx context.Context, id uint64) (*User, error) {
 	return r.first(ctx, "id = ?", id)
 }
 
-func (r *userRepository) first(ctx context.Context, query string, args ...any) (*User, error) {
+func (r *UserRepository) first(ctx context.Context, query string, args ...any) (*User, error) {
 	var u User
 	if err := r.client.DB(ctx).Where(query, args...).Take(&u).Error; err != nil {
 		return nil, err

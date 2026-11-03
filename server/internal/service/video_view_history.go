@@ -29,40 +29,21 @@ var (
 	ErrPositionOutOfRange = apperr.New(http.StatusBadRequest, "history.position_out_of_range")
 )
 
-type videoViewHistoryRepository interface {
-	UpdateHistory(context.Context, dao.VideoViewHistory) error
-	Get(context.Context, uint64, uint64, string) (*dao.VideoViewHistory, error)
-	List(context.Context, uint64, int) ([]dao.VideoViewHistory, error)
-}
-
-type videoCollectionResolver interface {
-	List(context.Context) ([]dao.VideoCollection, error)
-	GetByName(context.Context, string) (*dao.VideoCollection, error)
-	GetByIDForUpdate(context.Context, uint64) (*dao.VideoCollection, error)
-}
-
-type videoValidator interface {
-	ValidateVideo(context.Context, string, string) error
-}
-
 type VideoViewHistoryService struct {
-	repo             videoViewHistoryRepository
-	videoCollections videoCollectionResolver
-	videos           videoValidator
-	transactions     transactor
+	repo             *dao.VideoViewHistoryRepository
+	videoCollections *dao.VideoCollectionRepository
+	videos           *VideoService
 }
 
 func NewVideoViewHistoryService(
-	repo videoViewHistoryRepository,
-	videoCollections videoCollectionResolver,
-	videos videoValidator,
-	transactions transactor,
+	repo *dao.VideoViewHistoryRepository,
+	videoCollections *dao.VideoCollectionRepository,
+	videos *VideoService,
 ) *VideoViewHistoryService {
 	return &VideoViewHistoryService{
 		repo:             repo,
 		videoCollections: videoCollections,
 		videos:           videos,
-		transactions:     transactions,
 	}
 }
 
@@ -74,7 +55,7 @@ func (s *VideoViewHistoryService) UpdateHistory(ctx context.Context, in dto.Upda
 	if err != nil {
 		return err
 	}
-	err = s.transactions.WithinTransaction(ctx, func(txCtx context.Context) error {
+	err = dao.Transaction(ctx, func(txCtx context.Context) error {
 		videoCollection, err := s.videoCollections.GetByName(txCtx, in.VideoCollection)
 		if err != nil {
 			return err

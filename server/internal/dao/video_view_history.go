@@ -21,11 +21,11 @@ type VideoViewHistory struct {
 
 func (VideoViewHistory) TableName() string { return "video_view_history" }
 
-type videoViewHistoryRepository struct {
+type VideoViewHistoryRepository struct {
 	client gormclient.Client
 }
 
-func (r *videoViewHistoryRepository) UpdateHistory(ctx context.Context, rec VideoViewHistory) error {
+func (r *VideoViewHistoryRepository) UpdateHistory(ctx context.Context, rec VideoViewHistory) error {
 	return r.client.DB(ctx).Clauses(clause.OnConflict{
 		DoUpdates: clause.Assignments(map[string]any{
 			"position_sec": rec.PositionSec,
@@ -34,13 +34,13 @@ func (r *videoViewHistoryRepository) UpdateHistory(ctx context.Context, rec Vide
 	}).Create(&rec).Error
 }
 
-func (r *videoViewHistoryRepository) DeleteByVideoCollection(ctx context.Context, videoCollectionID uint64) error {
+func (r *VideoViewHistoryRepository) DeleteByVideoCollection(ctx context.Context, videoCollectionID uint64) error {
 	return r.client.DB(ctx).
 		Where("video_collection_id = ?", videoCollectionID).
 		Delete(&VideoViewHistory{}).Error
 }
 
-func (r *videoViewHistoryRepository) Get(
+func (r *VideoViewHistoryRepository) Get(
 	ctx context.Context,
 	userID,
 	videoCollectionID uint64,
@@ -56,7 +56,7 @@ func (r *videoViewHistoryRepository) Get(
 	return &rec, nil
 }
 
-func (r *videoViewHistoryRepository) List(ctx context.Context, userID uint64, limit int) ([]VideoViewHistory, error) {
+func (r *VideoViewHistoryRepository) List(ctx context.Context, userID uint64, limit int) ([]VideoViewHistory, error) {
 	out := make([]VideoViewHistory, 0)
 	err := r.client.DB(ctx).
 		Where("user_id = ?", userID).

@@ -12,40 +12,41 @@ import (
 // repositories 在 Open 成功后注册，进程内复用同一组仓储。
 type repositories struct {
 	client           gormclient.Client
-	transactions     *transactor
-	users            *userRepository
-	videoCollections *videoCollectionRepository
-	videoViewHistory *videoViewHistoryRepository
+	users            *UserRepository
+	videoCollections *VideoCollectionRepository
+	videoViewHistory *VideoViewHistoryRepository
 }
 
 var gm atomic.Pointer[repositories]
 
-func UserRepository() *userRepository {
+func GetUserRepository() *UserRepository {
 	if s := gm.Load(); s != nil {
 		return s.users
 	}
 	return nil
 }
 
-func Transactor() *transactor {
-	if s := gm.Load(); s != nil {
-		return s.transactions
-	}
-	return nil
-}
-
-func VideoViewHistoryRepository() *videoViewHistoryRepository {
+func GetVideoViewHistoryRepository() *VideoViewHistoryRepository {
 	if s := gm.Load(); s != nil {
 		return s.videoViewHistory
 	}
 	return nil
 }
 
-func VideoCollectionRepository() *videoCollectionRepository {
+func GetVideoCollectionRepository() *VideoCollectionRepository {
 	if s := gm.Load(); s != nil {
 		return s.videoCollections
 	}
 	return nil
+}
+
+// Transaction 开启事务。
+func Transaction(ctx context.Context, fn func(context.Context) error) error {
+	s := gm.Load()
+	if s == nil {
+		return errors.New("db client not init")
+	}
+	return s.client.Transaction(ctx, fn)
 }
 
 // Open 连接 MySQL 并注册仓储。数据库迁移由 Flyway 负责，进程内只调用一次。
@@ -56,10 +57,9 @@ func Open(ctx context.Context, cfg config.MySQLConfig) error {
 	}
 	repos := &repositories{
 		client:           client,
-		transactions:     &transactor{client: client},
-		users:            &userRepository{client: client},
-		videoCollections: &videoCollectionRepository{client: client},
-		videoViewHistory: &videoViewHistoryRepository{client: client},
+		users:            &UserRepository{client: client},
+		videoCollections: &VideoCollectionRepository{client: client},
+		videoViewHistory: &VideoViewHistoryRepository{client: client},
 	}
 	if !gm.CompareAndSwap(nil, repos) {
 		_ = client.Close()

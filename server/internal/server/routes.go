@@ -10,13 +10,12 @@ import (
 )
 
 func newHandler(cfg *config.Config) *handler.Handler {
-	videoCollectionRepo := dao.VideoCollectionRepository()
-	videoViewHistoryRepo := dao.VideoViewHistoryRepository()
-	transactions := dao.Transactor()
-	videoCollections := service.NewVideoCollectionService(videoCollectionRepo, videoViewHistoryRepo, transactions)
+	videoCollectionRepo := dao.GetVideoCollectionRepository()
+	videoViewHistoryRepo := dao.GetVideoViewHistoryRepository()
+	videoCollections := service.NewVideoCollectionService(videoCollectionRepo, videoViewHistoryRepo)
 	videos := service.NewVideoService(videoCollectionRepo)
-	users := service.NewUserService(dao.UserRepository())
-	videoViewHistory := service.NewVideoViewHistoryService(videoViewHistoryRepo, videoCollectionRepo, videos, transactions)
+	users := service.NewUserService(dao.GetUserRepository())
+	videoViewHistory := service.NewVideoViewHistoryService(videoViewHistoryRepo, videoCollectionRepo, videos)
 	return handler.New(cfg, users, videoViewHistory, videos, videoCollections)
 }
 

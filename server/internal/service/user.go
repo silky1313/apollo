@@ -23,17 +23,11 @@ var (
 	ErrBadCredentials = apperr.New(http.StatusUnauthorized, "user.bad_credentials")
 )
 
-type userRepository interface {
-	Create(context.Context, string, string) (*dao.User, error)
-	GetByUsername(context.Context, string) (*dao.User, error)
-	GetByID(context.Context, uint64) (*dao.User, error)
-}
-
 type UserService struct {
-	repo userRepository
+	repo *dao.UserRepository
 }
 
-func NewUserService(repo userRepository) *UserService {
+func NewUserService(repo *dao.UserRepository) *UserService {
 	return &UserService{repo: repo}
 }
 
