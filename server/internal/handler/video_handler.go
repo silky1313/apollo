@@ -14,24 +14,6 @@ import (
 	"github.com/silky1313/apollo/server/internal/http/mid"
 )
 
-type videoQuery struct {
-	VideoCollection string `form:"collection" binding:"required"`
-	Path            string `form:"path"`
-}
-
-type videoViewHistoryResponse struct {
-	dto.Record
-	ResumeSec float64 `json:"resumeSec"`
-}
-
-type progressRequest struct {
-	VideoCollection string  `json:"collection" binding:"required"`
-	Path            string  `json:"path" binding:"required"`
-	PositionSec     float64 `json:"positionSec" binding:"gte=0"`
-	DurationSec     float64 `json:"durationSec" binding:"gt=0"`
-	Ended           bool    `json:"ended"`
-}
-
 func (h *Handler) ListVideoCollections(c *gin.Context) {
 	items, err := h.videos.ListVideoCollections(c.Request.Context())
 	if err != nil {
@@ -42,7 +24,7 @@ func (h *Handler) ListVideoCollections(c *gin.Context) {
 }
 
 func (h *Handler) ListVideos(c *gin.Context) {
-	var q videoQuery
+	var q dto.VideoQuery
 	if !bindQuery(c, &q) {
 		return
 	}
@@ -55,7 +37,7 @@ func (h *Handler) ListVideos(c *gin.Context) {
 }
 
 func (h *Handler) StreamVideo(c *gin.Context) {
-	var q videoQuery
+	var q dto.VideoQuery
 	if !bindQuery(c, &q) {
 		return
 	}
@@ -129,7 +111,7 @@ func (h *Handler) StreamVideo(c *gin.Context) {
 }
 
 func (h *Handler) GetSubtitle(c *gin.Context) {
-	var q videoQuery
+	var q dto.VideoQuery
 	if !bindQuery(c, &q) {
 		return
 	}
@@ -168,11 +150,7 @@ func (h *Handler) GetUserVideoViewHistory(c *gin.Context) {
 			mid.Fail(c, err)
 			return
 		}
-		out := make([]videoViewHistoryResponse, 0, len(recs))
-		for i := range recs {
-			out = append(out, newVideoViewHistoryResponse(&recs[i]))
-		}
-		c.JSON(http.StatusOK, out)
+		c.JSON(http.StatusOK, recs)
 		return
 	}
 	if videoCollection == "" || path == "" {
@@ -185,16 +163,16 @@ func (h *Handler) GetUserVideoViewHistory(c *gin.Context) {
 		mid.Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, newVideoViewHistoryResponse(rec))
+	c.JSON(http.StatusOK, rec)
 }
 
 func (h *Handler) UpdateVideoViewHistory(c *gin.Context) {
-	var req progressRequest
+	var req dto.UpdateVideoViewHistoryRequest
 	if !bindJSON(c, &req) {
 		return
 	}
 
-	err := h.videoViewHistory.UpdateHistory(c.Request.Context(), dto.UpdateHistory{
+	err := h.videoViewHistory.UpdateHistory(c.Request.Context(), dto.UpdateVideoViewHistoryParams{
 		UserID:          mid.UserID(c),
 		VideoCollection: req.VideoCollection,
 		Path:            req.Path,
@@ -227,8 +205,4 @@ func detectContentType(path string) string {
 	default:
 		return "application/octet-stream"
 	}
-}
-
-func newVideoViewHistoryResponse(rec *dto.Record) videoViewHistoryResponse {
-	return videoViewHistoryResponse{Record: *rec, ResumeSec: rec.ResumeSec()}
 }

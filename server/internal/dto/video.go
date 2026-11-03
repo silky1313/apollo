@@ -1,12 +1,16 @@
 package dto
 
-import "time"
+import (
+	"io"
+	"time"
+)
 
-type VideoCollection struct {
-	Name string `json:"name"`
+type VideoQuery struct {
+	VideoCollection string `form:"collection" binding:"required"`
+	Path            string `form:"path"`
 }
 
-type FileInfo struct {
+type VideoResult struct {
 	Name     string    `json:"name"`
 	Size     int64     `json:"size"`
 	Modified time.Time `json:"modified"`
@@ -14,14 +18,25 @@ type FileInfo struct {
 	IsDir    bool      `json:"isDir"`
 }
 
-type VideoHit struct {
+type VideoSearchQuery struct {
+	Query string `form:"query" binding:"required,min=1"`
+	Limit int    `form:"limit"`
+}
+
+type VideoSearchResult struct {
 	VideoCollectionName string `json:"collectionName"`
 	Path                string `json:"path"`
 	Name                string `json:"name"`
 	Size                int64  `json:"size"`
 }
 
-type Subtitle struct {
+type SubtitleResult struct {
 	Path string
 	Data []byte
+}
+
+type OpenedMediaResult struct {
+	Reader io.ReadSeekCloser
+	Path   string
+	Size   int64
 }

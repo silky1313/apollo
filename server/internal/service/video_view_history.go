@@ -18,6 +18,10 @@ const (
 	maxPositionOverrun         = 1.05
 	videoViewHistoryListLimit  = 500
 	maxVideoViewHistoryPathLen = 512
+	finishedRemainSec          = 30
+	finishedRatio              = 0.99
+	minResumeSec               = 5
+	barelyWatchedSec           = 30
 )
 
 var (
@@ -62,7 +66,7 @@ func NewVideoViewHistoryService(
 	}
 }
 
-func (s *VideoViewHistoryService) UpdateHistory(ctx context.Context, in dto.UpdateHistory) error {
+func (s *VideoViewHistoryService) UpdateHistory(ctx context.Context, in dto.UpdateVideoViewHistoryParams) error {
 	if err := validateVideoViewHistoryRef(in.VideoCollection, in.Path); err != nil {
 		return err
 	}
@@ -99,7 +103,12 @@ func (s *VideoViewHistoryService) UpdateHistory(ctx context.Context, in dto.Upda
 	return err
 }
 
-func (s *VideoViewHistoryService) Get(ctx context.Context, userID uint64, videoCollectionName, relPath string) (*dto.Record, error) {
+func (s *VideoViewHistoryService) Get(
+	ctx context.Context,
+	userID uint64,
+	videoCollectionName,
+	relPath string,
+) (*dto.VideoViewProgressResult, error) {
 	if err := validateVideoViewHistoryRef(videoCollectionName, relPath); err != nil {
 		return nil, err
 	}
@@ -117,10 +126,10 @@ func (s *VideoViewHistoryService) Get(ctx context.Context, userID uint64, videoC
 	if err != nil {
 		return nil, err
 	}
-	return videoViewHistoryRecordFromDAO(rec, videoCollection.Name), nil
+	return videoViewProgressFromDAO(rec, videoCollection.Name), nil
 }
 
-func (s *VideoViewHistoryService) List(ctx context.Context, userID uint64) ([]dto.Record, error) {
+func (s *VideoViewHistoryService) List(ctx context.Context, userID uint64) ([]dto.VideoViewProgressResult, error) {
 	recs, err := s.repo.List(ctx, userID, videoViewHistoryListLimit)
 	if err != nil {
 		return nil, err
@@ -133,11 +142,11 @@ func (s *VideoViewHistoryService) List(ctx context.Context, userID uint64) ([]dt
 	for i := range videoCollections {
 		videoCollectionNames[videoCollections[i].ID] = videoCollections[i].Name
 	}
-	out := make([]dto.Record, 0, len(recs))
+	out := make([]dto.VideoViewProgressResult, 0, len(recs))
 	for i := range recs {
 		name, ok := videoCollectionNames[recs[i].VideoCollectionID]
 		if ok {
-			out = append(out, *videoViewHistoryRecordFromDAO(&recs[i], name))
+			out = append(out, *videoViewProgressFromDAO(&recs[i], name))
 		}
 	}
 	return out, nil
@@ -154,8 +163,11 @@ func normalizeProgress(positionSec, durationSec float64, ended bool) (float64, e
 	return position, nil
 }
 
-func videoViewHistoryRecordFromDAO(rec *dao.VideoViewHistory, videoCollection string) *dto.Record {
-	return &dto.Record{
+func videoViewProgressFromDAO(
+	rec *dao.VideoViewHistory,
+	videoCollection string,
+) *dto.VideoViewProgressResult {
+	out := &dto.VideoViewProgressResult{
 		UserID:          rec.UserID,
 		VideoCollection: videoCollection,
 		Path:            rec.Path,
@@ -164,6 +176,27 @@ func videoViewHistoryRecordFromDAO(rec *dao.VideoViewHistory, videoCollection st
 		CreatedAt:       rec.CreatedAt,
 		UpdatedAt:       rec.UpdatedAt,
 	}
+	out.ResumeSec = resumeSec(out)
+	return out
+}
+
+func isFinished(progress *dto.VideoViewProgressResult) bool {
+	if progress.DurationSec <= 0 {
+		return false
+	}
+	return progress.DurationSec-progress.PositionSec < finishedRemainSec ||
+		progress.PositionSec/progress.DurationSec >= finishedRatio
+}
+
+func isBarelyWatched(progress *dto.VideoViewProgressResult) bool {
+	return !isFinished(progress) && progress.PositionSec < barelyWatchedSec
+}
+
+func resumeSec(progress *dto.VideoViewProgressResult) float64 {
+	if isFinished(progress) || progress.PositionSec < minResumeSec {
+		return 0
+	}
+	return progress.PositionSec
 }
 
 const (
@@ -172,25 +205,34 @@ const (
 	maxBarelyInPrompt   = 20
 )
 
-func (s *VideoViewHistoryService) GetVideoViewHistory(ctx context.Context, userID uint64) (dto.VideoViewHistory, error) {
+func (s *VideoViewHistoryService) GetVideoViewHistory(
+	ctx context.Context,
+	userID uint64,
+) (dto.VideoViewHistoryResult, error) {
 	recs, err := s.List(ctx, userID)
 	if err != nil {
-		return dto.VideoViewHistory{}, err
+		return dto.VideoViewHistoryResult{}, err
 	}
 	return s.groupHistory(ctx, recs), nil
 }
 
-func (s *VideoViewHistoryService) groupHistory(ctx context.Context, recs []dto.Record) dto.VideoViewHistory {
+func (s *VideoViewHistoryService) groupHistory(
+	ctx context.Context,
+	recs []dto.VideoViewProgressResult,
+) dto.VideoViewHistoryResult {
 	return classifyRecords(recs, func(videoCollection, relPath string) bool {
 		return s.videos.ValidateVideo(ctx, videoCollection, relPath) == nil
 	})
 }
 
-func classifyRecords(recs []dto.Record, keep func(string, string) bool) dto.VideoViewHistory {
-	out := dto.VideoViewHistory{
-		Watching:      make([]dto.WatchingItem, 0),
-		Finished:      make([]dto.FinishedItem, 0),
-		BarelyWatched: make([]dto.BarelyItem, 0),
+func classifyRecords(
+	recs []dto.VideoViewProgressResult,
+	keep func(string, string) bool,
+) dto.VideoViewHistoryResult {
+	out := dto.VideoViewHistoryResult{
+		Watching:      make([]dto.WatchingVideoResult, 0),
+		Finished:      make([]dto.FinishedVideoResult, 0),
+		BarelyWatched: make([]dto.BarelyWatchedVideoResult, 0),
 	}
 	for i := range recs {
 		rec := &recs[i]
@@ -199,17 +241,17 @@ func classifyRecords(recs []dto.Record, keep func(string, string) bool) dto.Vide
 		}
 		day := rec.CreatedAt.Local().Format("2006-01-02")
 		switch {
-		case rec.Finished():
+		case isFinished(rec):
 			if len(out.Finished) < maxFinishedInPrompt {
-				out.Finished = append(out.Finished, dto.FinishedItem{
+				out.Finished = append(out.Finished, dto.FinishedVideoResult{
 					VideoCollection: rec.VideoCollection,
 					Path:            rec.Path,
 					CreatedAt:       day,
 				})
 			}
-		case rec.BarelyWatched():
+		case isBarelyWatched(rec):
 			if len(out.BarelyWatched) < maxBarelyInPrompt {
-				out.BarelyWatched = append(out.BarelyWatched, dto.BarelyItem{
+				out.BarelyWatched = append(out.BarelyWatched, dto.BarelyWatchedVideoResult{
 					VideoCollection: rec.VideoCollection,
 					Path:            rec.Path,
 					CreatedAt:       day,
@@ -217,7 +259,7 @@ func classifyRecords(recs []dto.Record, keep func(string, string) bool) dto.Vide
 			}
 		default:
 			if len(out.Watching) < maxWatchingInPrompt {
-				out.Watching = append(out.Watching, dto.WatchingItem{
+				out.Watching = append(out.Watching, dto.WatchingVideoResult{
 					VideoCollection: rec.VideoCollection,
 					Path:            rec.Path,
 					Position:        formatSeconds(rec.PositionSec),

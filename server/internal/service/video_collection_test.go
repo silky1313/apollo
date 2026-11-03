@@ -100,7 +100,7 @@ func TestVideoCollectionServiceLifecycle(t *testing.T) {
 	svc := NewVideoCollectionService(repo, history, directTransactor{})
 	dir := t.TempDir()
 
-	created, err := svc.Create(ctx, dto.VideoCollectionInput{Name: " 电影 ", Path: filepath.Join(dir, ".")})
+	created, err := svc.Create(ctx, dto.CreateVideoCollectionParams{Name: " 电影 ", Path: filepath.Join(dir, ".")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestVideoCollectionServiceLifecycle(t *testing.T) {
 	}
 	history.histories[created.ID] = 2
 
-	renamed, err := svc.Update(ctx, created.ID, dto.VideoCollectionInput{Name: "经典电影", Path: dir})
+	renamed, err := svc.Update(ctx, created.ID, dto.UpdateVideoCollectionParams{Name: "经典电影", Path: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -124,7 +124,7 @@ func TestVideoCollectionServiceLifecycle(t *testing.T) {
 		t.Fatalf("history for deleted video collection %d remains", created.ID)
 	}
 
-	recreated, err := svc.Create(ctx, dto.VideoCollectionInput{Name: "经典电影", Path: dir})
+	recreated, err := svc.Create(ctx, dto.CreateVideoCollectionParams{Name: "经典电影", Path: dir})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,22 +140,22 @@ func TestVideoCollectionServiceErrors(t *testing.T) {
 	svc := NewVideoCollectionService(repo, history, directTransactor{})
 	dir := t.TempDir()
 
-	if _, err := svc.Create(ctx, dto.VideoCollectionInput{Name: "电影", Path: dir}); err != nil {
+	if _, err := svc.Create(ctx, dto.CreateVideoCollectionParams{Name: "电影", Path: dir}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := svc.Create(ctx, dto.VideoCollectionInput{Name: "电影", Path: dir}); !errors.Is(err, ErrVideoCollectionNameTaken) {
+	if _, err := svc.Create(ctx, dto.CreateVideoCollectionParams{Name: "电影", Path: dir}); !errors.Is(err, ErrVideoCollectionNameTaken) {
 		t.Fatalf("duplicate error = %v", err)
 	}
-	if _, err := svc.Update(ctx, 999, dto.VideoCollectionInput{Name: "缺失", Path: dir}); !errors.Is(err, ErrVideoCollectionNotFound) {
+	if _, err := svc.Update(ctx, 999, dto.UpdateVideoCollectionParams{Name: "缺失", Path: dir}); !errors.Is(err, ErrVideoCollectionNotFound) {
 		t.Fatalf("update error = %v", err)
 	}
 	if err := svc.Delete(ctx, 999); !errors.Is(err, ErrVideoCollectionNotFound) {
 		t.Fatalf("delete error = %v", err)
 	}
-	if _, err := svc.Create(ctx, dto.VideoCollectionInput{Name: " ", Path: dir}); !errors.Is(err, ErrVideoCollectionInvalidName) {
+	if _, err := svc.Create(ctx, dto.CreateVideoCollectionParams{Name: " ", Path: dir}); !errors.Is(err, ErrVideoCollectionInvalidName) {
 		t.Fatalf("name error = %v", err)
 	}
-	if _, err := svc.Create(ctx, dto.VideoCollectionInput{Name: "无效路径", Path: filepath.Join(dir, "missing")}); !errors.Is(err, ErrVideoCollectionInvalidPath) {
+	if _, err := svc.Create(ctx, dto.CreateVideoCollectionParams{Name: "无效路径", Path: filepath.Join(dir, "missing")}); !errors.Is(err, ErrVideoCollectionInvalidPath) {
 		t.Fatalf("path error = %v", err)
 	}
 }

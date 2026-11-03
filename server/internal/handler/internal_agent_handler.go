@@ -5,22 +5,10 @@ import (
 	"net/http"
 
 	"github.com/gin-gonic/gin"
+	"github.com/silky1313/apollo/server/internal/dto"
 	"github.com/silky1313/apollo/server/internal/http/mid"
 	"github.com/silky1313/apollo/server/internal/service"
 )
-
-type verifyAuthResponse struct {
-	UserID uint64 `json:"userId"`
-}
-
-type searchQuery struct {
-	Query string `form:"query" binding:"required,min=1"`
-	Limit int    `form:"limit"`
-}
-
-type userIDQuery struct {
-	UserID uint64 `form:"userId" binding:"required"`
-}
 
 // agent服务调用，check token是否有效
 func (h *Handler) VerifyAuth(c *gin.Context) {
@@ -33,12 +21,12 @@ func (h *Handler) VerifyAuth(c *gin.Context) {
 		mid.Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, verifyAuthResponse{UserID: userID})
+	c.JSON(http.StatusOK, dto.VerifyAuthResponse{UserID: userID})
 }
 
 // 提供给tool使用，通过query搜索视频
 func (h *Handler) SearchVideos(c *gin.Context) {
-	var q searchQuery
+	var q dto.VideoSearchQuery
 	if !bindQuery(c, &q) {
 		return
 	}
@@ -51,7 +39,7 @@ func (h *Handler) SearchVideos(c *gin.Context) {
 }
 
 func (h *Handler) GetVideoViewHistory(c *gin.Context) {
-	var q userIDQuery
+	var q dto.VideoViewHistoryQuery
 	if !bindQuery(c, &q) {
 		return
 	}

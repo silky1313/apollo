@@ -41,7 +41,7 @@ func NewUserService(repo userRepository) *UserService {
 // 还有这种操作？ai想到的，反正我没想到，但是也还算合理，保留吧
 var dummyHash, _ = hashPassword("apollo-dummy-password")
 
-func (s *UserService) Register(ctx context.Context, username, password string) (*dto.User, error) {
+func (s *UserService) Register(ctx context.Context, username, password string) (*dto.UserResult, error) {
 	hash, err := hashPassword(password)
 	if err != nil {
 		return nil, err
@@ -56,7 +56,7 @@ func (s *UserService) Register(ctx context.Context, username, password string) (
 	return userFromDAO(u), nil
 }
 
-func (s *UserService) Login(ctx context.Context, username, password string) (*dto.User, error) {
+func (s *UserService) Login(ctx context.Context, username, password string) (*dto.UserResult, error) {
 	u, err := s.repo.GetByUsername(ctx, username)
 	if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, err
@@ -71,7 +71,7 @@ func (s *UserService) Login(ctx context.Context, username, password string) (*dt
 	return userFromDAO(u), nil
 }
 
-func (s *UserService) Get(ctx context.Context, id uint64) (*dto.User, error) {
+func (s *UserService) Get(ctx context.Context, id uint64) (*dto.UserResult, error) {
 	u, err := s.repo.GetByID(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		return nil, ErrUserNotFound
@@ -82,8 +82,8 @@ func (s *UserService) Get(ctx context.Context, id uint64) (*dto.User, error) {
 	return userFromDAO(u), nil
 }
 
-func userFromDAO(u *dao.User) *dto.User {
-	return &dto.User{ID: u.ID, Username: u.Username}
+func userFromDAO(u *dao.User) *dto.UserResult {
+	return &dto.UserResult{ID: u.ID, Username: u.Username}
 }
 
 const (

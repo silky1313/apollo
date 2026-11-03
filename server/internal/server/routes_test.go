@@ -94,7 +94,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
 		}
-		var hits []dto.VideoHit
+		var hits []dto.VideoSearchResult
 		if err := json.Unmarshal(w.Body.Bytes(), &hits); err != nil {
 			t.Fatal(err)
 		}
@@ -126,25 +126,28 @@ func (s staticVideoCollectionRepository) GetByName(_ context.Context, name strin
 }
 
 type stubVideoCollectionService struct {
-	list   func(context.Context) ([]dto.VideoCollectionDetails, error)
-	create func(context.Context, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
-	update func(context.Context, uint64, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
+	list   func(context.Context) ([]dto.VideoCollectionResult, error)
+	create func(context.Context, dto.CreateVideoCollectionParams) (*dto.VideoCollectionResult, error)
+	update func(context.Context, uint64, dto.UpdateVideoCollectionParams) (*dto.VideoCollectionResult, error)
 	delete func(context.Context, uint64) error
 }
 
-func (s stubVideoCollectionService) List(ctx context.Context) ([]dto.VideoCollectionDetails, error) {
+func (s stubVideoCollectionService) List(ctx context.Context) ([]dto.VideoCollectionResult, error) {
 	return s.list(ctx)
 }
 
-func (s stubVideoCollectionService) Create(ctx context.Context, in dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+func (s stubVideoCollectionService) Create(
+	ctx context.Context,
+	in dto.CreateVideoCollectionParams,
+) (*dto.VideoCollectionResult, error) {
 	return s.create(ctx, in)
 }
 
 func (s stubVideoCollectionService) Update(
 	ctx context.Context,
 	id uint64,
-	in dto.VideoCollectionInput,
-) (*dto.VideoCollectionDetails, error) {
+	in dto.UpdateVideoCollectionParams,
+) (*dto.VideoCollectionResult, error) {
 	return s.update(ctx, id, in)
 }
 
@@ -160,14 +163,14 @@ func TestVideoCollectionRoutes(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := stubVideoCollectionService{
-		list: func(context.Context) ([]dto.VideoCollectionDetails, error) {
-			return []dto.VideoCollectionDetails{{ID: 1, Name: "电影", Path: "/media"}}, nil
+		list: func(context.Context) ([]dto.VideoCollectionResult, error) {
+			return []dto.VideoCollectionResult{{ID: 1, Name: "电影", Path: "/media"}}, nil
 		},
-		create: func(_ context.Context, in dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
-			return &dto.VideoCollectionDetails{ID: 2, Name: in.Name, Path: in.Path}, nil
+		create: func(_ context.Context, in dto.CreateVideoCollectionParams) (*dto.VideoCollectionResult, error) {
+			return &dto.VideoCollectionResult{ID: 2, Name: in.Name, Path: in.Path}, nil
 		},
-		update: func(_ context.Context, id uint64, in dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
-			return &dto.VideoCollectionDetails{ID: id, Name: in.Name, Path: in.Path}, nil
+		update: func(_ context.Context, id uint64, in dto.UpdateVideoCollectionParams) (*dto.VideoCollectionResult, error) {
+			return &dto.VideoCollectionResult{ID: id, Name: in.Name, Path: in.Path}, nil
 		},
 		delete: func(context.Context, uint64) error { return nil },
 	}
@@ -215,11 +218,11 @@ func TestVideoCollectionRouteErrors(t *testing.T) {
 		t.Fatal(err)
 	}
 	svc := stubVideoCollectionService{
-		list: func(context.Context) ([]dto.VideoCollectionDetails, error) { return nil, nil },
-		create: func(context.Context, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+		list: func(context.Context) ([]dto.VideoCollectionResult, error) { return nil, nil },
+		create: func(context.Context, dto.CreateVideoCollectionParams) (*dto.VideoCollectionResult, error) {
 			return nil, service.ErrVideoCollectionNameTaken
 		},
-		update: func(context.Context, uint64, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
+		update: func(context.Context, uint64, dto.UpdateVideoCollectionParams) (*dto.VideoCollectionResult, error) {
 			return nil, service.ErrVideoCollectionNotFound
 		},
 		delete: func(context.Context, uint64) error { return service.ErrVideoCollectionNotFound },
@@ -274,18 +277,18 @@ func doVideoCollectionRequest(r http.Handler, method, path, body, token string) 
 }
 
 type stubUsers struct {
-	get func(context.Context, uint64) (*dto.User, error)
+	get func(context.Context, uint64) (*dto.UserResult, error)
 }
 
-func (s stubUsers) Register(context.Context, string, string) (*dto.User, error) {
+func (s stubUsers) Register(context.Context, string, string) (*dto.UserResult, error) {
 	panic("unexpected Register call")
 }
 
-func (s stubUsers) Login(context.Context, string, string) (*dto.User, error) {
+func (s stubUsers) Login(context.Context, string, string) (*dto.UserResult, error) {
 	panic("unexpected Login call")
 }
 
-func (s stubUsers) Get(ctx context.Context, id uint64) (*dto.User, error) {
+func (s stubUsers) Get(ctx context.Context, id uint64) (*dto.UserResult, error) {
 	return s.get(ctx, id)
 }
 
@@ -301,7 +304,7 @@ func TestInternalAuthVerify(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	newRouter := func(get func(context.Context, uint64) (*dto.User, error)) *gin.Engine {
+	newRouter := func(get func(context.Context, uint64) (*dto.UserResult, error)) *gin.Engine {
 		cfg := &config.Config{
 			Agent: config.AgentConfig{Token: internalToken},
 			Auth:  config.AuthConfig{JWTSecret: jwtSecret},
@@ -310,8 +313,8 @@ func TestInternalAuthVerify(t *testing.T) {
 	}
 
 	t.Run("valid", func(t *testing.T) {
-		r := newRouter(func(_ context.Context, id uint64) (*dto.User, error) {
-			return &dto.User{ID: id}, nil
+		r := newRouter(func(_ context.Context, id uint64) (*dto.UserResult, error) {
+			return &dto.UserResult{ID: id}, nil
 		})
 		w := doVerify(r, internalToken, token)
 		if w.Code != http.StatusOK || w.Body.String() != `{"userId":42}` {
@@ -322,17 +325,17 @@ func TestInternalAuthVerify(t *testing.T) {
 	tests := []struct {
 		name  string
 		token string
-		get   func(context.Context, uint64) (*dto.User, error)
+		get   func(context.Context, uint64) (*dto.UserResult, error)
 	}{
-		{name: "missing cookie", get: func(context.Context, uint64) (*dto.User, error) {
+		{name: "missing cookie", get: func(context.Context, uint64) (*dto.UserResult, error) {
 			t.Fatal("user lookup should not run")
 			return nil, nil
 		}},
-		{name: "invalid cookie", token: "invalid", get: func(context.Context, uint64) (*dto.User, error) {
+		{name: "invalid cookie", token: "invalid", get: func(context.Context, uint64) (*dto.UserResult, error) {
 			t.Fatal("user lookup should not run")
 			return nil, nil
 		}},
-		{name: "user deleted", token: token, get: func(context.Context, uint64) (*dto.User, error) {
+		{name: "user deleted", token: token, get: func(context.Context, uint64) (*dto.UserResult, error) {
 			return nil, service.ErrUserNotFound
 		}},
 	}

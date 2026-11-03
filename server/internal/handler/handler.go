@@ -10,34 +10,33 @@ import (
 	"github.com/silky1313/apollo/server/internal/dto"
 	"github.com/silky1313/apollo/server/internal/http/apperr"
 	"github.com/silky1313/apollo/server/internal/http/mid"
-	"github.com/silky1313/apollo/server/internal/service"
 )
 
 type UserService interface {
-	Register(context.Context, string, string) (*dto.User, error)
-	Login(context.Context, string, string) (*dto.User, error)
-	Get(context.Context, uint64) (*dto.User, error)
+	Register(context.Context, string, string) (*dto.UserResult, error)
+	Login(context.Context, string, string) (*dto.UserResult, error)
+	Get(context.Context, uint64) (*dto.UserResult, error)
 }
 
 type VideoViewHistoryService interface {
-	UpdateHistory(context.Context, dto.UpdateHistory) error
-	Get(context.Context, uint64, string, string) (*dto.Record, error)
-	List(context.Context, uint64) ([]dto.Record, error)
-	GetVideoViewHistory(context.Context, uint64) (dto.VideoViewHistory, error)
+	UpdateHistory(context.Context, dto.UpdateVideoViewHistoryParams) error
+	Get(context.Context, uint64, string, string) (*dto.VideoViewProgressResult, error)
+	List(context.Context, uint64) ([]dto.VideoViewProgressResult, error)
+	GetVideoViewHistory(context.Context, uint64) (dto.VideoViewHistoryResult, error)
 }
 
 type VideoService interface {
-	ListVideoCollections(context.Context) ([]dto.VideoCollection, error)
-	ListVideos(context.Context, string, string) ([]dto.FileInfo, error)
-	OpenVideo(context.Context, string, string) (*service.OpenedMedia, error)
-	ReadSubtitle(context.Context, string, string) (*dto.Subtitle, error)
-	SearchVideos(context.Context, string, int) ([]dto.VideoHit, error)
+	ListVideoCollections(context.Context) ([]dto.VideoCollectionNameResult, error)
+	ListVideos(context.Context, string, string) ([]dto.VideoResult, error)
+	OpenVideo(context.Context, string, string) (*dto.OpenedMediaResult, error)
+	ReadSubtitle(context.Context, string, string) (*dto.SubtitleResult, error)
+	SearchVideos(context.Context, string, int) ([]dto.VideoSearchResult, error)
 }
 
 type VideoCollectionService interface {
-	List(context.Context) ([]dto.VideoCollectionDetails, error)
-	Create(context.Context, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
-	Update(context.Context, uint64, dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error)
+	List(context.Context) ([]dto.VideoCollectionResult, error)
+	Create(context.Context, dto.CreateVideoCollectionParams) (*dto.VideoCollectionResult, error)
+	Update(context.Context, uint64, dto.UpdateVideoCollectionParams) (*dto.VideoCollectionResult, error)
 	Delete(context.Context, uint64) error
 }
 

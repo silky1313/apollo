@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"io"
 	"io/fs"
 	"net/http"
 	"os"
@@ -29,12 +28,6 @@ var (
 	ErrFileNotFound   = apperr.New(http.StatusNotFound, "media.file_not_found")
 )
 
-type OpenedMedia struct {
-	Reader io.ReadSeekCloser
-	Path   string
-	Size   int64
-}
-
 type videoCollectionReader interface {
 	List(context.Context) ([]dao.VideoCollection, error)
 	GetByName(context.Context, string) (*dao.VideoCollection, error)
@@ -48,19 +41,19 @@ func NewVideoService(videoCollections videoCollectionReader) *VideoService {
 	return &VideoService{videoCollections: videoCollections}
 }
 
-func (s *VideoService) ListVideoCollections(ctx context.Context) ([]dto.VideoCollection, error) {
+func (s *VideoService) ListVideoCollections(ctx context.Context) ([]dto.VideoCollectionNameResult, error) {
 	videoCollections, err := s.videoCollections.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	items := make([]dto.VideoCollection, 0, len(videoCollections))
+	items := make([]dto.VideoCollectionNameResult, 0, len(videoCollections))
 	for i := range videoCollections {
-		items = append(items, dto.VideoCollection{Name: videoCollections[i].Name})
+		items = append(items, dto.VideoCollectionNameResult{Name: videoCollections[i].Name})
 	}
 	return items, nil
 }
 
-func (s *VideoService) ListVideos(ctx context.Context, videoCollection, queryPath string) ([]dto.FileInfo, error) {
+func (s *VideoService) ListVideos(ctx context.Context, videoCollection, queryPath string) ([]dto.VideoResult, error) {
 	baseDir, err := s.videoCollectionDir(ctx, videoCollection)
 	if err != nil {
 		return nil, err
@@ -71,7 +64,7 @@ func (s *VideoService) ListVideos(ctx context.Context, videoCollection, queryPat
 	return listFiles(baseDir, queryPath, kindVideo)
 }
 
-func (s *VideoService) OpenVideo(ctx context.Context, videoCollection, relPath string) (*OpenedMedia, error) {
+func (s *VideoService) OpenVideo(ctx context.Context, videoCollection, relPath string) (*dto.OpenedMediaResult, error) {
 	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isVideoFile, ErrNotVideo)
 	if err != nil {
 		return nil, err
@@ -90,10 +83,10 @@ func (s *VideoService) OpenVideo(ctx context.Context, videoCollection, relPath s
 		file.Close()
 		return nil, ErrFileNotFound
 	}
-	return &OpenedMedia{Reader: file, Path: fullPath, Size: info.Size()}, nil
+	return &dto.OpenedMediaResult{Reader: file, Path: fullPath, Size: info.Size()}, nil
 }
 
-func (s *VideoService) ReadSubtitle(ctx context.Context, videoCollection, relPath string) (*dto.Subtitle, error) {
+func (s *VideoService) ReadSubtitle(ctx context.Context, videoCollection, relPath string) (*dto.SubtitleResult, error) {
 	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isSubtitleFile, ErrNotSubtitle)
 	if err != nil {
 		return nil, err
@@ -102,10 +95,10 @@ func (s *VideoService) ReadSubtitle(ctx context.Context, videoCollection, relPat
 	if err != nil {
 		return nil, ErrFileNotFound.Wrap(err)
 	}
-	return &dto.Subtitle{Path: fullPath, Data: data}, nil
+	return &dto.SubtitleResult{Path: fullPath, Data: data}, nil
 }
 
-func (s *VideoService) SearchVideos(ctx context.Context, query string, limit int) ([]dto.VideoHit, error) {
+func (s *VideoService) SearchVideos(ctx context.Context, query string, limit int) ([]dto.VideoSearchResult, error) {
 	if query == "" {
 		return nil, apperr.ErrInvalidParams
 	}
@@ -123,14 +116,14 @@ func (s *VideoService) SearchVideos(ctx context.Context, query string, limit int
 	if err != nil {
 		return nil, err
 	}
-	hits := make([]dto.VideoHit, 0)
+	hits := make([]dto.VideoSearchResult, 0)
 	for i := range videoCollections {
 		found, err := findVideos(videoCollections[i].Path, needle, limit-len(hits))
 		if err != nil {
 			return nil, err
 		}
 		for _, hit := range found {
-			hits = append(hits, dto.VideoHit{
+			hits = append(hits, dto.VideoSearchResult{
 				VideoCollectionName: videoCollections[i].Name,
 				Path:                hit.Path,
 				Name:                hit.Name,
@@ -242,7 +235,7 @@ type videoHit struct {
 	Size int64
 }
 
-func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.FileInfo, error) {
+func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.VideoResult, error) {
 	targetDir := baseDir
 	if subPath != "" {
 		targetDir = filepath.Join(baseDir, subPath)
@@ -253,7 +246,7 @@ func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.FileInfo, erro
 		return nil, err
 	}
 
-	files := make([]dto.FileInfo, 0)
+	files := make([]dto.VideoResult, 0)
 	for _, entry := range entries {
 		info, err := entry.Info()
 		if err != nil {
@@ -267,7 +260,7 @@ func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.FileInfo, erro
 
 		relPath := filepath.ToSlash(filepath.Join(subPath, name))
 		if entry.IsDir() {
-			files = append(files, dto.FileInfo{
+			files = append(files, dto.VideoResult{
 				Name:     name + "/",
 				Modified: info.ModTime().UTC(),
 				Path:     relPath + "/",
@@ -284,7 +277,7 @@ func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.FileInfo, erro
 				continue
 			}
 		}
-		files = append(files, dto.FileInfo{
+		files = append(files, dto.VideoResult{
 			Name:     name,
 			Size:     info.Size(),
 			Modified: info.ModTime().UTC(),

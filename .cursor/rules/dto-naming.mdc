@@ -1,0 +1,29 @@
+---
+description: Server DTO 集中存放并只使用固定后缀
+globs: server/**/*.go
+alwaysApply: false
+---
+
+# DTO 命名
+
+- handler 和 service 的边界数据结构统一放在 `internal/dto`，DTO 只承载数据。
+- DTO 类型必须以 `Request`、`Response`、`Query`、`Params`、`Result` 之一结尾，不允许无后缀类型。
+- `Request`、`Query` 表示 HTTP 输入；`Params` 表示 service 输入。
+- `Request`、`Params` 必须包含用例动作；不同操作即使字段相同也不共用通用类型。
+- `Result` 表示 service 输出；结构与 HTTP 响应一致时直接返回。
+- `Response` 只用于与 Result 不同的 HTTP 协议响应，不创建字段相同的重复类型。
+- 后缀前只保留必要业务语义，禁止以 `DTO/Dto`、`Input`、`Output`、`Details`、`Info`、`Data`、`Item`、`Record`、`Entry`、`Summary` 结尾。
+- DAO 模型、配置和层内实现类型不属于 DTO，不受本规则约束。
+
+```go
+// ❌
+type User struct{}
+type VideoCollectionRequest struct{}
+type VideoCollectionDetails struct{}
+
+// ✅
+type UserResult struct{}
+type CreateVideoCollectionRequest struct{}
+type UpdateVideoCollectionRequest struct{}
+type VideoCollectionResult struct{}
+```

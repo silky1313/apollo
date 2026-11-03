@@ -10,11 +10,6 @@ import (
 	"github.com/silky1313/apollo/server/internal/http/mid"
 )
 
-type videoCollectionRequest struct {
-	Name string `json:"name" binding:"required,max=128"`
-	Path string `json:"path" binding:"required,max=1024"`
-}
-
 func (h *Handler) ListVideoCollectionDetails(c *gin.Context) {
 	items, err := h.videoCollections.List(c.Request.Context())
 	if err != nil {
@@ -25,11 +20,14 @@ func (h *Handler) ListVideoCollectionDetails(c *gin.Context) {
 }
 
 func (h *Handler) CreateVideoCollection(c *gin.Context) {
-	var req videoCollectionRequest
+	var req dto.CreateVideoCollectionRequest
 	if !bindJSON(c, &req) {
 		return
 	}
-	item, err := h.videoCollections.Create(c.Request.Context(), dto.VideoCollectionInput{Name: req.Name, Path: req.Path})
+	item, err := h.videoCollections.Create(c.Request.Context(), dto.CreateVideoCollectionParams{
+		Name: req.Name,
+		Path: req.Path,
+	})
 	if err != nil {
 		mid.Fail(c, err)
 		return
@@ -42,11 +40,14 @@ func (h *Handler) UpdateVideoCollection(c *gin.Context) {
 	if !ok {
 		return
 	}
-	var req videoCollectionRequest
+	var req dto.UpdateVideoCollectionRequest
 	if !bindJSON(c, &req) {
 		return
 	}
-	item, err := h.videoCollections.Update(c.Request.Context(), id, dto.VideoCollectionInput{Name: req.Name, Path: req.Path})
+	item, err := h.videoCollections.Update(c.Request.Context(), id, dto.UpdateVideoCollectionParams{
+		Name: req.Name,
+		Path: req.Path,
+	})
 	if err != nil {
 		mid.Fail(c, err)
 		return

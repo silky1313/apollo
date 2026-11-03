@@ -52,20 +52,23 @@ func NewVideoCollectionService(
 	return &VideoCollectionService{repo: repo, history: history, transactions: transactions}
 }
 
-func (s *VideoCollectionService) List(ctx context.Context) ([]dto.VideoCollectionDetails, error) {
+func (s *VideoCollectionService) List(ctx context.Context) ([]dto.VideoCollectionResult, error) {
 	items, err := s.repo.List(ctx)
 	if err != nil {
 		return nil, err
 	}
-	out := make([]dto.VideoCollectionDetails, 0, len(items))
+	out := make([]dto.VideoCollectionResult, 0, len(items))
 	for i := range items {
 		out = append(out, videoCollectionFromDAO(&items[i]))
 	}
 	return out, nil
 }
 
-func (s *VideoCollectionService) Create(ctx context.Context, in dto.VideoCollectionInput) (*dto.VideoCollectionDetails, error) {
-	name, path, err := normalizeVideoCollection(in)
+func (s *VideoCollectionService) Create(
+	ctx context.Context,
+	in dto.CreateVideoCollectionParams,
+) (*dto.VideoCollectionResult, error) {
+	name, path, err := normalizeVideoCollection(in.Name, in.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -83,9 +86,9 @@ func (s *VideoCollectionService) Create(ctx context.Context, in dto.VideoCollect
 func (s *VideoCollectionService) Update(
 	ctx context.Context,
 	id uint64,
-	in dto.VideoCollectionInput,
-) (*dto.VideoCollectionDetails, error) {
-	name, path, err := normalizeVideoCollection(in)
+	in dto.UpdateVideoCollectionParams,
+) (*dto.VideoCollectionResult, error) {
+	name, path, err := normalizeVideoCollection(in.Name, in.Path)
 	if err != nil {
 		return nil, err
 	}
@@ -115,12 +118,12 @@ func (s *VideoCollectionService) Delete(ctx context.Context, id uint64) error {
 	return err
 }
 
-func normalizeVideoCollection(in dto.VideoCollectionInput) (string, string, error) {
-	name := strings.TrimSpace(in.Name)
+func normalizeVideoCollection(inputName, inputPath string) (string, string, error) {
+	name := strings.TrimSpace(inputName)
 	if name == "" || utf8.RuneCountInString(name) > maxVideoCollectionNameLen {
 		return "", "", ErrVideoCollectionInvalidName
 	}
-	rawPath := strings.TrimSpace(in.Path)
+	rawPath := strings.TrimSpace(inputPath)
 	if rawPath == "" {
 		return "", "", ErrVideoCollectionInvalidPath
 	}
@@ -135,6 +138,6 @@ func normalizeVideoCollection(in dto.VideoCollectionInput) (string, string, erro
 	return name, path, nil
 }
 
-func videoCollectionFromDAO(item *dao.VideoCollection) dto.VideoCollectionDetails {
-	return dto.VideoCollectionDetails{ID: item.ID, Name: item.Name, Path: item.Path}
+func videoCollectionFromDAO(item *dao.VideoCollection) dto.VideoCollectionResult {
+	return dto.VideoCollectionResult{ID: item.ID, Name: item.Name, Path: item.Path}
 }

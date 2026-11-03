@@ -10,24 +10,8 @@ import (
 	"github.com/silky1313/apollo/server/internal/service"
 )
 
-type registerRequest struct {
-	Username string `json:"username" binding:"required,min=2,max=32,username"`
-	Password string `json:"password" binding:"required,min=8,max=128"`
-}
-
-// loginRequest 不校验格式，避免规则收紧后老账号无法登录。
-type loginRequest struct {
-	Username string `json:"username" binding:"required"`
-	Password string `json:"password" binding:"required"`
-}
-
-type userResponse struct {
-	ID       uint64 `json:"id"`
-	Username string `json:"username"`
-}
-
 func (h *Handler) Register(c *gin.Context) {
-	var req registerRequest
+	var req dto.RegisterRequest
 	if !bindJSON(c, &req) {
 		return
 	}
@@ -41,7 +25,7 @@ func (h *Handler) Register(c *gin.Context) {
 }
 
 func (h *Handler) Login(c *gin.Context) {
-	var req loginRequest
+	var req dto.LoginRequest
 	if !bindJSON(c, &req) {
 		return
 	}
@@ -71,15 +55,15 @@ func (h *Handler) Me(c *gin.Context) {
 		mid.Fail(c, err)
 		return
 	}
-	c.JSON(http.StatusOK, userResponse{ID: u.ID, Username: u.Username})
+	c.JSON(http.StatusOK, u)
 }
 
-func (h *Handler) signIn(c *gin.Context, u *dto.User) {
+func (h *Handler) signIn(c *gin.Context, u *dto.UserResult) {
 	token, err := mid.Generate(h.cfg.Auth.JWTSecret, h.cfg.Auth.JWTTTL, u.ID)
 	if err != nil {
 		mid.Fail(c, err)
 		return
 	}
 	mid.SetCookie(c, token, h.cfg.Auth.JWTTTL)
-	c.JSON(http.StatusOK, userResponse{ID: u.ID, Username: u.Username})
+	c.JSON(http.StatusOK, u)
 }
