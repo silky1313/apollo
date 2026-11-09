@@ -2,6 +2,8 @@ FROM golang:1.24-alpine AS builder
 
 WORKDIR /data/workspace
 
+ARG GOPROXY=https://proxy.golang.org,direct
+
 COPY go.mod go.sum ./
 RUN go mod download
 
