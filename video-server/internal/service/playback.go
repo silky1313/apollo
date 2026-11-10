@@ -1,0 +1,367 @@
+package service
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
+	"net/http"
+	"net/url"
+	"path"
+
+	"github.com/silky1313/apollo/video-server/internal/dao"
+	"github.com/silky1313/apollo/video-server/internal/dto"
+	"github.com/silky1313/apollo/video-server/internal/http/apperr"
+	"github.com/silky1313/apollo/video-server/internal/playback"
+	"github.com/sirupsen/logrus"
+	"gorm.io/gorm"
+)
+
+const (
+	infoVersion      = 1
+	extractVersion   = 1
+	keyframesVersion = 1
+)
+
+var ErrPlaybackProbeFailed = apperr.New(http.StatusUnprocessableEntity, "playback.probe_failed")
+
+type PlaybackService struct {
+	videoCollections *dao.VideoCollectionRepository
+	mediaInfos       *dao.MediaInfoRepository
+	videoMetadata    *playback.VideoMetadata
+}
+
+func NewPlaybackService(
+	videoCollections *dao.VideoCollectionRepository,
+	mediaInfos *dao.MediaInfoRepository,
+	videoMetadata *playback.VideoMetadata,
+) *PlaybackService {
+	return &PlaybackService{
+		videoCollections: videoCollections,
+		mediaInfos:       mediaInfos,
+		videoMetadata:    videoMetadata,
+	}
+}
+
+func (s *PlaybackService) GetMediaInfo(
+	ctx context.Context,
+	params dto.GetMediaInfoParams,
+) (*dto.MediaInfoResult, error) {
+	collection, err := s.videoCollections.GetByName(ctx, params.VideoCollection)
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		return nil, ErrVideoCollectionNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	videoSource, err := playback.ResolveVideoSource(collection.Path, params.Path)
+	if err != nil {
+		return nil, err
+	}
+
+	// 1.获取MediaInfo
+	aggregate, err := s.getMediaInfo(ctx, collection, videoSource)
+	if err != nil {
+		return nil, err
+	}
+
+	// 2.check version是否过期，过期则需要清空 or 更新、
+	// 2.1.提取字幕的版本是否过期？
+	if aggregate.Info.VersionExtract < extractVersion {
+		go func() {
+			backgroundCtx := context.WithoutCancel(ctx)
+			if err := s.extractSubs(backgroundCtx, collection.Path,videoSource, aggregate); err != nil {
+				logrus.WithContext(backgroundCtx).WithError(err).
+					WithField("sha", aggregate.Info.SHA).
+					Error("couldn't extract subtitles")
+			}
+		}()
+	}
+	// 2.2 关键帧版本是否过期？
+	if aggregate.Info.VersionKeyframes < keyframesVersion &&
+		aggregate.Info.VersionKeyframes != 0 {
+		err := dao.Transaction(ctx, func(txCtx context.Context) error {
+			if err := s.mediaInfos.ClearVideoKeyframes(txCtx, aggregate.Info.ID); err != nil {
+				return err
+			}
+			if err := s.mediaInfos.ClearAudioKeyframes(txCtx, aggregate.Info.ID); err != nil {
+				return err
+			}
+			return s.mediaInfos.UpdateKeyframeVersion(txCtx, aggregate.Info.ID, 0)
+		})
+		if err != nil {
+			return nil, err
+		}
+		for i := range aggregate.Videos {
+			aggregate.Videos[i].Keyframes = nil
+		}
+		for i := range aggregate.Audios {
+			aggregate.Audios[i].Keyframes = nil
+		}
+		aggregate.Info.VersionKeyframes = 0
+	}
+
+	// 3.转为dto
+	result, err := mediaInfoResultFromDAO(aggregate, collection.Name)
+	if err != nil {
+		return nil, err
+	}
+
+	// 4.获取外挂字幕
+	externalSubtitles, err := playback.SearchExternalSubtitles(videoSource.Path)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, ErrFileNotFound.Wrap(err)
+	}
+	if err != nil {
+		return nil, err
+	}
+	for _, subtitle := range externalSubtitles {
+		extension := subtitle.Extension
+		link := mediaResourceLink(
+			"subtitle",
+			"ext-"+subtitle.Name,
+			collection.Name,
+			videoSource.RelativePath,
+			videoSource.SHA,
+		)
+		result.Subtitles = append(result.Subtitles, dto.MediaSubtitleResult{
+			Title:             subtitle.Title,
+			Language:          subtitle.Language,
+			Codec:             subtitle.Codec,
+			Extension:         &extension,
+			IsDefault:         subtitle.IsDefault,
+			IsForced:          subtitle.IsForced,
+			IsHearingImpaired: subtitle.IsHearingImpaired,
+			IsExternal:        true,
+			Link:              &link,
+		})
+	}
+	return result, nil
+}
+
+func (s *PlaybackService) getMediaInfo(ctx context.Context, collection *dao.VideoCollection, videoSource *playback.Source) (*dao.MediaInfoAggregate, error) {
+	// 1.check db是否存在collection id + path + sha值的数据，存在则组装起来
+	result, err := s.tryGetMediaInfoFromDB(ctx, collection, videoSource)
+	if err != nil {
+		return nil, err
+	}
+	if result != nil {
+		return result, nil
+	}
+
+	// 2.不存在，就通过ProbeURL先解析出MediaInfoResult，再回写db
+	result, err = s.tryProbeMediaInfo(ctx, collection, videoSource)
+	if err != nil {
+		return nil, err
+	}
+	return result, nil
+}
+
+func (s *PlaybackService) tryProbeMediaInfo(
+	ctx context.Context,
+	collection *dao.VideoCollection,
+	videoSource *playback.Source,
+) (*dao.MediaInfoAggregate, error) {
+	// 1.先调用videoMetadata的ProbeMediaInfo方法，获取dao.MediaInfoAggregate
+	aggregate, err := s.videoMetadata.ProbeMediaInfoAggregate(ctx, videoSource)
+	if err != nil {
+		return nil, ErrPlaybackProbeFailed.Wrap(err)
+	}
+	aggregate.Info.VideoCollectionID = collection.ID
+	aggregate.Info.Path = videoSource.RelativePath
+	aggregate.Info.SHA = videoSource.SHA
+
+	// 2.回写db更新media_info表和子表
+	err = dao.Transaction(ctx, func(txCtx context.Context) error {
+		if err := s.mediaInfos.UpsertInfo(txCtx, &aggregate.Info); err != nil {
+			return err
+		}
+		if err := s.mediaInfos.DeleteChildren(txCtx, aggregate.Info.ID); err != nil {
+			return err
+		}
+		for i := range aggregate.Videos {
+			aggregate.Videos[i].MediaInfoID = aggregate.Info.ID
+		}
+		for i := range aggregate.Audios {
+			aggregate.Audios[i].MediaInfoID = aggregate.Info.ID
+		}
+		for i := range aggregate.Subtitles {
+			aggregate.Subtitles[i].MediaInfoID = aggregate.Info.ID
+		}
+		for i := range aggregate.Chapters {
+			aggregate.Chapters[i].MediaInfoID = aggregate.Info.ID
+		}
+		if err := s.mediaInfos.CreateVideos(txCtx, aggregate.Videos); err != nil {
+			return err
+		}
+		if err := s.mediaInfos.CreateAudios(txCtx, aggregate.Audios); err != nil {
+			return err
+		}
+		if err := s.mediaInfos.CreateSubtitles(txCtx, aggregate.Subtitles); err != nil {
+			return err
+		}
+		return s.mediaInfos.CreateChapters(txCtx, aggregate.Chapters)
+	})
+	if err != nil {
+		return nil, fmt.Errorf("store probed media info: %w", err)
+	}
+	return aggregate, nil
+}
+
+func (s *PlaybackService) tryGetMediaInfoFromDB(
+	ctx context.Context,
+	collection *dao.VideoCollection,
+	videoSource *playback.Source,
+) (*dao.MediaInfoAggregate, error) {
+	// 带sha值查询media_info表，如果存在则查询出来
+	aggregate, err := s.mediaInfos.GetByCollectionPathSHA(
+		ctx,
+		collection.ID,
+		videoSource.RelativePath,
+		videoSource.SHA,
+	)
+	if err != nil {
+		return nil, err
+	}
+	if aggregate.Info.VersionInfo < infoVersion {
+		return nil, fmt.Errorf("media info version is too old")
+	}
+
+	return aggregate, nil
+}
+
+func (s *PlaybackService) extractSubs(ctx context.Context, collectionPath string, videoSource *playback.Source, aggregate *dao.MediaInfoAggregate) error {
+	if videoSource.SHA != aggregate.Info.SHA {
+		return fmt.Errorf("video source changed before subtitle extraction")
+	}
+	if _, err := s.videoMetadata.ExtractSubs(ctx, videoSource.Path, aggregate); err != nil {
+		return err
+	}
+	return s.mediaInfos.UpdateExtractVersionBySHA(ctx, aggregate.Info.SHA, extractVersion)
+}
+
+func mediaInfoResultFromDAO(
+	aggregate *dao.MediaInfoAggregate,
+	collection string,
+) (*dto.MediaInfoResult, error) {
+	extension := ""
+	if aggregate.Info.Extension != nil {
+		extension = *aggregate.Info.Extension
+	}
+	result := &dto.MediaInfoResult{
+		Collection: collection,
+		Path:       aggregate.Info.Path,
+		SHA:        aggregate.Info.SHA,
+		Extension:  extension,
+		MIMECodec:  aggregate.Info.MIMECodec,
+		Size:       aggregate.Info.Size,
+		Duration:   aggregate.Info.Duration,
+		Container:  aggregate.Info.Container,
+		Versions: dto.MediaVersionsResult{
+			Info:      int32(aggregate.Info.VersionInfo),
+			Extract:   int32(aggregate.Info.VersionExtract),
+			Keyframes: int32(aggregate.Info.VersionKeyframes),
+		},
+		Videos:    make([]dto.MediaVideoResult, 0, len(aggregate.Videos)),
+		Audios:    make([]dto.MediaAudioResult, 0, len(aggregate.Audios)),
+		Subtitles: make([]dto.MediaSubtitleResult, 0, len(aggregate.Subtitles)),
+		Fonts:     make([]string, 0, len(aggregate.Info.Fonts)),
+		Chapters:  make([]dto.MediaChapterResult, 0, len(aggregate.Chapters)),
+	}
+
+	for _, item := range aggregate.Videos {
+		result.Videos = append(result.Videos, dto.MediaVideoResult{
+			Index:     uint32(item.Index),
+			Title:     item.Title,
+			Language:  item.Language,
+			Codec:     item.Codec,
+			MIMECodec: item.MIMECodec,
+			Width:     uint32(item.Width),
+			Height:    uint32(item.Height),
+			Bitrate:   uint32(item.Bitrate),
+			IsDefault: item.IsDefault,
+		})
+	}
+	for _, item := range aggregate.Audios {
+		result.Audios = append(result.Audios, dto.MediaAudioResult{
+			Index:     uint32(item.Index),
+			Title:     item.Title,
+			Language:  item.Language,
+			Codec:     item.Codec,
+			MIMECodec: item.MIMECodec,
+			Channels:  item.Channels,
+			Bitrate:   uint32(item.Bitrate),
+			IsDefault: item.IsDefault,
+		})
+	}
+	for _, item := range aggregate.Subtitles {
+		index := uint32(item.Index)
+		subtitle := dto.MediaSubtitleResult{
+			Index:             &index,
+			Title:             item.Title,
+			Language:          item.Language,
+			Codec:             item.Codec,
+			Extension:         item.Extension,
+			IsDefault:         item.IsDefault,
+			IsForced:          item.IsForced,
+			IsHearingImpaired: item.IsHearingImpaired,
+		}
+		if item.Extension != nil {
+			name := fmt.Sprintf("%d.%s", item.Index, *item.Extension)
+			link := mediaResourceLink(
+				"subtitle",
+				name,
+				collection,
+				aggregate.Info.Path,
+				aggregate.Info.SHA,
+			)
+			subtitle.Link = &link
+		}
+		result.Subtitles = append(result.Subtitles, subtitle)
+	}
+	for _, name := range aggregate.Info.Fonts {
+		result.Fonts = append(result.Fonts, mediaResourceLink(
+			"attachment",
+			name,
+			collection,
+			aggregate.Info.Path,
+			aggregate.Info.SHA,
+		))
+	}
+	for _, item := range aggregate.Chapters {
+		chapterType, err := mediaChapterTypeResult(item.Type)
+		if err != nil {
+			return nil, err
+		}
+		result.Chapters = append(result.Chapters, dto.MediaChapterResult{
+			StartTime: float32(item.StartMS) / 1000,
+			EndTime:   float32(item.EndMS) / 1000,
+			Name:      item.Name,
+			Type:      chapterType,
+		})
+	}
+	return result, nil
+}
+
+func mediaChapterTypeResult(value string) (dto.MediaChapterTypeResult, error) {
+	chapterType := dto.MediaChapterTypeResult(value)
+	switch chapterType {
+	case dto.MediaChapterContent,
+		dto.MediaChapterRecap,
+		dto.MediaChapterIntro,
+		dto.MediaChapterCredits,
+		dto.MediaChapterPreview:
+		return chapterType, nil
+	default:
+		return "", fmt.Errorf("invalid media chapter type %q", value)
+	}
+}
+
+func mediaResourceLink(resource, name, collection, relativePath, sha string) string {
+	query := url.Values{
+		"collection": {collection},
+		"path":       {relativePath},
+		"sha":        {sha},
+	}
+	return path.Join("/api/videos/playback", resource, url.PathEscape(name)) + "?" + query.Encode()
+}

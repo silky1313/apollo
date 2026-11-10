@@ -6,17 +6,23 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/handler"
 	"github.com/silky1313/apollo/video-server/internal/http/mid"
+	"github.com/silky1313/apollo/video-server/internal/playback"
 	"github.com/silky1313/apollo/video-server/internal/service"
 )
 
-func newHandler(cfg *config.Config) *handler.Handler {
+func newHandler(cfg *config.Config, videoMetadata *playback.VideoMetadata) *handler.Handler {
 	videoCollectionRepo := dao.GetVideoCollectionRepository()
 	videoViewHistoryRepo := dao.GetVideoViewHistoryRepository()
 	videoCollections := service.NewVideoCollectionService(videoCollectionRepo, videoViewHistoryRepo)
 	videos := service.NewVideoService(videoCollectionRepo)
 	users := service.NewUserService(dao.GetUserRepository())
 	videoViewHistory := service.NewVideoViewHistoryService(videoViewHistoryRepo, videoCollectionRepo, videos)
-	return handler.New(cfg, users, videoViewHistory, videos, videoCollections)
+	playbackService := service.NewPlaybackService(
+		videoCollectionRepo,
+		dao.GetMediaInfoRepository(),
+		videoMetadata,
+	)
+	return handler.New(cfg, users, videoViewHistory, videos, videoCollections, playbackService)
 }
 
 func NewRouter(cfg *config.Config, h *handler.Handler) *gin.Engine {
@@ -45,6 +51,8 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 		protected.GET("/videos", h.ListVideos)
 		protected.GET("/videos/stream", h.StreamVideo)
 		protected.GET("/videos/subtitle", h.GetSubtitle)
+		protected.GET("/videos/playback/info", h.GetMediaInfo)
+		protected.GET("/videos/playback/subtitle/:name", h.GetPlaybackSubtitle)
 		protected.GET("/videos/view_history", h.GetUserVideoViewHistory)
 		protected.PUT("/videos/view_history", h.UpdateVideoViewHistory)
 		protected.GET("/settings/videos/collections", h.ListVideoCollectionDetails)

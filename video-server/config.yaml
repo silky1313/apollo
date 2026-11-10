@@ -6,6 +6,10 @@ video_server:
     # 多个来源用逗号分隔
     allowed_origins: []
 
+playback:
+  storage:
+    metadata_dir: ./data/playback/metadata
+
 agent:
   # 环境变量 AGENT_INTERNAL_TOKEN。空值一律 401。
   internal_token: ""

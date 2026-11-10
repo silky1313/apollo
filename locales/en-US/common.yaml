@@ -33,6 +33,9 @@ media:
   not_subtitle: "Not a subtitle file"
   file_not_found: "File not found"
 
+playback:
+  probe_failed: "Unable to parse media file"
+
 content:
   required: "Content is required"
 

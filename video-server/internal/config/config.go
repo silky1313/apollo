@@ -23,6 +23,7 @@ type Config struct {
 	MySQL       MySQLConfig       `mapstructure:"mysql"`
 	Auth        AuthConfig        `mapstructure:"auth"`
 	I18n        I18nConfig        `mapstructure:"i18n"`
+	Playback    PlaybackConfig    `mapstructure:"playback"`
 }
 
 type I18nConfig struct {
@@ -59,6 +60,14 @@ type CORSConfig struct {
 type AgentConfig struct {
 	// Token 是 agent 调内部接口的口令。空值一律 401。
 	Token string `mapstructure:"internal_token"`
+}
+
+type PlaybackConfig struct {
+	Storage PlaybackStorageConfig `mapstructure:"storage"`
+}
+
+type PlaybackStorageConfig struct {
+	MetadataDir string `mapstructure:"metadata_dir"`
 }
 
 // loadConfig 读取配置文件到 v，环境变量覆盖同名 key（如 mysql.dsn -> MYSQL_DSN）。
@@ -106,6 +115,8 @@ func (c *Config) validate() error {
 		return fmt.Errorf("auth.jwt_ttl must be positive")
 	case c.MySQL.DSN == "":
 		return fmt.Errorf("mysql.dsn is not set")
+	case c.Playback.Storage.MetadataDir == "":
+		return fmt.Errorf("playback.storage.metadata_dir is not set")
 	}
 	switch c.MySQL.LogLevel {
 	case "silent", "error", "warn", "info":

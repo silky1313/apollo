@@ -40,12 +40,17 @@ type VideoCollectionService interface {
 	Delete(context.Context, uint64) error
 }
 
+type PlaybackService interface {
+	GetMediaInfo(context.Context, dto.GetMediaInfoParams) (*dto.MediaInfoResult, error)
+}
+
 type Handler struct {
 	cfg              *config.Config
 	users            UserService
 	videoViewHistory VideoViewHistoryService
 	videos           VideoService
 	videoCollections VideoCollectionService
+	playbackService  PlaybackService
 }
 
 func New(
@@ -54,6 +59,7 @@ func New(
 	videoViewHistory VideoViewHistoryService,
 	videos VideoService,
 	videoCollections VideoCollectionService,
+	playbackService PlaybackService,
 ) *Handler {
 	return &Handler{
 		cfg:              cfg,
@@ -61,6 +67,7 @@ func New(
 		videoViewHistory: videoViewHistory,
 		videos:           videos,
 		videoCollections: videoCollections,
+		playbackService:  playbackService,
 	}
 }
 

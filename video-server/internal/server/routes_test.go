@@ -28,7 +28,7 @@ func TestMain(m *testing.M) {
 
 func TestRoutePaths(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	r := NewRouter(&config.Config{}, handler.New(nil, nil, nil, nil, nil))
+	r := NewRouter(&config.Config{}, handler.New(nil, nil, nil, nil, nil, nil))
 	got := map[string]bool{}
 	for _, route := range r.Routes() {
 		got[route.Method+" "+route.Path] = true
@@ -39,6 +39,8 @@ func TestRoutePaths(t *testing.T) {
 		"GET /api/videos",
 		"GET /api/videos/collections",
 		"GET /api/videos/stream",
+		"GET /api/videos/playback/info",
+		"GET /api/videos/playback/subtitle/:name",
 		"GET /api/videos/view_history",
 		"PUT /api/videos/view_history",
 		"GET /api/settings/videos/collections",
@@ -73,7 +75,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 			return nil, nil
 		}
 	}}
-	r := NewRouter(cfg, handler.New(cfg, nil, nil, videos, nil))
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, videos, nil, nil))
 
 	t.Run("missing token", func(t *testing.T) {
 		expectInternal(t, r, "/internal/agent/videos/search?query=keep", "", http.StatusUnauthorized, "agent.unauthorized")
@@ -83,7 +85,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 	})
 	t.Run("empty configured token", func(t *testing.T) {
 		emptyCfg := &config.Config{}
-		empty := NewRouter(emptyCfg, handler.New(emptyCfg, nil, nil, stubVideoService{}, nil))
+		empty := NewRouter(emptyCfg, handler.New(emptyCfg, nil, nil, stubVideoService{}, nil, nil))
 		req := httptest.NewRequest(http.MethodGet, "/internal/agent/videos/search?query=keep", nil)
 		req.Header.Set("Authorization", "Bearer ")
 		w := httptest.NewRecorder()
@@ -191,7 +193,7 @@ func TestVideoCollectionRoutes(t *testing.T) {
 		delete: func(context.Context, uint64) error { return nil },
 	}
 	cfg := &config.Config{Auth: config.AuthConfig{JWTSecret: secret}}
-	r := NewRouter(cfg, handler.New(cfg, nil, nil, nil, svc))
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, nil, svc, nil))
 
 	tests := []struct {
 		name   string
@@ -244,7 +246,7 @@ func TestVideoCollectionRouteErrors(t *testing.T) {
 		delete: func(context.Context, uint64) error { return service.ErrVideoCollectionNotFound },
 	}
 	cfg := &config.Config{Auth: config.AuthConfig{JWTSecret: secret}}
-	r := NewRouter(cfg, handler.New(cfg, nil, nil, nil, svc))
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, nil, svc, nil))
 
 	tests := []struct {
 		method string
@@ -325,7 +327,7 @@ func TestInternalAuthVerify(t *testing.T) {
 			Agent: config.AgentConfig{Token: internalToken},
 			Auth:  config.AuthConfig{JWTSecret: jwtSecret},
 		}
-		return NewRouter(cfg, handler.New(cfg, stubUsers{get: get}, nil, nil, nil))
+		return NewRouter(cfg, handler.New(cfg, stubUsers{get: get}, nil, nil, nil, nil))
 	}
 
 	t.Run("valid", func(t *testing.T) {

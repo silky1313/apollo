@@ -10,7 +10,7 @@ import (
 )
 
 // configEnvPrefixes 对应 config.yaml 的顶层 key；AutomaticEnv 会读到外部 shell 的同名变量，测试前先清掉。
-var configEnvPrefixes = []string{"VIDEO_SERVER_", "AGENT_", "MYSQL_", "AUTH_", "I18N_"}
+var configEnvPrefixes = []string{"VIDEO_SERVER_", "AGENT_", "MYSQL_", "AUTH_", "I18N_", "PLAYBACK_"}
 
 func clearConfigEnv(t *testing.T) {
 	for _, kv := range os.Environ() {
@@ -71,6 +71,9 @@ func TestLoad(t *testing.T) {
 	}
 	if cfg.Auth.JWTTTL != 720*time.Hour {
 		t.Errorf("jwt_ttl = %v", cfg.Auth.JWTTTL)
+	}
+	if cfg.Playback.Storage.MetadataDir != "./data/playback/metadata" {
+		t.Errorf("metadata_dir = %q", cfg.Playback.Storage.MetadataDir)
 	}
 }
 
