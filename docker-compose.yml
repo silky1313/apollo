@@ -21,6 +21,7 @@ services:
       - .env.local
     environment:
       MYSQL_DSN: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(mysql:3306)/${MYSQL_DATABASE}"
+      PLAYBACK_STORAGE_METADATA_DIR: "${PLAYBACK_STORAGE_METADATA_DIR}"
     ports:
       - "${VIDEO_SERVER_PORT}:${VIDEO_SERVER_PORT}"
     volumes:

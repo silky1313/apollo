@@ -54,7 +54,7 @@ func cloneMediaInfoAggregate(source *dao.MediaInfoAggregate) *dao.MediaInfoAggre
 		return nil
 	}
 	cloned := *source
-	cloned.Info.Fonts = append([]string(nil), source.Info.Fonts...)
+	cloned.Info.Fonts = append([]string{}, source.Info.Fonts...)
 	cloned.Videos = append([]dao.MediaVideo(nil), source.Videos...)
 	cloned.Audios = append([]dao.MediaAudio(nil), source.Audios...)
 	cloned.Subtitles = append([]dao.MediaSubtitle(nil), source.Subtitles...)

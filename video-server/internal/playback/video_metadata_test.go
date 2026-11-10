@@ -13,6 +13,15 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/store"
 )
 
+func TestCloneMediaInfoAggregatePreservesEmptyFonts(t *testing.T) {
+	cloned := cloneMediaInfoAggregate(&dao.MediaInfoAggregate{
+		Info: dao.MediaInfo{Fonts: []string{}},
+	})
+	if cloned.Info.Fonts == nil {
+		t.Fatal("empty fonts became nil")
+	}
+}
+
 func TestVideoMetadataExtractSubs(t *testing.T) {
 	backend, err := store.NewFileStorageBackend(t.TempDir())
 	if err != nil {

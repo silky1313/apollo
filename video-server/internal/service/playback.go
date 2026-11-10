@@ -70,7 +70,7 @@ func (s *PlaybackService) GetMediaInfo(
 	if aggregate.Info.VersionExtract < extractVersion {
 		go func() {
 			backgroundCtx := context.WithoutCancel(ctx)
-			if err := s.extractSubs(backgroundCtx, collection.Path,videoSource, aggregate); err != nil {
+			if err := s.extractSubs(backgroundCtx, collection.Path, videoSource, aggregate); err != nil {
 				logrus.WithContext(backgroundCtx).WithError(err).
 					WithField("sha", aggregate.Info.SHA).
 					Error("couldn't extract subtitles")
@@ -220,11 +220,14 @@ func (s *PlaybackService) tryGetMediaInfoFromDB(
 		videoSource.RelativePath,
 		videoSource.SHA,
 	)
+	if dao.IsMediaInfoNotFound(err) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 	if aggregate.Info.VersionInfo < infoVersion {
-		return nil, fmt.Errorf("media info version is too old")
+		return nil, nil
 	}
 
 	return aggregate, nil

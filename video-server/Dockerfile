@@ -12,7 +12,7 @@ RUN CGO_ENABLED=0 go build -o "bin/video-server" "github.com/silky1313/apollo/vi
 
 FROM alpine:3.21
 
-RUN apk add --no-cache ca-certificates
+RUN apk add --no-cache ca-certificates ffmpeg
 
 WORKDIR /data/workspace/video-server
 
