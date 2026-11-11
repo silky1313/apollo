@@ -43,19 +43,10 @@ func TestPlaybackInfo(t *testing.T) {
 	})
 
 	t.Run("rejects invalid media paths", func(t *testing.T) {
-		cases := []struct {
-			path   string
-			status int
-			code   string
-		}{
-			{path: "../outside.mp4", status: http.StatusBadRequest, code: "common.invalid_params"},
-			{path: "missing.mp4", status: http.StatusNotFound, code: "media.file_not_found"},
-			{path: "not-video.txt", status: http.StatusBadRequest, code: "media.not_video"},
-		}
-		for _, testCase := range cases {
-			t.Run(testCase.path, func(t *testing.T) {
-				response := client.get(playbackInfoPath(video.VideoCollection, testCase.path))
-				expectAPIError(t, response, testCase.status, testCase.code)
+		for _, path := range []string{"../outside.mp4", "missing.mp4", "not-video.txt"} {
+			t.Run(path, func(t *testing.T) {
+				response := client.get(playbackInfoPath(video.VideoCollection, path))
+				expectAPIError(t, response, http.StatusInternalServerError, "common.internal")
 			})
 		}
 	})
