@@ -14,7 +14,7 @@ make e2e-dev
 2. 从当前代码重建全部服务；
 3. 将 `test/testdata/media` 挂载到 video-server 的 `/media`；
 4. 导入包含 5 个 Video Collection 的 `test/testdata/fixtures.sql`；
-5. 执行功能和真实 Agent 测试。
+5. 执行功能、播放信息和真实 Agent 测试。
 
 ## 固定数据
 
