@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"net/http"
 	"unicode/utf8"
 
 	"github.com/silky1313/apollo/video-server/internal/dao"
@@ -22,11 +21,6 @@ const (
 	finishedRatio              = 0.99
 	minResumeSec               = 5
 	barelyWatchedSec           = 30
-)
-
-var (
-	ErrHistoryNotFound    = apperr.New(http.StatusNotFound, "history.not_found")
-	ErrPositionOutOfRange = apperr.New(http.StatusBadRequest, "history.position_out_of_range")
 )
 
 type VideoViewHistoryService struct {
@@ -79,7 +73,7 @@ func (s *VideoViewHistoryService) UpdateHistory(ctx context.Context, in dto.Upda
 		})
 	})
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return ErrFolderNotFound.With("Folder", in.VideoCollection)
+		return apperr.ErrFolderNotFound.With("Folder", in.VideoCollection)
 	}
 	return err
 }
@@ -95,14 +89,14 @@ func (s *VideoViewHistoryService) Get(
 	}
 	videoCollection, err := s.videoCollections.GetByName(ctx, videoCollectionName)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrHistoryNotFound
+		return nil, apperr.ErrHistoryNotFound
 	}
 	if err != nil {
 		return nil, err
 	}
 	rec, err := s.repo.Get(ctx, userID, videoCollection.ID, relPath)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrHistoryNotFound
+		return nil, apperr.ErrHistoryNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -135,7 +129,7 @@ func (s *VideoViewHistoryService) List(ctx context.Context, userID uint64) ([]dt
 
 func normalizeProgress(positionSec, durationSec float64, ended bool) (float64, error) {
 	if positionSec > durationSec*maxPositionOverrun {
-		return 0, ErrPositionOutOfRange
+		return 0, apperr.ErrPositionOutOfRange
 	}
 	position := math.Min(positionSec, durationSec)
 	if ended {

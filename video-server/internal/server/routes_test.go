@@ -14,9 +14,9 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/config"
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/handler"
+	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/internal/http/i18n"
 	"github.com/silky1313/apollo/video-server/internal/http/mid"
-	"github.com/silky1313/apollo/video-server/internal/service"
 )
 
 func TestMain(m *testing.M) {
@@ -62,7 +62,7 @@ func TestInternalAgentRoutes(t *testing.T) {
 	videos := stubVideoService{search: func(_ context.Context, query string, _ int) ([]dto.VideoSearchResult, error) {
 		switch query {
 		case "/tmp/x.mp4":
-			return nil, service.ErrPathForbidden
+			return nil, apperr.ErrPathForbidden
 		case "KEEP":
 			return []dto.VideoSearchResult{{
 				VideoCollectionName: "电影",
@@ -238,12 +238,12 @@ func TestVideoCollectionRouteErrors(t *testing.T) {
 	svc := stubVideoCollectionService{
 		list: func(context.Context) ([]dto.VideoCollectionResult, error) { return nil, nil },
 		create: func(context.Context, dto.CreateVideoCollectionParams) (*dto.VideoCollectionResult, error) {
-			return nil, service.ErrVideoCollectionNameTaken
+			return nil, apperr.ErrVideoCollectionNameTaken
 		},
 		update: func(context.Context, uint64, dto.UpdateVideoCollectionParams) (*dto.VideoCollectionResult, error) {
-			return nil, service.ErrVideoCollectionNotFound
+			return nil, apperr.ErrVideoCollectionNotFound
 		},
-		delete: func(context.Context, uint64) error { return service.ErrVideoCollectionNotFound },
+		delete: func(context.Context, uint64) error { return apperr.ErrVideoCollectionNotFound },
 	}
 	cfg := &config.Config{Auth: config.AuthConfig{JWTSecret: secret}}
 	r := NewRouter(cfg, handler.New(cfg, nil, nil, nil, svc, nil))
@@ -354,7 +354,7 @@ func TestInternalAuthVerify(t *testing.T) {
 			return nil, nil
 		}},
 		{name: "user deleted", token: token, get: func(context.Context, uint64) (*dto.UserResult, error) {
-			return nil, service.ErrUserNotFound
+			return nil, apperr.ErrUserNotFound
 		}},
 	}
 	for _, tt := range tests {

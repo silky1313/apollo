@@ -6,16 +6,16 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky1313/apollo/video-server/internal/dto"
+	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/internal/http/mid"
-	"github.com/silky1313/apollo/video-server/internal/service"
 )
 
 // agent服务调用，check token是否有效
 func (h *Handler) VerifyAuth(c *gin.Context) {
 	userID := mid.UserID(c)
 	if _, err := h.users.Get(c.Request.Context(), userID); err != nil {
-		if errors.Is(err, service.ErrUserNotFound) {
-			mid.Fail(c, mid.ErrUnauthorized.Wrap(err))
+		if errors.Is(err, apperr.ErrUserNotFound) {
+			mid.Fail(c, apperr.ErrUnauthorized.Wrap(err))
 			return
 		}
 		mid.Fail(c, err)

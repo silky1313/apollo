@@ -5,7 +5,6 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"net/http"
 	"net/url"
 	"path"
 
@@ -22,8 +21,6 @@ const (
 	extractVersion   = 1
 	keyframesVersion = 1
 )
-
-var ErrPlaybackProbeFailed = apperr.New(http.StatusUnprocessableEntity, "playback.probe_failed")
 
 type PlaybackService struct {
 	videoCollections *dao.VideoCollectionRepository
@@ -49,7 +46,7 @@ func (s *PlaybackService) GetMediaInfo(
 ) (*dto.MediaInfoResult, error) {
 	collection, err := s.videoCollections.GetByName(ctx, params.VideoCollection)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrVideoCollectionNotFound
+		return nil, apperr.ErrVideoCollectionNotFound
 	}
 	if err != nil {
 		return nil, err
@@ -110,7 +107,7 @@ func (s *PlaybackService) GetMediaInfo(
 	// 4.获取外挂字幕
 	externalSubtitles, err := playback.SearchExternalSubtitles(videoSource.Path)
 	if errors.Is(err, fs.ErrNotExist) {
-		return nil, ErrFileNotFound.Wrap(err)
+		return nil, apperr.ErrFileNotFound.Wrap(err)
 	}
 	if err != nil {
 		return nil, err
@@ -165,7 +162,7 @@ func (s *PlaybackService) tryProbeMediaInfo(
 	// 1.先调用videoMetadata的ProbeMediaInfo方法，获取dao.MediaInfoAggregate
 	aggregate, err := s.videoMetadata.ProbeMediaInfoAggregate(ctx, videoSource)
 	if err != nil {
-		return nil, ErrPlaybackProbeFailed.Wrap(err)
+		return nil, apperr.ErrPlaybackProbeFailed.Wrap(err)
 	}
 	aggregate.Info.VideoCollectionID = collection.ID
 	aggregate.Info.Path = videoSource.RelativePath

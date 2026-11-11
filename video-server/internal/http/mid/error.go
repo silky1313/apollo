@@ -10,6 +10,22 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/validate"
 )
 
+// NotFound 用于 gin.NoRoute。
+func NotFound(c *gin.Context) {
+	Fail(c, apperr.ErrRouteNotFound)
+}
+
+// MethodNotAllowed 用于 gin.NoMethod。
+func MethodNotAllowed(c *gin.Context) {
+	Fail(c, apperr.ErrMethodNotAllowed)
+}
+
+// Fail 登记错误并中止后续 handler，由 Errors 中间件输出响应。
+func Fail(c *gin.Context, err error) {
+	_ = c.Error(err)
+	c.Abort()
+}
+
 // Errors 在 handler 结束后把 c.Errors 写成统一的 {code, error} 响应。
 // handler 应调用 Fail 登记错误，不要自己写响应体。
 func Errors() gin.HandlerFunc {
@@ -23,22 +39,6 @@ func Errors() gin.HandlerFunc {
 		// 最后一个错误
 		write(c, c.Errors.Last().Err)
 	}
-}
-
-// Fail 登记错误并中止后续 handler，由 Errors 中间件输出响应。
-func Fail(c *gin.Context, err error) {
-	_ = c.Error(err)
-	c.Abort()
-}
-
-// NotFound 用于 gin.NoRoute。
-func NotFound(c *gin.Context) {
-	Fail(c, apperr.ErrRouteNotFound)
-}
-
-// MethodNotAllowed 用于 gin.NoMethod。
-func MethodNotAllowed(c *gin.Context) {
-	Fail(c, apperr.ErrMethodNotAllowed)
 }
 
 type errorBody struct {

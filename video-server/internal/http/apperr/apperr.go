@@ -24,17 +24,40 @@ var registry = map[string]*Error{}
 const StatusCanceled = 499
 
 var (
-	ErrInternal         = New(http.StatusInternalServerError, "common.internal")
-	ErrInvalidBody      = New(http.StatusBadRequest, "common.invalid_body")
-	ErrInvalidParams    = New(http.StatusBadRequest, "common.invalid_params")
-	ErrCanceled         = New(StatusCanceled, "common.canceled")
-	ErrTimeout          = New(http.StatusGatewayTimeout, "common.timeout")
-	ErrRouteNotFound    = New(http.StatusNotFound, "common.route_not_found")
-	ErrMethodNotAllowed = New(http.StatusMethodNotAllowed, "common.method_not_allowed")
+	ErrInternal         = define(http.StatusInternalServerError, "common.internal")
+	ErrInvalidBody      = define(http.StatusBadRequest, "common.invalid_body")
+	ErrInvalidParams    = define(http.StatusBadRequest, "common.invalid_params")
+	ErrCanceled         = define(StatusCanceled, "common.canceled")
+	ErrTimeout          = define(http.StatusGatewayTimeout, "common.timeout")
+	ErrRouteNotFound    = define(http.StatusNotFound, "common.route_not_found")
+	ErrMethodNotAllowed = define(http.StatusMethodNotAllowed, "common.method_not_allowed")
+
+	ErrUnauthorized      = define(http.StatusUnauthorized, "auth.unauthorized")
+	ErrAgentUnauthorized = define(http.StatusUnauthorized, "agent.unauthorized")
+
+	ErrUserNotFound   = define(http.StatusNotFound, "user.not_found")
+	ErrUsernameTaken  = define(http.StatusConflict, "user.username_taken")
+	ErrBadCredentials = define(http.StatusUnauthorized, "user.bad_credentials")
+
+	ErrHistoryNotFound    = define(http.StatusNotFound, "history.not_found")
+	ErrPositionOutOfRange = define(http.StatusBadRequest, "history.position_out_of_range")
+
+	ErrVideoCollectionNotFound    = define(http.StatusNotFound, "video_collection.not_found")
+	ErrVideoCollectionNameTaken   = define(http.StatusConflict, "video_collection.name_taken")
+	ErrVideoCollectionInvalidName = define(http.StatusBadRequest, "video_collection.invalid_name")
+	ErrVideoCollectionInvalidPath = define(http.StatusBadRequest, "video_collection.invalid_path")
+
+	ErrFolderNotFound = define(http.StatusNotFound, "media.folder_not_found")
+	ErrPathForbidden  = define(http.StatusForbidden, "media.path_forbidden")
+	ErrNotVideo       = define(http.StatusBadRequest, "media.not_video")
+	ErrNotSubtitle    = define(http.StatusBadRequest, "media.not_subtitle")
+	ErrFileNotFound   = define(http.StatusNotFound, "media.file_not_found")
+
+	ErrPlaybackProbeFailed = define(http.StatusUnprocessableEntity, "playback.probe_failed")
 )
 
-// New 定义哨兵错误，只应在包级变量初始化时调用。
-func New(status int, code string) *Error {
+// define 注册哨兵错误。业务错误只在本文件定义。
+func define(status int, code string) *Error {
 	if _, dup := registry[code]; dup {
 		panic("apperr: duplicate code " + code)
 	}

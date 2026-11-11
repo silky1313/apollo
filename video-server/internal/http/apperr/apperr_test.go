@@ -6,8 +6,6 @@ import (
 
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/internal/http/i18n"
-	"github.com/silky1313/apollo/video-server/internal/http/mid"
-	"github.com/silky1313/apollo/video-server/internal/service"
 )
 
 func TestMain(m *testing.M) {
@@ -15,16 +13,6 @@ func TestMain(m *testing.M) {
 		panic(err)
 	}
 	os.Exit(m.Run())
-}
-
-// 拉齐各包的哨兵错误注册后再对照文案表。
-var _ = []*apperr.Error{
-	mid.ErrUnauthorized, mid.ErrAgentUnauthorized,
-	service.ErrUserNotFound, service.ErrUsernameTaken, service.ErrBadCredentials,
-	service.ErrHistoryNotFound, service.ErrPositionOutOfRange,
-	service.ErrVideoCollectionNotFound, service.ErrVideoCollectionNameTaken,
-	service.ErrVideoCollectionInvalidName, service.ErrVideoCollectionInvalidPath,
-	service.ErrFolderNotFound, service.ErrPathForbidden, service.ErrNotVideo, service.ErrNotSubtitle, service.ErrFileNotFound,
 }
 
 func TestCodesHaveTranslations(t *testing.T) {

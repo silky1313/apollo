@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,14 +17,6 @@ import (
 const (
 	defaultSearchLimit = 20
 	maxSearchLimit     = 30
-)
-
-var (
-	ErrFolderNotFound = apperr.New(http.StatusNotFound, "media.folder_not_found")
-	ErrPathForbidden  = apperr.New(http.StatusForbidden, "media.path_forbidden")
-	ErrNotVideo       = apperr.New(http.StatusBadRequest, "media.not_video")
-	ErrNotSubtitle    = apperr.New(http.StatusBadRequest, "media.not_subtitle")
-	ErrFileNotFound   = apperr.New(http.StatusNotFound, "media.file_not_found")
 )
 
 type VideoService struct {
@@ -60,13 +51,13 @@ func (s *VideoService) ListVideos(ctx context.Context, videoCollection, queryPat
 }
 
 func (s *VideoService) OpenVideo(ctx context.Context, videoCollection, relPath string) (*dto.OpenedMediaResult, error) {
-	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isVideoFile, ErrNotVideo)
+	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isVideoFile, apperr.ErrNotVideo)
 	if err != nil {
 		return nil, err
 	}
 	file, err := os.Open(fullPath)
 	if err != nil {
-		return nil, ErrFileNotFound.Wrap(err)
+		return nil, apperr.ErrFileNotFound.Wrap(err)
 	}
 	info, err := file.Stat()
 	if err != nil {
@@ -76,19 +67,19 @@ func (s *VideoService) OpenVideo(ctx context.Context, videoCollection, relPath s
 	// 判断打开的是否是普通文件
 	if !info.Mode().IsRegular() {
 		file.Close()
-		return nil, ErrFileNotFound
+		return nil, apperr.ErrFileNotFound
 	}
 	return &dto.OpenedMediaResult{Reader: file, Path: fullPath, Size: info.Size()}, nil
 }
 
 func (s *VideoService) ReadSubtitle(ctx context.Context, videoCollection, relPath string) (*dto.SubtitleResult, error) {
-	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isSubtitleFile, ErrNotSubtitle)
+	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isSubtitleFile, apperr.ErrNotSubtitle)
 	if err != nil {
 		return nil, err
 	}
 	data, err := os.ReadFile(fullPath)
 	if err != nil {
-		return nil, ErrFileNotFound.Wrap(err)
+		return nil, apperr.ErrFileNotFound.Wrap(err)
 	}
 	return &dto.SubtitleResult{Path: fullPath, Data: data}, nil
 }
@@ -98,7 +89,7 @@ func (s *VideoService) SearchVideos(ctx context.Context, query string, limit int
 		return nil, apperr.ErrInvalidParams
 	}
 	if filepath.IsAbs(query) {
-		return nil, ErrPathForbidden
+		return nil, apperr.ErrPathForbidden
 	}
 	if limit <= 0 {
 		limit = defaultSearchLimit
@@ -133,13 +124,13 @@ func (s *VideoService) SearchVideos(ctx context.Context, query string, limit int
 }
 
 func (s *VideoService) ValidateVideo(ctx context.Context, videoCollection, relPath string) error {
-	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isVideoFile, ErrNotVideo)
+	fullPath, err := s.videoCollectionFile(ctx, videoCollection, relPath, isVideoFile, apperr.ErrNotVideo)
 	if err != nil {
 		return err
 	}
 	info, err := os.Stat(fullPath)
 	if err != nil || !info.Mode().IsRegular() {
-		return ErrFileNotFound
+		return apperr.ErrFileNotFound
 	}
 	return nil
 }
@@ -170,7 +161,7 @@ func (s *VideoService) videoCollectionDir(ctx context.Context, name string) (str
 	}
 	videoCollection, err := s.videoCollections.GetByName(ctx, name)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return "", ErrFolderNotFound.With("Folder", name)
+		return "", apperr.ErrFolderNotFound.With("Folder", name)
 	}
 	if err != nil {
 		return "", err
@@ -194,7 +185,7 @@ func withinDir(baseDir, subPath string) (string, error) {
 	}
 	rel, err := filepath.Rel(absBase, absFull)
 	if err != nil || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-		return "", ErrPathForbidden
+		return "", apperr.ErrPathForbidden
 	}
 	return fullPath, nil
 }

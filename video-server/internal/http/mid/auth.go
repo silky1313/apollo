@@ -18,12 +18,6 @@ const (
 	userIDKey  = "userID"
 )
 
-var (
-	ErrInvalidToken      = errors.New("invalid token")
-	ErrUnauthorized      = apperr.New(http.StatusUnauthorized, "auth.unauthorized")
-	ErrAgentUnauthorized = apperr.New(http.StatusUnauthorized, "agent.unauthorized")
-)
-
 func Generate(secret string, ttl time.Duration, userID uint64) (string, error) {
 	now := time.Now()
 	claims := jwt.RegisteredClaims{
@@ -40,11 +34,11 @@ func Parse(secret, token string) (uint64, error) {
 		return []byte(secret), nil
 	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}), jwt.WithExpirationRequired())
 	if err != nil {
-		return 0, ErrInvalidToken
+		return 0, errors.New("invalid token")
 	}
 	id, err := strconv.ParseUint(claims.Subject, 10, 64)
 	if err != nil || id == 0 {
-		return 0, ErrInvalidToken
+		return 0, errors.New("invalid token")
 	}
 	return id, nil
 }
@@ -64,12 +58,12 @@ func RequireToken(secret string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		token, err := c.Cookie(CookieName)
 		if err != nil || token == "" {
-			Fail(c, ErrUnauthorized)
+			Fail(c, apperr.ErrUnauthorized)
 			return
 		}
 		id, err := Parse(secret, token)
 		if err != nil {
-			Fail(c, ErrUnauthorized.Wrap(err))
+			Fail(c, apperr.ErrUnauthorized.Wrap(err))
 			return
 		}
 		c.Set(userIDKey, id)
@@ -86,7 +80,7 @@ func RequireAgentToken(token string) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		got, ok := strings.CutPrefix(c.GetHeader("Authorization"), "Bearer ")
 		if !ok || !agentTokenOK(token, got) {
-			Fail(c, ErrAgentUnauthorized)
+			Fail(c, apperr.ErrAgentUnauthorized)
 			return
 		}
 		c.Next()

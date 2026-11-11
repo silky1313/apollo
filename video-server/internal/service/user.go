@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 
 	"github.com/silky1313/apollo/video-server/internal/dao"
@@ -15,12 +14,6 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"golang.org/x/crypto/argon2"
 	"gorm.io/gorm"
-)
-
-var (
-	ErrUserNotFound   = apperr.New(http.StatusNotFound, "user.not_found")
-	ErrUsernameTaken  = apperr.New(http.StatusConflict, "user.username_taken")
-	ErrBadCredentials = apperr.New(http.StatusUnauthorized, "user.bad_credentials")
 )
 
 type UserService struct {
@@ -42,7 +35,7 @@ func (s *UserService) Register(ctx context.Context, username, password string) (
 	}
 	u, err := s.repo.Create(ctx, username, hash)
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, ErrUsernameTaken
+		return nil, apperr.ErrUsernameTaken
 	}
 	if err != nil {
 		return nil, err
@@ -60,7 +53,7 @@ func (s *UserService) Login(ctx context.Context, username, password string) (*dt
 		hash = u.PasswordHash
 	}
 	if !checkPassword(hash, password) || u == nil {
-		return nil, ErrBadCredentials
+		return nil, apperr.ErrBadCredentials
 	}
 	return userFromDAO(u), nil
 }
@@ -68,7 +61,7 @@ func (s *UserService) Login(ctx context.Context, username, password string) (*dt
 func (s *UserService) Get(ctx context.Context, id uint64) (*dto.UserResult, error) {
 	u, err := s.repo.GetByID(ctx, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, ErrUserNotFound
+		return nil, apperr.ErrUserNotFound
 	}
 	if err != nil {
 		return nil, err

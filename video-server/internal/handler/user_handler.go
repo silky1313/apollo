@@ -6,8 +6,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"github.com/silky1313/apollo/video-server/internal/dto"
+	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/internal/http/mid"
-	"github.com/silky1313/apollo/video-server/internal/service"
 )
 
 func (h *Handler) Register(c *gin.Context) {
@@ -45,10 +45,10 @@ func (h *Handler) Logout(c *gin.Context) {
 
 func (h *Handler) Me(c *gin.Context) {
 	u, err := h.users.Get(c.Request.Context(), mid.UserID(c))
-	if errors.Is(err, service.ErrUserNotFound) {
+	if errors.Is(err, apperr.ErrUserNotFound) {
 		// token 有效但账号已删除，清掉 cookie 让前端回到登录页。
 		mid.ClearCookie(c)
-		mid.Fail(c, mid.ErrUnauthorized.Wrap(err))
+		mid.Fail(c, apperr.ErrUnauthorized.Wrap(err))
 		return
 	}
 	if err != nil {

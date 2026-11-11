@@ -3,7 +3,6 @@ package service
 import (
 	"context"
 	"errors"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -18,13 +17,6 @@ import (
 const (
 	maxVideoCollectionNameLen = 128
 	maxVideoCollectionPathLen = 1024
-)
-
-var (
-	ErrVideoCollectionNotFound    = apperr.New(http.StatusNotFound, "video_collection.not_found")
-	ErrVideoCollectionNameTaken   = apperr.New(http.StatusConflict, "video_collection.name_taken")
-	ErrVideoCollectionInvalidName = apperr.New(http.StatusBadRequest, "video_collection.invalid_name")
-	ErrVideoCollectionInvalidPath = apperr.New(http.StatusBadRequest, "video_collection.invalid_path")
 )
 
 type VideoCollectionService struct {
@@ -61,7 +53,7 @@ func (s *VideoCollectionService) Create(
 	}
 	item, err := s.repo.Create(ctx, name, path)
 	if errors.Is(err, gorm.ErrDuplicatedKey) {
-		return nil, ErrVideoCollectionNameTaken
+		return nil, apperr.ErrVideoCollectionNameTaken
 	}
 	if err != nil {
 		return nil, err
@@ -82,9 +74,9 @@ func (s *VideoCollectionService) Update(
 	item, err := s.repo.Update(ctx, id, name, path)
 	switch {
 	case errors.Is(err, gorm.ErrRecordNotFound):
-		return nil, ErrVideoCollectionNotFound
+		return nil, apperr.ErrVideoCollectionNotFound
 	case errors.Is(err, gorm.ErrDuplicatedKey):
-		return nil, ErrVideoCollectionNameTaken
+		return nil, apperr.ErrVideoCollectionNameTaken
 	case err != nil:
 		return nil, err
 	}
@@ -100,7 +92,7 @@ func (s *VideoCollectionService) Delete(ctx context.Context, id uint64) error {
 		return s.history.DeleteByVideoCollection(txCtx, id)
 	})
 	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return ErrVideoCollectionNotFound
+		return apperr.ErrVideoCollectionNotFound
 	}
 	return err
 }
@@ -108,19 +100,19 @@ func (s *VideoCollectionService) Delete(ctx context.Context, id uint64) error {
 func normalizeVideoCollection(inputName, inputPath string) (string, string, error) {
 	name := strings.TrimSpace(inputName)
 	if name == "" || utf8.RuneCountInString(name) > maxVideoCollectionNameLen {
-		return "", "", ErrVideoCollectionInvalidName
+		return "", "", apperr.ErrVideoCollectionInvalidName
 	}
 	rawPath := strings.TrimSpace(inputPath)
 	if rawPath == "" {
-		return "", "", ErrVideoCollectionInvalidPath
+		return "", "", apperr.ErrVideoCollectionInvalidPath
 	}
 	path, err := filepath.Abs(filepath.Clean(rawPath))
 	if err != nil || utf8.RuneCountInString(path) > maxVideoCollectionPathLen {
-		return "", "", ErrVideoCollectionInvalidPath
+		return "", "", apperr.ErrVideoCollectionInvalidPath
 	}
 	info, err := os.Stat(path)
 	if err != nil || !info.IsDir() {
-		return "", "", ErrVideoCollectionInvalidPath
+		return "", "", apperr.ErrVideoCollectionInvalidPath
 	}
 	return name, path, nil
 }
