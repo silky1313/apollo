@@ -17,7 +17,7 @@ import (
 )
 
 const (
-	MediaInfoVersion = 1
+	mediaInfoVersion = 1
 	probeTimeout     = 30 * time.Second
 )
 
@@ -38,7 +38,7 @@ var chapterTypePatterns = []struct {
 	{chapterType: "preview", pattern: regexp.MustCompile(`(?i)\b(preview|pv|sneak\b?peek|coming\b?(up|soon)|next\b+(time|on|episode)|extra|teaser|trailer)\b`)},
 }
 
-func RetrivMediaInfoAggregate(
+func retrivMediaInfoAggregate(
 	ctx context.Context,
 	sourcePath,
 	sha string,
@@ -118,7 +118,7 @@ func RetrivMediaInfoAggregate(
 			Duration:         probe.Format.DurationSeconds,
 			Container:        optionalString(probe.Format.FormatName),
 			Fonts:            fonts,
-			VersionInfo:      MediaInfoVersion,
+			VersionInfo:      mediaInfoVersion,
 			VersionExtract:   0,
 			VersionKeyframes: 0,
 		},

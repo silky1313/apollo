@@ -1,7 +1,5 @@
 package playback
 
-// 该包设计，尽量不接触上层所谓的collection啥的设计，整个就是一个你传入path我负责解决的逻辑包
-
 import (
 	"bytes"
 	"context"
@@ -16,31 +14,32 @@ import (
 
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/store"
+	"github.com/silky1313/apollo/video-server/pkg/runlock"
 	"github.com/sirupsen/logrus"
 )
 
-type VideoMetadata struct {
-	lock          RunLock[string, *dao.MediaInfoAggregate]
-	extractLock   RunLock[string, any]
+type videoMetadata struct {
+	lock          runlock.RunLock[string, *dao.MediaInfoAggregate]
+	extractLock   runlock.RunLock[string, any]
 	metadataStore store.StorageBackend
 }
 
-func NewVideoMetadata(metadataStore store.StorageBackend) *VideoMetadata {
-	return &VideoMetadata{
-		lock:          NewRunLock[string, *dao.MediaInfoAggregate](),
-		extractLock:   NewRunLock[string, any](),
+func newVideoMetadata(metadataStore store.StorageBackend) *videoMetadata {
+	return &videoMetadata{
+		lock:          runlock.NewRunLock[string, *dao.MediaInfoAggregate](),
+		extractLock:   runlock.NewRunLock[string, any](),
 		metadataStore: metadataStore,
 	}
 }
 
-func (s *VideoMetadata) ProbeMediaInfoAggregate(ctx context.Context, source *Source) (*dao.MediaInfoAggregate, error) {
-	get_running, set := s.lock.Start(source.SHA)
+func (s *videoMetadata) probeMediaInfoAggregate(ctx context.Context, sourcePath, sha string) (*dao.MediaInfoAggregate, error) {
+	get_running, set := s.lock.Start(sha)
 	if get_running != nil {
 		ret, err := get_running()
 		return cloneMediaInfoAggregate(ret), err
 	}
 
-	ret, err := RetrivMediaInfoAggregate(ctx, source.Path, source.SHA)
+	ret, err := retrivMediaInfoAggregate(ctx, sourcePath, sha)
 	if err != nil {
 		return set(nil, err)
 	}
@@ -62,7 +61,7 @@ func cloneMediaInfoAggregate(source *dao.MediaInfoAggregate) *dao.MediaInfoAggre
 	return &cloned
 }
 
-func (s *VideoMetadata) ExtractSubs(
+func (s *videoMetadata) extractSubs(
 	ctx context.Context,
 	sourcePath string,
 	info *dao.MediaInfoAggregate,
@@ -82,7 +81,7 @@ func (s *VideoMetadata) ExtractSubs(
 		}
 	}()
 
-	err = s.extractSubs(ctx, sourcePath, info)
+	err = s.extractSubtitleFiles(ctx, sourcePath, info)
 	if err != nil {
 		logrus.WithContext(ctx).WithError(err).WithField("path", sourcePath).
 			Error("couldn't extract subtitles")
@@ -92,7 +91,7 @@ func (s *VideoMetadata) ExtractSubs(
 	return set(nil, err)
 }
 
-func (s *VideoMetadata) extractSubs(
+func (s *videoMetadata) extractSubtitleFiles(
 	ctx context.Context,
 	sourcePath string,
 	info *dao.MediaInfoAggregate,

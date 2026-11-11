@@ -38,7 +38,7 @@ JSON
 	t.Setenv("PATH", filepath.Dir(ffprobe)+string(os.PathListSeparator)+os.Getenv("PATH"))
 
 	sourcePath := filepath.Join(t.TempDir(), "movie.mp4")
-	aggregate, err := RetrivMediaInfoAggregate(context.Background(), sourcePath, "sha")
+	aggregate, err := retrivMediaInfoAggregate(context.Background(), sourcePath, "sha")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,7 +47,7 @@ JSON
 	if info.Path != sourcePath || info.SHA != "sha" || info.Extension == nil || *info.Extension != "mp4" {
 		t.Fatalf("info identity = %+v", info)
 	}
-	if info.Size != 12345 || info.Duration != 90.5 || info.VersionInfo != MediaInfoVersion {
+	if info.Size != 12345 || info.Duration != 90.5 || info.VersionInfo != mediaInfoVersion {
 		t.Fatalf("info = %+v", info)
 	}
 	wantMIME := `video/mp4; codecs="mp4a.40.2"`

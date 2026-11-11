@@ -9,7 +9,7 @@ import (
 	"golang.org/x/text/language"
 )
 
-type ExternalSubtitle struct {
+type externalSubtitle struct {
 	Name              string
 	Title             *string
 	Language          *string
@@ -22,14 +22,14 @@ type ExternalSubtitle struct {
 
 var externalSubtitleSeparator = regexp.MustCompile(`[\s.]+`)
 
-func SearchExternalSubtitles(sourcePath string) ([]ExternalSubtitle, error) {
+func searchExternalSubtitles(sourcePath string) ([]externalSubtitle, error) {
 	dir := filepath.Dir(sourcePath)
 	entries, err := os.ReadDir(dir)
 	if err != nil {
 		return nil, err
 	}
 	basePath := strings.TrimSuffix(sourcePath, filepath.Ext(sourcePath))
-	result := make([]ExternalSubtitle, 0)
+	result := make([]externalSubtitle, 0)
 
 outer:
 	for _, entry := range entries {
@@ -43,7 +43,7 @@ outer:
 			if extension != supportedExtension {
 				continue
 			}
-			subtitle := ExternalSubtitle{
+			subtitle := externalSubtitle{
 				Name:      entry.Name(),
 				Codec:     codec,
 				Extension: extension,

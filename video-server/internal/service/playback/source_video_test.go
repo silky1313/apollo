@@ -19,7 +19,7 @@ func TestResolveVideoSource(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	source, err := ResolveVideoSource(root, "movie.mkv")
+	source, err := resolveVideoSource(root, "movie.mkv")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -38,7 +38,7 @@ func TestResolveVideoSource(t *testing.T) {
 	if err := os.Chtimes(videoPath, changedAt, changedAt); err != nil {
 		t.Fatal(err)
 	}
-	changed, err := ResolveVideoSource(root, "movie.mkv")
+	changed, err := resolveVideoSource(root, "movie.mkv")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -77,7 +77,7 @@ func TestResolveVideoSourceRejectsUnsafePaths(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			_, err := ResolveVideoSource(root, tt.path)
+			_, err := resolveVideoSource(root, tt.path)
 			if !errors.Is(err, tt.err) {
 				t.Fatalf("error = %v, want %v", err, tt.err)
 			}
@@ -95,11 +95,11 @@ func TestResolveVideoSourceAllowsSymlinkInsideCollection(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	source, err := ResolveVideoSource(root, "alias.mkv")
+	source, err := resolveVideoSource(root, "alias.mkv")
 	if err != nil {
 		t.Fatal(err)
 	}
-	direct, err := ResolveVideoSource(root, "real.mkv")
+	direct, err := resolveVideoSource(root, "real.mkv")
 	if err != nil {
 		t.Fatal(err)
 	}

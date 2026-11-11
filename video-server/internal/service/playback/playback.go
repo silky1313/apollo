@@ -1,4 +1,4 @@
-package service
+package playback
 
 import (
 	"context"
@@ -11,9 +11,8 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
-	"github.com/silky1313/apollo/video-server/internal/playback"
+	"github.com/silky1313/apollo/video-server/internal/store"
 	"github.com/sirupsen/logrus"
-	"gorm.io/gorm"
 )
 
 const (
@@ -25,18 +24,18 @@ const (
 type PlaybackService struct {
 	videoCollections *dao.VideoCollectionRepository
 	mediaInfos       *dao.MediaInfoRepository
-	videoMetadata    *playback.VideoMetadata
+	videoMetadata    *videoMetadata
 }
 
 func NewPlaybackService(
 	videoCollections *dao.VideoCollectionRepository,
 	mediaInfos *dao.MediaInfoRepository,
-	videoMetadata *playback.VideoMetadata,
+	metadataStore store.StorageBackend,
 ) *PlaybackService {
 	return &PlaybackService{
 		videoCollections: videoCollections,
 		mediaInfos:       mediaInfos,
-		videoMetadata:    videoMetadata,
+		videoMetadata:    newVideoMetadata(metadataStore),
 	}
 }
 
@@ -44,19 +43,13 @@ func (s *PlaybackService) GetMediaInfo(
 	ctx context.Context,
 	params dto.GetMediaInfoParams,
 ) (*dto.MediaInfoResult, error) {
-	collection, err := s.videoCollections.GetByName(ctx, params.VideoCollection)
-	if errors.Is(err, gorm.ErrRecordNotFound) {
-		return nil, apperr.ErrVideoCollectionNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	videoSource, err := playback.ResolveVideoSource(collection.Path, params.Path)
+	// 1.获取collection和videoSource
+	collection, videoSource, err := s.getCollectionAndVideoSource(ctx, params.VideoCollection, params.Path)
 	if err != nil {
 		return nil, err
 	}
 
-	// 1.获取MediaInfo
+	// 2.获取MediaInfo
 	aggregate, err := s.getMediaInfo(ctx, collection, videoSource)
 	if err != nil {
 		return nil, err
@@ -105,7 +98,7 @@ func (s *PlaybackService) GetMediaInfo(
 	}
 
 	// 4.获取外挂字幕
-	externalSubtitles, err := playback.SearchExternalSubtitles(videoSource.Path)
+	externalSubtitles, err := searchExternalSubtitles(videoSource.Path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, apperr.ErrFileNotFound.Wrap(err)
 	}
@@ -136,7 +129,22 @@ func (s *PlaybackService) GetMediaInfo(
 	return result, nil
 }
 
-func (s *PlaybackService) getMediaInfo(ctx context.Context, collection *dao.VideoCollection, videoSource *playback.Source) (*dao.MediaInfoAggregate, error) {
+func (s *PlaybackService) getCollectionAndVideoSource(ctx context.Context, collectionName, relPath string) (*dao.VideoCollection, *videoSource, error) {
+	collection, err := s.videoCollections.GetByName(ctx, collectionName)
+	if dao.IsNotFound(err) {
+		return nil, nil, apperr.ErrVideoCollectionNotFound
+	}
+	if err != nil {
+		return nil, nil, err
+	}
+	videoSource, err := resolveVideoSource(collection.Path, relPath)
+	if err != nil {
+		return nil, nil, err
+	}
+	return collection, videoSource, nil
+}
+
+func (s *PlaybackService) getMediaInfo(ctx context.Context, collection *dao.VideoCollection, videoSource *videoSource) (*dao.MediaInfoAggregate, error) {
 	// 1.check db是否存在collection id + path + sha值的数据，存在则组装起来
 	result, err := s.tryGetMediaInfoFromDB(ctx, collection, videoSource)
 	if err != nil {
@@ -157,10 +165,10 @@ func (s *PlaybackService) getMediaInfo(ctx context.Context, collection *dao.Vide
 func (s *PlaybackService) tryProbeMediaInfo(
 	ctx context.Context,
 	collection *dao.VideoCollection,
-	videoSource *playback.Source,
+	videoSource *videoSource,
 ) (*dao.MediaInfoAggregate, error) {
 	// 1.先调用videoMetadata的ProbeMediaInfo方法，获取dao.MediaInfoAggregate
-	aggregate, err := s.videoMetadata.ProbeMediaInfoAggregate(ctx, videoSource)
+	aggregate, err := s.videoMetadata.probeMediaInfoAggregate(ctx, videoSource.Path, videoSource.SHA)
 	if err != nil {
 		return nil, apperr.ErrPlaybackProbeFailed.Wrap(err)
 	}
@@ -208,7 +216,7 @@ func (s *PlaybackService) tryProbeMediaInfo(
 func (s *PlaybackService) tryGetMediaInfoFromDB(
 	ctx context.Context,
 	collection *dao.VideoCollection,
-	videoSource *playback.Source,
+	videoSource *videoSource,
 ) (*dao.MediaInfoAggregate, error) {
 	// 带sha值查询media_info表，如果存在则查询出来
 	aggregate, err := s.mediaInfos.GetByCollectionPathSHA(
@@ -217,7 +225,7 @@ func (s *PlaybackService) tryGetMediaInfoFromDB(
 		videoSource.RelativePath,
 		videoSource.SHA,
 	)
-	if dao.IsMediaInfoNotFound(err) {
+	if dao.IsNotFound(err) {
 		return nil, nil
 	}
 	if err != nil {
@@ -230,11 +238,11 @@ func (s *PlaybackService) tryGetMediaInfoFromDB(
 	return aggregate, nil
 }
 
-func (s *PlaybackService) extractSubs(ctx context.Context, collectionPath string, videoSource *playback.Source, aggregate *dao.MediaInfoAggregate) error {
+func (s *PlaybackService) extractSubs(ctx context.Context, collectionPath string, videoSource *videoSource, aggregate *dao.MediaInfoAggregate) error {
 	if videoSource.SHA != aggregate.Info.SHA {
 		return fmt.Errorf("video source changed before subtitle extraction")
 	}
-	if _, err := s.videoMetadata.ExtractSubs(ctx, videoSource.Path, aggregate); err != nil {
+	if _, err := s.videoMetadata.extractSubs(ctx, videoSource.Path, aggregate); err != nil {
 		return err
 	}
 	return s.mediaInfos.UpdateExtractVersionBySHA(ctx, aggregate.Info.SHA, extractVersion)

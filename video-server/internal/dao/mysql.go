@@ -7,6 +7,7 @@ import (
 
 	"github.com/silky1313/apollo/video-server/internal/config"
 	gormclient "github.com/silky1313/apollo/video-server/internal/dao/gorm"
+	"gorm.io/gorm"
 )
 
 // repositories 在 Open 成功后注册，进程内复用同一组仓储。
@@ -46,6 +47,10 @@ func GetMediaInfoRepository() *MediaInfoRepository {
 		return s.mediaInfo
 	}
 	return nil
+}
+
+func IsNotFound(err error) bool {
+	return errors.Is(err, gorm.ErrRecordNotFound)
 }
 
 // Transaction 开启事务。

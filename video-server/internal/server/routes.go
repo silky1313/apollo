@@ -6,21 +6,22 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/handler"
 	"github.com/silky1313/apollo/video-server/internal/http/mid"
-	"github.com/silky1313/apollo/video-server/internal/playback"
 	"github.com/silky1313/apollo/video-server/internal/service"
+	servicePlayback "github.com/silky1313/apollo/video-server/internal/service/playback"
+	"github.com/silky1313/apollo/video-server/internal/store"
 )
 
-func newHandler(cfg *config.Config, videoMetadata *playback.VideoMetadata) *handler.Handler {
+func newHandler(cfg *config.Config, metadataStore store.StorageBackend) *handler.Handler {
 	videoCollectionRepo := dao.GetVideoCollectionRepository()
 	videoViewHistoryRepo := dao.GetVideoViewHistoryRepository()
 	videoCollections := service.NewVideoCollectionService(videoCollectionRepo, videoViewHistoryRepo)
 	videos := service.NewVideoService(videoCollectionRepo)
 	users := service.NewUserService(dao.GetUserRepository())
 	videoViewHistory := service.NewVideoViewHistoryService(videoViewHistoryRepo, videoCollectionRepo, videos)
-	playbackService := service.NewPlaybackService(
+	playbackService := servicePlayback.NewPlaybackService(
 		videoCollectionRepo,
 		dao.GetMediaInfoRepository(),
-		videoMetadata,
+		metadataStore,
 	)
 	return handler.New(cfg, users, videoViewHistory, videos, videoCollections, playbackService)
 }

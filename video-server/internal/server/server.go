@@ -11,7 +11,6 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/config"
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/http/i18n"
-	"github.com/silky1313/apollo/video-server/internal/playback"
 	"github.com/silky1313/apollo/video-server/internal/store"
 	"github.com/silky1313/apollo/video-server/internal/validate"
 	"github.com/sirupsen/logrus"
@@ -65,11 +64,9 @@ func Run(ctx context.Context, configPath string) error {
 			logrus.WithError(err).Error("close playback metadata storage")
 		}
 	}()
-	videoMetadata := playback.NewVideoMetadata(metadataStore)
-
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.VideoServer.Port),
-		Handler:           NewRouter(cfg, newHandler(cfg, videoMetadata)),
+		Handler:           NewRouter(cfg, newHandler(cfg, metadataStore)),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	errCh := make(chan error, 1)

@@ -2,11 +2,9 @@ package dao
 
 import (
 	"context"
-	"errors"
 	"time"
 
 	gormclient "github.com/silky1313/apollo/video-server/internal/dao/gorm"
-	"gorm.io/gorm"
 	"gorm.io/gorm/clause"
 )
 
@@ -368,8 +366,4 @@ func (r *MediaInfoRepository) loadAggregate(
 		return nil, err
 	}
 	return out, nil
-}
-
-func IsMediaInfoNotFound(err error) bool {
-	return errors.Is(err, gorm.ErrRecordNotFound)
 }

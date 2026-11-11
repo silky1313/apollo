@@ -64,8 +64,8 @@ done
 		t.Fatal(err)
 	}
 
-	metadata := NewVideoMetadata(backend)
-	if _, err := metadata.ExtractSubs(context.Background(), sourcePath, info); err != nil {
+	metadata := newVideoMetadata(backend)
+	if _, err := metadata.extractSubs(context.Background(), sourcePath, info); err != nil {
 		t.Fatal(err)
 	}
 
@@ -94,8 +94,8 @@ func TestVideoMetadataExtractSubsSkipsWithoutSupportedSubtitle(t *testing.T) {
 	})
 	t.Setenv("PATH", t.TempDir())
 
-	metadata := NewVideoMetadata(backend)
-	_, err = metadata.ExtractSubs(context.Background(), "missing.mkv", &dao.MediaInfoAggregate{
+	metadata := newVideoMetadata(backend)
+	_, err = metadata.extractSubs(context.Background(), "missing.mkv", &dao.MediaInfoAggregate{
 		Info: dao.MediaInfo{
 			SHA:   "0123456789abcdef0123456789abcdef01234567",
 			Fonts: []string{"Arial.ttf"},

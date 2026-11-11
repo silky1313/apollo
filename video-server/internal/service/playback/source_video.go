@@ -18,7 +18,7 @@ var (
 	ErrSourceNotVideo    = errors.New("source file is not a supported video")
 )
 
-type Source struct {
+type videoSource struct {
 	Path         string    // 绝对路径
 	RelativePath string    // 相对路径
 	Size         int64     // 文件大小
@@ -32,7 +32,7 @@ type resolvedPath struct {
 	Info         os.FileInfo // 文件信息
 }
 
-func ResolveVideoSource(collectionRoot, relativePath string) (*Source, error) {
+func resolveVideoSource(collectionRoot, relativePath string) (*videoSource, error) {
 	relativePath, err := normalizeRelativePath(relativePath)
 	if err != nil || relativePath == "" {
 		return nil, ErrInvalidSourcePath
@@ -47,7 +47,7 @@ func ResolveVideoSource(collectionRoot, relativePath string) (*Source, error) {
 	if !resolved.Info.Mode().IsRegular() {
 		return nil, ErrSourceNotFound
 	}
-	return &Source{
+	return &videoSource{
 		Path:         resolved.Path,
 		RelativePath: resolved.RelativePath,
 		Size:         resolved.Info.Size(),
@@ -65,6 +65,7 @@ func resolvePath(collectionRoot, relativePath string) (*resolvedPath, error) {
 	if err != nil {
 		return nil, err
 	}
+	// FromSlash替换 / 为当前操作系统里的路径分隔符
 	target := filepath.Join(root, filepath.FromSlash(relativePath))
 	target, err = filepath.EvalSymlinks(target)
 	if err != nil {
