@@ -169,8 +169,22 @@ func (s *PlaybackService) GetSubtitle(ctx context.Context, params dto.GetPlaybac
 	}, nil
 }
 
-func (s *PlaybackService) GetAttachment(context.Context, dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error) {
-	return nil, errors.New("not implemented")
+func (s *PlaybackService) GetAttachment(ctx context.Context, params dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error) {
+	_, videoSource, err := s.getCollectionAndVideoSource(ctx, params.VideoCollection, params.Path)
+	if err != nil {
+		return nil, err
+	}
+
+	_, err = s.videoMetadata.extractLock.WaitFor(videoSource.SHA)
+	if err != nil {
+		return nil, err
+	}
+	itemPath := fmt.Sprintf("%s/att/%s", params.SHA, params.Name)
+	item, err := s.videoMetadata.metadataStore.GetItem(ctx, itemPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get attachment with path %q: %w", itemPath, err)
+	}
+	return &dto.OpenedPlaybackFileResult{Reader: item}, nil
 }
 
 func (s *PlaybackService) getCollectionAndVideoSource(ctx context.Context, collectionName, relPath string) (*dao.VideoCollection, *videoSource, error) {
