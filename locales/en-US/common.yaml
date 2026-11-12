@@ -35,6 +35,8 @@ media:
 
 playback:
   probe_failed: "Unable to parse media file"
+  source_changed: "The media source has changed, please reload"
+  subtitle_unsupported: "Unsupported subtitle format"
 
 content:
   required: "Content is required"

@@ -1,11 +1,16 @@
 package playback
 
 import (
+	"context"
+	"io"
 	"os"
 	"path/filepath"
 	"regexp"
+	"runtime/debug"
 	"strings"
 
+	"github.com/asticode/go-astisub"
+	"github.com/sirupsen/logrus"
 	"golang.org/x/text/language"
 )
 
@@ -88,4 +93,90 @@ outer:
 		}
 	}
 	return result, nil
+}
+
+var SubtitleExtensions = map[string]string{
+	"subrip":            "srt",
+	"ass":               "ass",
+	"vtt":               "vtt",
+	"hdmv_pgs_subtitle": "sup",
+}
+
+// isSubtitleFile reports whether the path has a known subtitle extension.
+func isSubtitleFile(path string) bool {
+	ext := strings.TrimPrefix(strings.ToLower(filepath.Ext(path)), ".")
+	for _, subExt := range SubtitleExtensions {
+		if ext == subExt {
+			return true
+		}
+	}
+	return false
+}
+
+// format是字幕原格式
+// stream是字幕原始流
+// outFmt是输出格式
+// out是输出流
+func ConvertSubtitle(
+	ctx context.Context,
+	format string,
+	stream io.ReadCloser,
+	outFmt string,
+	out io.WriteCloser,
+) error {
+	var s *astisub.Subtitles
+	var err error
+
+	switch format {
+	case ".srt":
+		s, err = astisub.ReadFromSRT(stream)
+	case ".ssa", ".ass":
+		s, err = astisub.ReadFromSSA(stream)
+	case ".stl":
+		s, err = astisub.ReadFromSTL(stream, astisub.STLOptions{})
+	case ".ts":
+		s, err = astisub.ReadFromTeletext(stream, astisub.TeletextOptions{})
+	case ".ttml":
+		s, err = astisub.ReadFromTTML(stream)
+	case ".vtt":
+		s, err = astisub.ReadFromWebVTT(stream)
+	default:
+		err = astisub.ErrInvalidExtension
+	}
+	if err != nil {
+		return err
+	}
+	if len(s.Items) == 0 {
+		return astisub.ErrNoSubtitlesToWrite
+	}
+
+	var convert func(io.Writer) error
+	switch outFmt {
+	case ".srt":
+		convert = s.WriteToSRT
+	case ".ssa", ".ass":
+		convert = s.WriteToSSA
+	case ".stl":
+		convert = s.WriteToSTL
+	case ".ttml":
+		convert = func(out io.Writer) error { return s.WriteToTTML(out) }
+	case ".vtt":
+		convert = s.WriteToWebVTT
+	default:
+		return astisub.ErrInvalidExtension
+	}
+
+	go func() {
+		defer func() {
+			if r := recover(); r != nil {
+				logrus.WithContext(ctx).WithFields(logrus.Fields{
+					"panic": r,
+					"stack": string(debug.Stack()),
+				}).Error("recovered from panic in subtitle conversion")
+			}
+		}()
+		convert(out)
+		out.Close()
+	}()
+	return nil
 }

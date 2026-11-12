@@ -1,5 +1,7 @@
 package dto
 
+import "io"
+
 type GetMediaInfoQuery struct {
 	VideoCollection string `form:"collection" binding:"required"`
 	Path            string `form:"path" binding:"required"`
@@ -85,4 +87,37 @@ type MediaInfoResult struct {
 	Subtitles  []MediaSubtitleResult `json:"subtitles"`
 	Fonts      []string              `json:"fonts"`
 	Chapters   []MediaChapterResult  `json:"chapters"`
+}
+
+type GetPlaybackSubtitleQuery struct {
+	VideoCollection string `form:"collection" binding:"required"`
+	Path            string `form:"path" binding:"required"` // 视频文件的path
+	SHA             string `form:"sha" binding:"required,len=40,hexadecimal"`
+	Format          string `form:"format" binding:"omitempty,oneof=vtt srt ass ssa ttml stl ts"` // web端需要的格式
+}
+
+type GetPlaybackSubtitleParams struct {
+	VideoCollection string
+	Path            string
+	SHA             string
+	Name            string
+	Format          string
+}
+
+type GetPlaybackAttachmentQuery struct {
+	VideoCollection string `form:"collection" binding:"required"`
+	Path            string `form:"path" binding:"required"`
+	SHA             string `form:"sha" binding:"required,len=40,hexadecimal"`
+}
+
+type GetPlaybackAttachmentParams struct {
+	VideoCollection string
+	Path            string
+	SHA             string
+	Name            string
+}
+
+// OpenedPlaybackFileResult 是字幕或附件内容。Format 非空时，Reader 已是转换后的内容。
+type OpenedPlaybackFileResult struct {
+	Reader io.ReadCloser
 }

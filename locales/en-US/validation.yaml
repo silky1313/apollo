@@ -10,6 +10,8 @@ field:
   userId: "User ID"
   role: "Role"
   content: "Content"
+  sha: "File identifier"
+  format: "Subtitle format"
 
 validation:
   invalid: "{{.Field}} is invalid"

@@ -4,9 +4,13 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -41,6 +45,7 @@ func TestRoutePaths(t *testing.T) {
 		"GET /api/videos/stream",
 		"GET /api/videos/playback/info",
 		"GET /api/videos/playback/subtitle/:name",
+		"GET /api/videos/playback/attachment/:name",
 		"GET /api/videos/view_history",
 		"PUT /api/videos/view_history",
 		"GET /api/settings/videos/collections",
@@ -395,6 +400,180 @@ func doInternal(r http.Handler, path, token string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
 	return w
+}
+
+func TestPlaybackResourceRoutes(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const (
+		secret = "jwt-secret"
+		sha    = "0123456789abcdef0123456789abcdef01234567"
+	)
+	token, err := mid.Generate(secret, time.Hour, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg := &config.Config{Auth: config.AuthConfig{JWTSecret: secret}}
+
+	newRouter := func(playback stubPlaybackService) *gin.Engine {
+		return NewRouter(cfg, handler.New(cfg, nil, nil, nil, nil, playback))
+	}
+	request := func(r http.Handler, path string) *httptest.ResponseRecorder {
+		return doVideoCollectionRequest(r, http.MethodGet, path, "", token)
+	}
+
+	t.Run("subtitle", func(t *testing.T) {
+		r := newRouter(stubPlaybackService{
+			subtitle: func(_ context.Context, params dto.GetPlaybackSubtitleParams) (*dto.OpenedPlaybackFileResult, error) {
+				if params.VideoCollection != "电影" || params.Path != "demo/a.mkv" || params.SHA != sha || params.Name != "0.ass" || params.Format != "" {
+					t.Fatalf("params = %+v", params)
+				}
+				return &dto.OpenedPlaybackFileResult{Reader: io.NopCloser(strings.NewReader("dialogue"))}, nil
+			},
+		})
+		w := request(r, "/api/videos/playback/subtitle/0.ass?"+playbackResourceQuery(sha, nil))
+		if w.Code != http.StatusOK || w.Body.String() != "dialogue" {
+			t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
+		}
+		if got := w.Header().Get("Content-Type"); got != "text/plain" {
+			t.Fatalf("content type = %q", got)
+		}
+	})
+
+	t.Run("subtitle format", func(t *testing.T) {
+		r := newRouter(stubPlaybackService{
+			subtitle: func(_ context.Context, params dto.GetPlaybackSubtitleParams) (*dto.OpenedPlaybackFileResult, error) {
+				if params.Name != "ext-Movie.zh-CN.ass" || params.Format != "vtt" {
+					t.Fatalf("params = %+v", params)
+				}
+				return &dto.OpenedPlaybackFileResult{Reader: io.NopCloser(strings.NewReader("WEBVTT"))}, nil
+			},
+		})
+		query := url.Values{"format": {"vtt"}}
+		w := request(r, "/api/videos/playback/subtitle/ext-Movie.zh-CN.ass?"+playbackResourceQuery(sha, query))
+		if w.Code != http.StatusOK || w.Body.String() != "WEBVTT" {
+			t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
+		}
+		if got := w.Header().Get("Content-Type"); got != "text/vtt; charset=utf-8" {
+			t.Fatalf("content type = %q", got)
+		}
+	})
+
+	t.Run("invalid subtitle query", func(t *testing.T) {
+		r := newRouter(stubPlaybackService{})
+		expectPlaybackError(t, request(r, "/api/videos/playback/subtitle/0.ass?collection=电影&path=demo/a.mkv"), http.StatusBadRequest, "common.invalid_params")
+		query := url.Values{"format": {"pdf"}}
+		expectPlaybackError(t, request(r, "/api/videos/playback/subtitle/0.ass?"+playbackResourceQuery(sha, query)), http.StatusBadRequest, "common.invalid_params")
+	})
+
+	t.Run("attachment", func(t *testing.T) {
+		r := newRouter(stubPlaybackService{
+			attachment: func(_ context.Context, params dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error) {
+				if params.VideoCollection != "电影" || params.Path != "demo/a.mkv" || params.SHA != sha || params.Name != "Arial.ttf" {
+					t.Fatalf("params = %+v", params)
+				}
+				return &dto.OpenedPlaybackFileResult{Reader: io.NopCloser(strings.NewReader("font"))}, nil
+			},
+		})
+		w := request(r, "/api/videos/playback/attachment/Arial.ttf?"+playbackResourceQuery(sha, nil))
+		if w.Code != http.StatusOK || w.Body.String() != "font" {
+			t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
+		}
+		if got := w.Header().Get("Content-Type"); got != "font/ttf" {
+			t.Fatalf("content type = %q", got)
+		}
+	})
+
+	t.Run("attachment sniff", func(t *testing.T) {
+		r := newRouter(stubPlaybackService{
+			attachment: func(context.Context, dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error) {
+				return &dto.OpenedPlaybackFileResult{Reader: seekReadCloser{bytes.NewReader([]byte("\x89PNG\r\n\x1a\n"))}}, nil
+			},
+		})
+		w := request(r, "/api/videos/playback/attachment/cover.bin?"+playbackResourceQuery(sha, nil))
+		if w.Code != http.StatusOK {
+			t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
+		}
+		if got := w.Header().Get("Content-Type"); got != "image/png" {
+			t.Fatalf("content type = %q", got)
+		}
+	})
+
+	t.Run("service error", func(t *testing.T) {
+		r := newRouter(stubPlaybackService{
+			subtitle: func(context.Context, dto.GetPlaybackSubtitleParams) (*dto.OpenedPlaybackFileResult, error) {
+				return nil, errors.New("not implemented")
+			},
+			attachment: func(context.Context, dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error) {
+				return nil, apperr.ErrPlaybackSourceChanged
+			},
+		})
+		expectPlaybackError(t, request(r, "/api/videos/playback/subtitle/0.ass?"+playbackResourceQuery(sha, nil)), http.StatusInternalServerError, "common.internal")
+		expectPlaybackError(t, request(r, "/api/videos/playback/attachment/Arial.ttf?"+playbackResourceQuery(sha, nil)), http.StatusGone, "playback.source_changed")
+	})
+}
+
+func playbackResourceQuery(sha string, extra url.Values) string {
+	query := url.Values{}
+	query.Set("collection", "电影")
+	query.Set("path", "demo/a.mkv")
+	query.Set("sha", sha)
+	for key, values := range extra {
+		for _, value := range values {
+			query.Add(key, value)
+		}
+	}
+	return query.Encode()
+}
+
+func expectPlaybackError(t *testing.T, w *httptest.ResponseRecorder, status int, code string) {
+	t.Helper()
+	if w.Code != status {
+		t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != code {
+		t.Fatalf("code = %q body = %s", body.Code, w.Body.Bytes())
+	}
+}
+
+type seekReadCloser struct {
+	*bytes.Reader
+}
+
+func (seekReadCloser) Close() error { return nil }
+
+type stubPlaybackService struct {
+	subtitle   func(context.Context, dto.GetPlaybackSubtitleParams) (*dto.OpenedPlaybackFileResult, error)
+	attachment func(context.Context, dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error)
+}
+
+func (stubPlaybackService) GetMediaInfo(context.Context, dto.GetMediaInfoParams) (*dto.MediaInfoResult, error) {
+	panic("unexpected GetMediaInfo call")
+}
+
+func (s stubPlaybackService) GetSubtitle(
+	ctx context.Context,
+	params dto.GetPlaybackSubtitleParams,
+) (*dto.OpenedPlaybackFileResult, error) {
+	if s.subtitle == nil {
+		panic("unexpected GetSubtitle call")
+	}
+	return s.subtitle(ctx, params)
+}
+
+func (s stubPlaybackService) GetAttachment(
+	ctx context.Context,
+	params dto.GetPlaybackAttachmentParams,
+) (*dto.OpenedPlaybackFileResult, error) {
+	if s.attachment == nil {
+		panic("unexpected GetAttachment call")
+	}
+	return s.attachment(ctx, params)
 }
 
 func expectInternal(t *testing.T, r http.Handler, path, token string, status int, code string) {

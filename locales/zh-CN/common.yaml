@@ -35,6 +35,8 @@ media:
 
 playback:
   probe_failed: "无法解析媒体文件"
+  source_changed: "片源已变化，请重新加载"
+  subtitle_unsupported: "字幕格式不支持"
 
 content:
   required: "内容为必填字段"

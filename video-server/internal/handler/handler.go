@@ -42,6 +42,8 @@ type VideoCollectionService interface {
 
 type PlaybackService interface {
 	GetMediaInfo(context.Context, dto.GetMediaInfoParams) (*dto.MediaInfoResult, error)
+	GetSubtitle(context.Context, dto.GetPlaybackSubtitleParams) (*dto.OpenedPlaybackFileResult, error)
+	GetAttachment(context.Context, dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error)
 }
 
 type Handler struct {

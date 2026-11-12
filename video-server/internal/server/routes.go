@@ -54,6 +54,7 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 		protected.GET("/videos/subtitle", h.GetSubtitle)
 		protected.GET("/videos/playback/info", h.GetMediaInfo)
 		protected.GET("/videos/playback/subtitle/:name", h.GetPlaybackSubtitle)
+		protected.GET("/videos/playback/attachment/:name", h.GetPlaybackAttachment)
 		protected.GET("/videos/view_history", h.GetUserVideoViewHistory)
 		protected.PUT("/videos/view_history", h.UpdateVideoViewHistory)
 		protected.GET("/settings/videos/collections", h.ListVideoCollectionDetails)

@@ -53,7 +53,9 @@ var (
 	ErrNotSubtitle    = define(http.StatusBadRequest, "media.not_subtitle")
 	ErrFileNotFound   = define(http.StatusNotFound, "media.file_not_found")
 
-	ErrPlaybackProbeFailed = define(http.StatusUnprocessableEntity, "playback.probe_failed")
+	ErrPlaybackProbeFailed         = define(http.StatusUnprocessableEntity, "playback.probe_failed")
+	ErrPlaybackSourceChanged       = define(http.StatusGone, "playback.source_changed")
+	ErrPlaybackSubtitleUnsupported = define(http.StatusBadRequest, "playback.subtitle_unsupported")
 )
 
 // define 注册哨兵错误。业务错误只在本文件定义。

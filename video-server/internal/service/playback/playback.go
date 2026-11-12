@@ -6,7 +6,10 @@ import (
 	"fmt"
 	"io/fs"
 	"net/url"
+	"os"
 	"path"
+	filePath "path/filepath"
+	"strings"
 
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/dto"
@@ -127,6 +130,47 @@ func (s *PlaybackService) GetMediaInfo(
 		})
 	}
 	return result, nil
+}
+
+func (s *PlaybackService) GetSubtitle(ctx context.Context, params dto.GetPlaybackSubtitleParams) (*dto.OpenedPlaybackFileResult, error) {
+	// 1.获取collection和videoSource
+	_, videoSource, err := s.getCollectionAndVideoSource(ctx, params.VideoCollection, params.Path)
+	if err != nil {
+		return nil, err
+	}
+
+	// 2.如果是外挂字幕，直接读取同名路径
+	if filename, ok := strings.CutPrefix(params.Name, "ext-"); ok {
+		subPath := filePath.Join(filePath.Dir(videoSource.Path), filename)
+		if !isSubtitleFile(subPath) {
+			return nil, apperr.ErrPlaybackSubtitleUnsupported
+		}
+		reader, err := os.Open(subPath)
+		if err != nil {
+			return nil, err
+		}
+		return &dto.OpenedPlaybackFileResult{
+			Reader: reader,
+		}, nil
+	}
+
+	// 3.如果是内嵌字幕，通过videoMetadata获取
+	_, err = s.videoMetadata.extractLock.WaitFor(videoSource.SHA)
+	if err != nil {
+		return nil, err
+	}
+	itemPath := fmt.Sprintf("%s/sub/%s", params.SHA, params.Name)
+	item, err := s.videoMetadata.metadataStore.GetItem(ctx, itemPath)
+	if err != nil {
+		return nil, fmt.Errorf("failed to get subtitle with path %q: %w", itemPath, err)
+	}
+	return &dto.OpenedPlaybackFileResult{
+		Reader: item,
+	}, nil
+}
+
+func (s *PlaybackService) GetAttachment(context.Context, dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error) {
+	return nil, errors.New("not implemented")
 }
 
 func (s *PlaybackService) getCollectionAndVideoSource(ctx context.Context, collectionName, relPath string) (*dao.VideoCollection, *videoSource, error) {
