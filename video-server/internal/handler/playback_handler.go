@@ -47,7 +47,6 @@ func (h *Handler) GetPlaybackSubtitle(c *gin.Context) {
 	file, err := h.playbackService.GetSubtitle(c.Request.Context(), dto.GetPlaybackSubtitleParams{
 		VideoCollection: query.VideoCollection,
 		Path:            query.Path,
-		SHA:             query.SHA,
 		Name:            name,
 		Format:          query.Format,
 	})
@@ -102,7 +101,6 @@ func (h *Handler) GetPlaybackAttachment(c *gin.Context) {
 	file, err := h.playbackService.GetAttachment(c.Request.Context(), dto.GetPlaybackAttachmentParams{
 		VideoCollection: query.VideoCollection,
 		Path:            query.Path,
-		SHA:             query.SHA,
 		Name:            name,
 	})
 	if err != nil {

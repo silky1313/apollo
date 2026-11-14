@@ -10,7 +10,6 @@ field:
   userId: "用户 ID"
   role: "角色"
   content: "内容"
-  sha: "文件标识"
   format: "字幕格式"
 
 validation:

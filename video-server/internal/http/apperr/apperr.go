@@ -56,6 +56,8 @@ var (
 	ErrPlaybackProbeFailed         = define(http.StatusUnprocessableEntity, "playback.probe_failed")
 	ErrPlaybackSourceChanged       = define(http.StatusGone, "playback.source_changed")
 	ErrPlaybackSubtitleUnsupported = define(http.StatusBadRequest, "playback.subtitle_unsupported")
+	ErrPlaybackInvalidClientID     = define(http.StatusBadRequest, "playback.invalid_client_id")
+	ErrPlaybackInvalidQuality      = define(http.StatusBadRequest, "playback.invalid_quality")
 )
 
 // define 注册哨兵错误。业务错误只在本文件定义。

@@ -63,28 +63,28 @@ func TestPlaybackResources(t *testing.T) {
 	createCollection(t, client, baseURL, collection, mediaDir)
 
 	t.Run("external", func(t *testing.T) {
-		status, contentType, body := getResource(t, client, baseURL, "subtitle", "ext-movie.en.srt", collection, "movie.mp4", sha, "")
+		status, contentType, body := getResource(t, client, baseURL, "subtitle", "ext-movie.en.srt", collection, "movie.mp4", "")
 		if status != http.StatusOK || !strings.Contains(body, "hello") {
 			t.Fatalf("status = %d content-type = %q body = %s", status, contentType, body)
 		}
 	})
 
 	t.Run("convert vtt", func(t *testing.T) {
-		status, contentType, body := getResource(t, client, baseURL, "subtitle", "ext-movie.en.srt", collection, "movie.mp4", sha, "vtt")
+		status, contentType, body := getResource(t, client, baseURL, "subtitle", "ext-movie.en.srt", collection, "movie.mp4", "vtt")
 		if status != http.StatusOK || !strings.Contains(contentType, "text/vtt") || !strings.Contains(body, "WEBVTT") || !strings.Contains(body, "hello") {
 			t.Fatalf("status = %d content-type = %q body = %s", status, contentType, body)
 		}
 	})
 
 	t.Run("embedded", func(t *testing.T) {
-		status, _, body := getResource(t, client, baseURL, "subtitle", "0.ass", collection, "movie.mp4", sha, "")
+		status, _, body := getResource(t, client, baseURL, "subtitle", "0.ass", collection, "movie.mp4", "")
 		if status != http.StatusOK || body != "embedded-subtitle" {
 			t.Fatalf("status = %d body = %s", status, body)
 		}
 	})
 
 	t.Run("attachment", func(t *testing.T) {
-		status, contentType, body := getResource(t, client, baseURL, "attachment", "Arial.ttf", collection, "movie.mp4", sha, "")
+		status, contentType, body := getResource(t, client, baseURL, "attachment", "Arial.ttf", collection, "movie.mp4", "")
 		if status != http.StatusOK || body != "font-bytes" || !strings.Contains(contentType, "font/ttf") {
 			t.Fatalf("status = %d content-type = %q body = %s", status, contentType, body)
 		}
@@ -94,7 +94,7 @@ func TestPlaybackResources(t *testing.T) {
 		if err := os.WriteFile(filepath.Join(mediaDir, "movie.en.txt"), []byte("nope"), 0o644); err != nil {
 			t.Fatal(err)
 		}
-		status, _, body := getResource(t, client, baseURL, "subtitle", "ext-movie.en.txt", collection, "movie.mp4", sha, "")
+		status, _, body := getResource(t, client, baseURL, "subtitle", "ext-movie.en.txt", collection, "movie.mp4", "")
 		if status != http.StatusBadRequest || !strings.Contains(body, "playback.subtitle_unsupported") {
 			t.Fatalf("status = %d body = %s", status, body)
 		}
@@ -260,12 +260,11 @@ func createCollection(t *testing.T, client *http.Client, baseURL, name, path str
 	}
 }
 
-func getResource(t *testing.T, client *http.Client, baseURL, resource, name, collection, mediaPath, sha, format string) (int, string, string) {
+func getResource(t *testing.T, client *http.Client, baseURL, resource, name, collection, mediaPath, format string) (int, string, string) {
 	t.Helper()
 	query := url.Values{}
 	query.Set("collection", collection)
 	query.Set("path", mediaPath)
-	query.Set("sha", sha)
 	if format != "" {
 		query.Set("format", format)
 	}

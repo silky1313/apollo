@@ -44,6 +44,11 @@ type PlaybackService interface {
 	GetMediaInfo(context.Context, dto.GetMediaInfoParams) (*dto.MediaInfoResult, error)
 	GetSubtitle(context.Context, dto.GetPlaybackSubtitleParams) (*dto.OpenedPlaybackFileResult, error)
 	GetAttachment(context.Context, dto.GetPlaybackAttachmentParams) (*dto.OpenedPlaybackFileResult, error)
+	GetMaster(context.Context, dto.GetMasterParams) (string, error)
+	GetVideoIndex(context.Context, dto.GetVideoIndexParams) (string, error)
+	GetAudioIndex(context.Context, dto.GetAudioIndexParams) (string, error)
+	GetVideoSegment(context.Context, dto.GetVideoSegmentParams) (*dto.OpenedPlaybackSegmentResult, error)
+	GetAudioSegment(context.Context, dto.GetAudioSegmentParams) (*dto.OpenedPlaybackSegmentResult, error)
 }
 
 type Handler struct {

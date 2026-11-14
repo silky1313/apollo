@@ -1,6 +1,9 @@
 package dto
 
-import "io"
+import (
+	"io"
+	"os"
+)
 
 type GetMediaInfoQuery struct {
 	VideoCollection string `form:"collection" binding:"required"`
@@ -91,15 +94,13 @@ type MediaInfoResult struct {
 
 type GetPlaybackSubtitleQuery struct {
 	VideoCollection string `form:"collection" binding:"required"`
-	Path            string `form:"path" binding:"required"` // 视频文件的path
-	SHA             string `form:"sha" binding:"required,len=40,hexadecimal"`
+	Path            string `form:"path" binding:"required"`                                      // 视频文件的path
 	Format          string `form:"format" binding:"omitempty,oneof=vtt srt ass ssa ttml stl ts"` // web端需要的格式
 }
 
 type GetPlaybackSubtitleParams struct {
 	VideoCollection string
 	Path            string
-	SHA             string
 	Name            string
 	Format          string
 }
@@ -107,17 +108,74 @@ type GetPlaybackSubtitleParams struct {
 type GetPlaybackAttachmentQuery struct {
 	VideoCollection string `form:"collection" binding:"required"`
 	Path            string `form:"path" binding:"required"`
-	SHA             string `form:"sha" binding:"required,len=40,hexadecimal"`
 }
 
 type GetPlaybackAttachmentParams struct {
 	VideoCollection string
 	Path            string
-	SHA             string
 	Name            string
 }
 
-// OpenedPlaybackFileResult 是字幕或附件内容。Format 非空时，Reader 已是转换后的内容。
+// OpenedPlaybackFileResult 是字幕或附件内容。字幕 Format 非空时，Reader 已是转换后的内容。
 type OpenedPlaybackFileResult struct {
 	Reader io.ReadCloser
+}
+
+// OpenedPlaybackSegmentResult 是已打开的分片。Info 来自文件的 Stat。
+type OpenedPlaybackSegmentResult struct {
+	Reader io.ReadCloser
+	Info   os.FileInfo
+}
+
+// PlaybackQuery 是 master、index 和分片共用的查询参数。
+type PlaybackQuery struct {
+	VideoCollection string `form:"collection" binding:"required"`
+	Path            string `form:"path" binding:"required"`
+	ClientID        string `form:"clientId"`
+}
+
+func (q PlaybackQuery) BaseParams() GetPlaybackBaseParams {
+	return GetPlaybackBaseParams{
+		VideoCollection: q.VideoCollection,
+		Path:            q.Path,
+		ClientID:        q.ClientID,
+	}
+}
+
+type GetPlaybackBaseParams struct {
+	VideoCollection string
+	Path            string
+	ClientID        string
+}
+
+type GetMasterParams struct {
+	GetPlaybackBaseParams
+}
+
+type GetVideoIndexParams struct {
+	GetPlaybackBaseParams
+	Video   uint32
+	Quality string
+}
+
+type GetAudioIndexParams struct {
+	GetPlaybackBaseParams
+	Audio   uint32
+	Quality string
+}
+
+type GetVideoSegmentParams struct {
+	GetPlaybackBaseParams
+	Video   uint32
+	Quality string
+	Init    bool
+	Segment int32
+}
+
+type GetAudioSegmentParams struct {
+	GetPlaybackBaseParams
+	Audio   uint32
+	Quality string
+	Init    bool
+	Segment int32
 }

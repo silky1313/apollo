@@ -115,7 +115,6 @@ func (s *PlaybackService) GetMediaInfo(
 			"ext-"+subtitle.Name,
 			collection.Name,
 			videoSource.RelativePath,
-			videoSource.SHA,
 		)
 		result.Subtitles = append(result.Subtitles, dto.MediaSubtitleResult{
 			Title:             subtitle.Title,
@@ -159,7 +158,7 @@ func (s *PlaybackService) GetSubtitle(ctx context.Context, params dto.GetPlaybac
 	if err != nil {
 		return nil, err
 	}
-	itemPath := fmt.Sprintf("%s/sub/%s", params.SHA, params.Name)
+	itemPath := fmt.Sprintf("%s/sub/%s", videoSource.SHA, params.Name)
 	item, err := s.videoMetadata.metadataStore.GetItem(ctx, itemPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get subtitle with path %q: %w", itemPath, err)
@@ -179,7 +178,7 @@ func (s *PlaybackService) GetAttachment(ctx context.Context, params dto.GetPlayb
 	if err != nil {
 		return nil, err
 	}
-	itemPath := fmt.Sprintf("%s/att/%s", params.SHA, params.Name)
+	itemPath := fmt.Sprintf("%s/att/%s", videoSource.SHA, params.Name)
 	item, err := s.videoMetadata.metadataStore.GetItem(ctx, itemPath)
 	if err != nil {
 		return nil, fmt.Errorf("failed to get attachment with path %q: %w", itemPath, err)
@@ -379,7 +378,6 @@ func mediaInfoResultFromDAO(
 				name,
 				collection,
 				aggregate.Info.Path,
-				aggregate.Info.SHA,
 			)
 			subtitle.Link = &link
 		}
@@ -391,7 +389,6 @@ func mediaInfoResultFromDAO(
 			name,
 			collection,
 			aggregate.Info.Path,
-			aggregate.Info.SHA,
 		))
 	}
 	for _, item := range aggregate.Chapters {
@@ -423,11 +420,10 @@ func mediaChapterTypeResult(value string) (dto.MediaChapterTypeResult, error) {
 	}
 }
 
-func mediaResourceLink(resource, name, collection, relativePath, sha string) string {
+func mediaResourceLink(resource, name, collection, relativePath string) string {
 	query := url.Values{
 		"collection": {collection},
 		"path":       {relativePath},
-		"sha":        {sha},
 	}
 	return path.Join("/api/videos/playback", resource, url.PathEscape(name)) + "?" + query.Encode()
 }

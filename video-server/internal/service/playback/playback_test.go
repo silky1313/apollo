@@ -57,11 +57,11 @@ func TestMediaInfoResultFromDAO(t *testing.T) {
 	if len(result.Subtitles) != 1 || result.Subtitles[0].Link == nil {
 		t.Fatalf("subtitles = %+v", result.Subtitles)
 	}
-	wantSubtitleLink := "/api/videos/playback/subtitle/0.ass?collection=%E7%94%B5%E5%BD%B1&path=demo%2Fa.mkv&sha=" + aggregate.Info.SHA
+	wantSubtitleLink := "/api/videos/playback/subtitle/0.ass?collection=%E7%94%B5%E5%BD%B1&path=demo%2Fa.mkv"
 	if *result.Subtitles[0].Link != wantSubtitleLink {
 		t.Fatalf("subtitle link = %q", *result.Subtitles[0].Link)
 	}
-	wantFontLink := "/api/videos/playback/attachment/Arial.ttf?collection=%E7%94%B5%E5%BD%B1&path=demo%2Fa.mkv&sha=" + aggregate.Info.SHA
+	wantFontLink := "/api/videos/playback/attachment/Arial.ttf?collection=%E7%94%B5%E5%BD%B1&path=demo%2Fa.mkv"
 	if len(result.Fonts) != 1 || result.Fonts[0] != wantFontLink {
 		t.Fatalf("fonts = %v", result.Fonts)
 	}

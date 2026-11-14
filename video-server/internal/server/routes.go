@@ -52,9 +52,18 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 		protected.GET("/videos", h.ListVideos)
 		protected.GET("/videos/stream", h.StreamVideo)
 		protected.GET("/videos/subtitle", h.GetSubtitle)
+
+		// 流媒体协议
 		protected.GET("/videos/playback/info", h.GetMediaInfo)
 		protected.GET("/videos/playback/subtitle/:name", h.GetPlaybackSubtitle)
 		protected.GET("/videos/playback/attachment/:name", h.GetPlaybackAttachment)
+		protected.GET("/videos/playback/master.m3u8", h.GetMaster)
+		protected.GET("/videos/playback/:video/:quality/index.m3u8", h.GetVideoIndex)
+		protected.GET("/videos/playback/audio/:audio/:quality/index.m3u8", h.GetAudioIndex)
+		protected.GET("/videos/playback/:video/:quality/:chunk", h.GetVideoSegment)
+		protected.GET("/videos/playback/audio/:audio/:quality/:chunk", h.GetAudioSegment)
+
+		// 历史记录
 		protected.GET("/videos/view_history", h.GetUserVideoViewHistory)
 		protected.PUT("/videos/view_history", h.UpdateVideoViewHistory)
 		protected.GET("/settings/videos/collections", h.ListVideoCollectionDetails)
