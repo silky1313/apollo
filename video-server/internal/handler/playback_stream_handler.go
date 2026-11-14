@@ -11,33 +11,12 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/internal/http/mid"
+	"github.com/silky1313/apollo/video-server/internal/service/playback"
 )
 
 const playbackInitSegment = "init.mp4"
 
 var playbackClientIDPattern = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$`)
-
-var playbackVideoQualities = map[string]struct{}{
-	"original":  {},
-	"transcode": {},
-	"240p":      {},
-	"360p":      {},
-	"480p":      {},
-	"720p":      {},
-	"1080p":     {},
-	"1440p":     {},
-	"4k":        {},
-	"8k":        {},
-}
-
-var playbackAudioQualities = map[string]struct{}{
-	"original": {},
-	"128k":     {},
-	"192k":     {},
-	"256k":     {},
-	"320k":     {},
-	"512k":     {},
-}
 
 func (h *Handler) GetMaster(c *gin.Context) {
 	query, ok := bindPlaybackQuery(c)
@@ -64,7 +43,7 @@ func (h *Handler) GetVideoIndex(c *gin.Context) {
 	if !ok {
 		return
 	}
-	quality, ok := playbackQuality(c, playbackVideoQualities)
+	quality, ok := playbackQuality(c, playback.ValidVideoQuality)
 	if !ok {
 		return
 	}
@@ -90,7 +69,7 @@ func (h *Handler) GetAudioIndex(c *gin.Context) {
 	if !ok {
 		return
 	}
-	quality, ok := playbackQuality(c, playbackAudioQualities)
+	quality, ok := playbackQuality(c, playback.ValidAudioQuality)
 	if !ok {
 		return
 	}
@@ -116,7 +95,7 @@ func (h *Handler) GetVideoSegment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	quality, ok := playbackQuality(c, playbackVideoQualities)
+	quality, ok := playbackQuality(c, playback.ValidVideoQuality)
 	if !ok {
 		return
 	}
@@ -148,7 +127,7 @@ func (h *Handler) GetAudioSegment(c *gin.Context) {
 	if !ok {
 		return
 	}
-	quality, ok := playbackQuality(c, playbackAudioQualities)
+	quality, ok := playbackQuality(c, playback.ValidAudioQuality)
 	if !ok {
 		return
 	}
@@ -209,9 +188,9 @@ func playbackTrackIndex(c *gin.Context, name string) (uint32, bool) {
 	return uint32(index), true
 }
 
-func playbackQuality(c *gin.Context, allowed map[string]struct{}) (string, bool) {
+func playbackQuality(c *gin.Context, valid func(string) bool) (string, bool) {
 	quality := c.Param("quality")
-	if _, ok := allowed[quality]; !ok {
+	if !valid(quality) {
 		mid.Fail(c, apperr.ErrPlaybackInvalidQuality)
 		return "", false
 	}

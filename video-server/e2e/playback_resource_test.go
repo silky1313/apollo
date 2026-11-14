@@ -103,7 +103,12 @@ func TestPlaybackResources(t *testing.T) {
 
 func startServer(t *testing.T, metadataDir string) string {
 	t.Helper()
-	cfgPath := writeConfig(t, metadataDir)
+	return startServerOn(t, metadataDir, e2ePort)
+}
+
+func startServerOn(t *testing.T, metadataDir string, port int) string {
+	t.Helper()
+	cfgPath := writeConfig(t, metadataDir, port)
 	ctx, cancel := context.WithCancel(context.Background())
 	errCh := make(chan error, 1)
 	go func() {
@@ -121,7 +126,7 @@ func startServer(t *testing.T, metadataDir string) string {
 		}
 	})
 
-	baseURL := "http://127.0.0.1:" + strconv.Itoa(e2ePort)
+	baseURL := "http://127.0.0.1:" + strconv.Itoa(port)
 	deadline := time.Now().Add(20 * time.Second)
 	for time.Now().Before(deadline) {
 		resp, err := http.Get(baseURL + "/api/auth/me")
@@ -135,7 +140,7 @@ func startServer(t *testing.T, metadataDir string) string {
 	return ""
 }
 
-func writeConfig(t *testing.T, metadataDir string) string {
+func writeConfig(t *testing.T, metadataDir string, port int) string {
 	t.Helper()
 	dsn := mysqlDSN(t)
 	locales := filepath.Join(moduleRoot(t), "locales")
@@ -161,7 +166,7 @@ auth:
 i18n:
   dir: %q
   default_lang: zh-CN
-`, e2ePort, metadataDir, dsn, locales)
+`, port, metadataDir, dsn, locales)
 	path := filepath.Join(t.TempDir(), "config.yaml")
 	if err := os.WriteFile(path, []byte(cfg), 0o600); err != nil {
 		t.Fatal(err)

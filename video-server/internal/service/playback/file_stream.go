@@ -1,0 +1,284 @@
+package playback
+
+import (
+	"context"
+	"fmt"
+	"math"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/silky1313/apollo/video-server/internal/dto"
+	"github.com/silky1313/apollo/video-server/pkg/cmap"
+	"github.com/sirupsen/logrus"
+)
+
+const (
+	transcodeVideoCodecPrefix = "avc1.6400"
+	transcodeVideoCodec       = transcodeVideoCodecPrefix + "28"
+	transcodeAudioCodec       = "mp4a.40.2"
+)
+
+// FileStream 是一个文件的播放状态，按 sha 缓存在 PlaybackService.streams 里。
+type FileStream struct {
+	ready  sync.WaitGroup
+	err    error
+	Info   *dto.MediaInfoResult
+	videos cmap.CMap[VideoKey, *VideoStream]
+	audios cmap.CMap[AudioKey, *AudioStream]
+}
+
+type VideoKey struct {
+	idx     uint32
+	quality videoQuality
+}
+
+type AudioKey struct {
+	idx     uint32
+	quality audioQuality
+}
+
+// VideoStream 和 AudioStream 是单条转码流。master 只准备好缓存，index 和分片再创建具体流。
+type VideoStream struct{}
+
+type AudioStream struct{}
+
+func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, relPath string) *FileStream {
+	stream := &FileStream{
+		videos: cmap.New[VideoKey, *VideoStream](),
+		audios: cmap.New[AudioKey, *AudioStream](),
+	}
+	stream.ready.Add(1)
+	go func() {
+		defer stream.ready.Done()
+		ctx = context.WithoutCancel(ctx)
+		defer func() {
+			if recovered := recover(); recovered != nil {
+				logrus.WithContext(ctx).WithField("path", relPath).
+					Errorf("recovered from panic while retrieving metadata: %v", recovered)
+				if stream.err == nil {
+					stream.err = fmt.Errorf("panic while retrieving metadata: %v", recovered)
+				}
+			}
+		}()
+		info, err := s.GetMediaInfo(ctx, dto.GetMediaInfoParams{
+			VideoCollection: collectionName,
+			Path:            relPath,
+		})
+		stream.Info = info
+		if err != nil {
+			stream.err = err
+		}
+	}()
+	return stream
+}
+
+func (fs *FileStream) GetMaster(query string) string {
+	var master strings.Builder
+	master.WriteString("#EXTM3U\n#EXT-X-VERSION:7\n")
+
+	if fs.Info == nil {
+		return master.String()
+	}
+	defVideo := defaultVideo(fs.Info.Videos)
+	defAudio := defaultAudio(fs.Info.Audios)
+
+	if defAudio != nil {
+		fs.writeAudioMedia(&master, defVideo, defAudio, query)
+	}
+	if defVideo != nil {
+		fs.writeVideoVariants(&master, defVideo, defAudio, query)
+	}
+	return master.String()
+}
+
+func (fs *FileStream) writeAudioMedia(master *strings.Builder, defVideo *dto.MediaVideoResult, defAudio *dto.MediaAudioResult, query string) {
+	var qualities []audioQuality
+	for _, quality := range audioQualities {
+		if quality.bitrate() <= sourceAudioQuality(*defAudio).bitrate() &&
+			(defVideo == nil || quality.bitrate() <= matchAudioQuality(sourceVideoQuality(*defVideo), sourceAudioQuality(*defAudio)).bitrate()) {
+			qualities = append(qualities, quality)
+		}
+	}
+	qualities = append(qualities, audioOriginal)
+
+	for _, audio := range fs.Info.Audios {
+		for _, quality := range slices.Backward(qualities) {
+			master.WriteString("#EXT-X-MEDIA:TYPE=AUDIO,")
+			fmt.Fprintf(master, "GROUP-ID=\"a-%s\",", quality)
+			if audio.Language != nil {
+				fmt.Fprintf(master, "LANGUAGE=\"%s\",", *audio.Language)
+			}
+			fmt.Fprintf(master, "NAME=\"%s\",", mediaName(audio.Title, audio.Language, "Audio", audio.Index))
+			if audio == *defAudio {
+				master.WriteString("DEFAULT=YES,")
+			}
+			if quality == audioOriginal {
+				fmt.Fprintf(master, "CHANNELS=\"%d\",", audio.Channels)
+			} else {
+				master.WriteString("CHANNELS=\"2\",")
+			}
+			fmt.Fprintf(master, "URI=\"audio/%d/%s/index.m3u8?%s\"\n", audio.Index, quality, query)
+		}
+		master.WriteByte('\n')
+	}
+	master.WriteByte('\n')
+}
+
+func (fs *FileStream) writeVideoVariants(master *strings.Builder, defVideo *dto.MediaVideoResult, defAudio *dto.MediaAudioResult, query string) {
+	var qualities []videoQuality
+	for _, quality := range videoQualities {
+		if quality.height() < defVideo.Height {
+			qualities = append(qualities, quality)
+		}
+	}
+	// transcode 是同分辨率重编码。转码器固定输出 H.264 High（avc1.640028），
+	// avc1.6400 是 High profile，末两位是 level。源片已经是这个 profile 时不再加这档；
+	// 源片是其它编码或没有 mimeCodec 时才加。更低分辨率的档位总会转码，original 始终保留。
+	if defVideo.MIMECodec == nil || !strings.HasPrefix(*defVideo.MIMECodec, transcodeVideoCodecPrefix) {
+		qualities = append(qualities, videoTranscode)
+	}
+	qualities = append(qualities, videoOriginal)
+
+	if len(fs.Info.Videos) > 1 {
+		for _, video := range fs.Info.Videos {
+			for _, quality := range slices.Backward(qualities) {
+				master.WriteString("#EXT-X-MEDIA:TYPE=VIDEO,")
+				fmt.Fprintf(master, "GROUP-ID=\"%s\",", quality)
+				if video.Language != nil {
+					fmt.Fprintf(master, "LANGUAGE=\"%s\",", *video.Language)
+				}
+				fmt.Fprintf(master, "NAME=\"%s\",", mediaName(video.Title, video.Language, "Video", video.Index))
+				if video.Index == defVideo.Index {
+					master.WriteString("DEFAULT=YES\n")
+				} else {
+					fmt.Fprintf(master, "URI=\"%d/%s/index.m3u8?%s\"\n", video.Index, quality, query)
+				}
+			}
+			master.WriteByte('\n')
+		}
+		master.WriteByte('\n')
+	}
+
+	aspectRatio := float32(defVideo.Width) / float32(defVideo.Height)
+	mapped := sourceVideoQuality(*defVideo)
+	for _, quality := range slices.Backward(qualities) {
+		if quality == videoOriginal || quality == videoTranscode {
+			audioGroups := []audioQuality{audioOriginal}
+			if defAudio != nil && (defAudio.MIMECodec == nil || *defAudio.MIMECodec != transcodeAudioCodec) {
+				audioGroups = append(audioGroups, matchAudioQuality(mapped, sourceAudioQuality(*defAudio)))
+			}
+			for _, audioGroup := range audioGroups {
+				writeStreamInf(master, streamVariant{
+					averageBandwidth: uint32(math.Min(float64(defVideo.Bitrate)*0.8, float64(mapped.averageBitrate()))),
+					bandwidth:        uint32(math.Min(float64(defVideo.Bitrate), float64(mapped.maxBitrate()))),
+					width:            defVideo.Width,
+					height:           defVideo.Height,
+					codecs:           sourceVariantCodecs(quality, defVideo, defAudio, audioGroup),
+					audioGroup:       audioGroup,
+					hasAudio:         defAudio != nil,
+					videoIndex:       defVideo.Index,
+					quality:          quality,
+					query:            query,
+				})
+			}
+			continue
+		}
+		variant := streamVariant{
+			averageBandwidth: quality.averageBitrate(),
+			bandwidth:        quality.maxBitrate(),
+			width:            uint32(aspectRatio*float32(quality.height()) + 0.5),
+			height:           quality.height(),
+			codecs:           []string{transcodeVideoCodec, transcodeAudioCodec},
+			videoIndex:       defVideo.Index,
+			quality:          quality,
+			query:            query,
+		}
+		if defAudio != nil {
+			variant.hasAudio = true
+			variant.audioGroup = matchAudioQuality(quality, sourceAudioQuality(*defAudio))
+		}
+		writeStreamInf(master, variant)
+	}
+}
+
+type streamVariant struct {
+	averageBandwidth uint32
+	bandwidth        uint32
+	width            uint32
+	height           uint32
+	codecs           []string
+	audioGroup       audioQuality
+	hasAudio         bool
+	videoIndex       uint32
+	quality          videoQuality
+	query            string
+}
+
+func writeStreamInf(master *strings.Builder, variant streamVariant) {
+	master.WriteString("#EXT-X-STREAM-INF:")
+	fmt.Fprintf(master, "AVERAGE-BANDWIDTH=%d,", variant.averageBandwidth)
+	fmt.Fprintf(master, "BANDWIDTH=%d,", variant.bandwidth)
+	fmt.Fprintf(master, "RESOLUTION=%dx%d,", variant.width, variant.height)
+	if len(variant.codecs) > 0 {
+		fmt.Fprintf(master, "CODECS=\"%s\",", strings.Join(variant.codecs, ","))
+	}
+	if variant.hasAudio {
+		fmt.Fprintf(master, "AUDIO=\"a-%s\",", variant.audioGroup)
+	}
+	master.WriteString("CLOSED-CAPTIONS=NONE\n")
+	fmt.Fprintf(master, "%d/%s/index.m3u8?%s\n", variant.videoIndex, variant.quality, variant.query)
+}
+
+func sourceVariantCodecs(quality videoQuality, video *dto.MediaVideoResult, audio *dto.MediaAudioResult, audioGroup audioQuality) []string {
+	var codecs []string
+	if quality == videoOriginal {
+		if video.MIMECodec != nil {
+			codecs = append(codecs, *video.MIMECodec)
+		}
+	} else {
+		codecs = append(codecs, transcodeVideoCodec)
+	}
+	if audioGroup == audioOriginal {
+		if audio != nil && audio.MIMECodec != nil {
+			codecs = append(codecs, *audio.MIMECodec)
+		}
+	} else {
+		codecs = append(codecs, transcodeAudioCodec)
+	}
+	return codecs
+}
+
+func defaultVideo(videos []dto.MediaVideoResult) *dto.MediaVideoResult {
+	for i := range videos {
+		if videos[i].IsDefault {
+			return &videos[i]
+		}
+	}
+	if len(videos) == 0 {
+		return nil
+	}
+	return &videos[0]
+}
+
+func defaultAudio(audios []dto.MediaAudioResult) *dto.MediaAudioResult {
+	for i := range audios {
+		if audios[i].IsDefault {
+			return &audios[i]
+		}
+	}
+	if len(audios) == 0 {
+		return nil
+	}
+	return &audios[0]
+}
+
+func mediaName(title, language *string, kind string, index uint32) string {
+	if title != nil {
+		return *title
+	}
+	if language != nil {
+		return *language
+	}
+	return fmt.Sprintf("%s %d", kind, index)
+}

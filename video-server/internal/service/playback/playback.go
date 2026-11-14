@@ -15,6 +15,7 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/internal/store"
+	"github.com/silky1313/apollo/video-server/pkg/cmap"
 	"github.com/sirupsen/logrus"
 )
 
@@ -28,6 +29,8 @@ type PlaybackService struct {
 	videoCollections *dao.VideoCollectionRepository
 	mediaInfos       *dao.MediaInfoRepository
 	videoMetadata    *videoMetadata
+	// streams 按 sha 缓存正在播放的文件。sha 变化后是另一条缓存。
+	streams cmap.CMap[string, *FileStream]
 }
 
 func NewPlaybackService(
@@ -39,6 +42,7 @@ func NewPlaybackService(
 		videoCollections: videoCollections,
 		mediaInfos:       mediaInfos,
 		videoMetadata:    newVideoMetadata(metadataStore),
+		streams:          cmap.New[string, *FileStream](),
 	}
 }
 
