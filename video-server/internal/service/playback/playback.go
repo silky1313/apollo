@@ -367,6 +367,7 @@ func mediaInfoResultFromDAO(
 			Channels:  item.Channels,
 			Bitrate:   uint32(item.Bitrate),
 			IsDefault: item.IsDefault,
+			Keyframes: storedKeyframe(item.Keyframes, item.Index),
 		})
 	}
 	for _, item := range aggregate.Subtitles {

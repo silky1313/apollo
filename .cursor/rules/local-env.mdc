@@ -10,4 +10,4 @@ alwaysApply: true
 - 本机已有 MySQL 时直接连 `127.0.0.1`。账号口令只从 `.env.local` 读取，不写进仓库、日志或测试输出。
 - 媒体目录和 playback metadata 目录用临时目录。
 - video-server 用当前代码临时启动，端口避开已经占用的端口。测完停掉进程。
-- 字幕和附件的端到端测试放在 `video-server/e2e`，用 `go test -tags e2e ./video-server/e2e` 跑。测试自己拉起服务。
+- 字幕、附件和 HLS 播放列表的端到端测试放在 `video-server/e2e`，用 `go test -tags e2e ./video-server/e2e` 跑。测试自己拉起服务。依赖本机片库的用例在目录不存在时跳过。

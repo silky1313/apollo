@@ -1,17 +1,30 @@
 ---
-description: 对照 Kyoo 实现 Apollo 播放时的职责映射和调用边界。涉及 Kyoo、PlaybackService、FileStream、HLS 或转码时使用。
+description: 对照 Kyoo 实现 Apollo 播放时的职责映射、文件落点和调用边界。涉及 Kyoo、PlaybackService、FileStream、HLS 或转码时使用。
 alwaysApply: false
 ---
 
 # Kyoo 播放对照
 
-对照 Kyoo 实现 `video-server` 播放时，沿用 Kyoo 的控制流，按 Apollo 已有分层落代码。Kyoo 只读，改动只落在 `apollo/`。
+对照 Kyoo 实现 `video-server` 播放时，控制流、方法落点和筛选条件与 Kyoo 一致。类型、目录和框架按 Apollo 重写。
 
-- Kyoo 的 `Transcoder` 对应 `PlaybackService`。handler 调用这个 service。缺少的能力补进该 service，不另建同名类型。
-- Kyoo 的 `metadataService.GetMetadata` 对应 `PlaybackService.GetMediaInfo`。会更新 extract、keyframe 版本的读取走这个对外方法。
-- `FileStream` 按 sha 缓存在 `PlaybackService` 上，视频流和音频流挂在它上面。`CMap` 放在 `video-server/pkg/cmap`。
-- 对外方法先解析 collection 和 source，再取缓存。`getFileStream` 只做 `GetOrCreate`、等待、失败时 `Remove`。
-- 按 sha 共享的加载使用 `context.WithoutCancel`。发起加载的请求被取消时，这次加载继续完成。
-- 控制流、筛选条件和默认轨判断与 Kyoo 一致。类型、目录和框架按 Apollo 重写。注释写造成该行为的直接原因。
+## 对应关系
+
+- Kyoo 的 `Transcoder` 对应 `PlaybackService`。handler 只调这个 service。
+- `metadataService.GetMetadata` 对应 `GetMediaInfo`。会改 extract、keyframe 版本的读取走这个方法。
+- `FileStream` 按 sha 挂在 `PlaybackService.streams`。视频流、音频流用 `video-server/pkg/cmap` 挂在 `FileStream` 上。
+- 关键帧指针在 `MediaInfoResult.Videos` / `Audios` 上，由嵌入的 `sync.Mutex` 保护。
+- `SourcePath`、`Keyframes` 和这把锁标 `json:"-"`。`Keyframe`、`KeyframeInfo` 按 Kyoo 放在 dto，不套 DTO 后缀，不存 err。
+- 入库列是 JSON 数组文本，DAO 用 `[]byte` 承接 `[]float64`。空或 null 表示还没提取。视频轨和音轨的 index 各自编号。
+
+## 落点
+
+- `GetVideoIndex`、`getVideoStream` 在 `file_stream.go`。`getVideoStream` 只做 GetOrCreate、`NewVideoStream`、`ready.Wait()`。
+- `VideoStream` 和 `NewVideoStream` 在 `video_stream.go`。`VideoStream` 嵌入 `Stream`，再加 video 和 quality。轨道是否存在、创建流放在 `NewVideoStream`。
+- `Stream`、`StreamHandle`、`NewStream`、`GetIndex`、`Segment`、`Head`、`Flags` 在 `stream.go`。分片转码还没实现时，这些字段照样保留。
+- `getKeyframes`、`getVideoKeyframes`、`getAudioKeyframes` 在 `keyframe.go`。签名与 Kyoo 相同。提取出错且还没放行时，由调用方 `Ready.Done()`。音轨按每 4 秒取 1 秒的包时间。
+
+视频 index 走 `GetVideoIndex` → `getFileStream` → `FileStream.GetVideoIndex` → `getVideoStream` → `NewVideoStream` → `getKeyframes` + `NewStream` → `Stream.GetIndex`。音频 index 把其中的 Video 换成 Audio。`getFileStream` 只做 GetOrCreate、等待、失败时 Remove。`newFileStream` 只调 `GetMediaInfo`。
+
+按 sha 共享的加载把 ctx 传入 goroutine 后立刻 `context.WithoutCancel`，这次加载不受请求取消影响。`getKeyframes` 在 runlock 赢下之后再加锁看指针，已经有人写入就返回那个指针。
 
 播放阶梯、codec 和 m3u8 字段以当前代码与测试为准。

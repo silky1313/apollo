@@ -34,8 +34,17 @@ func (s *PlaybackService) GetVideoIndex(ctx context.Context, params dto.GetVideo
 	return stream.GetVideoIndex(ctx, params.Video, videoQuality(params.Quality), playbackStreamQuery(params.GetPlaybackBaseParams))
 }
 
-func (s *PlaybackService) GetAudioIndex(context.Context, dto.GetAudioIndexParams) (string, error) {
-	return "", errors.New("not implemented")
+func (s *PlaybackService) GetAudioIndex(ctx context.Context, params dto.GetAudioIndexParams) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	_, source, err := s.getCollectionAndVideoSource(ctx, params.VideoCollection, params.Path)
+	if err != nil {
+		return "", err
+	}
+	stream, err := s.getFileStream(ctx, params.VideoCollection, source.RelativePath, source.SHA)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetAudioIndex(ctx, params.Audio, audioQuality(params.Quality), playbackStreamQuery(params.GetPlaybackBaseParams))
 }
 
 func (s *PlaybackService) GetVideoSegment(context.Context, dto.GetVideoSegmentParams) (*dto.OpenedPlaybackSegmentResult, error) {

@@ -40,9 +40,6 @@ type AudioKey struct {
 	quality audioQuality
 }
 
-// AudioStream 是单条音频转码流。master 只准备好缓存，index 和分片再创建具体流。
-type AudioStream struct{}
-
 func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, relPath string) *FileStream {
 	stream := &FileStream{
 		service: s,
@@ -101,6 +98,38 @@ func (fs *FileStream) getVideoStream(ctx context.Context, idx uint32, quality vi
 func (fs *FileStream) GetVideoIndex(ctx context.Context, idx uint32, quality videoQuality, query string) (string, error) {
 	ctx = context.WithoutCancel(ctx)
 	stream, err := fs.getVideoStream(ctx, idx, quality)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetIndex(ctx, query)
+}
+
+func (fs *FileStream) getAudioStream(ctx context.Context, idx uint32, quality audioQuality) (*AudioStream, error) {
+	ctx = context.WithoutCancel(ctx)
+	var createErr error
+	key := AudioKey{idx: idx, quality: quality}
+	stream, _ := fs.audios.GetOrCreate(key, func() *AudioStream {
+		ret, err := fs.service.NewAudioStream(ctx, fs, idx, quality)
+		if err != nil {
+			createErr = err
+			return nil
+		}
+		return ret
+	})
+	if stream == nil {
+		fs.audios.Remove(key)
+		if createErr == nil {
+			createErr = fmt.Errorf("could not create audio stream %d/%s", idx, quality)
+		}
+		return nil, createErr
+	}
+	stream.ready.Wait()
+	return stream, nil
+}
+
+func (fs *FileStream) GetAudioIndex(ctx context.Context, idx uint32, quality audioQuality, query string) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	stream, err := fs.getAudioStream(ctx, idx, quality)
 	if err != nil {
 		return "", err
 	}

@@ -109,7 +109,7 @@ func (s *PlaybackService) getKeyframes(ctx context.Context, fs *FileStream, isVi
 		if isVideo {
 			err = getVideoKeyframes(ctx, fs.Info.SourcePath, idx, kf)
 		} else {
-			err = fmt.Errorf("audio keyframes are not implemented")
+			err = getAudioKeyframes(ctx, fs.Info, idx, kf)
 		}
 		if err != nil {
 			kf.Info.Ready.Done()
@@ -125,7 +125,12 @@ func (s *PlaybackService) getKeyframes(ctx context.Context, fs *FileStream, isVi
 		kf.Info.Mutex.RLock()
 		times := append([]float64(nil), kf.Keyframes...)
 		kf.Info.Mutex.RUnlock()
-		if err := s.persistVideoKeyframes(ctx, fs.Info.SHA, idx, times); err != nil {
+		if isVideo {
+			err = s.persistVideoKeyframes(ctx, fs.Info.SHA, idx, times)
+		} else {
+			err = s.persistAudioKeyframes(ctx, fs.Info.SHA, idx, times)
+		}
+		if err != nil {
 			logrus.WithContext(ctx).WithError(err).WithFields(logrus.Fields{
 				"sha":     fs.Info.SHA,
 				"isVideo": isVideo,
@@ -145,6 +150,20 @@ func (s *PlaybackService) persistVideoKeyframes(ctx context.Context, sha string,
 		return err
 	}
 	if err := s.mediaInfos.UpdateVideoKeyframesBySHA(ctx, sha, int(index), payload); err != nil {
+		return err
+	}
+	return s.mediaInfos.UpdateKeyframeVersionBySHA(ctx, sha, keyframesVersion)
+}
+
+func (s *PlaybackService) persistAudioKeyframes(ctx context.Context, sha string, index uint32, times []float64) error {
+	if s.mediaInfos == nil {
+		return fmt.Errorf("media info repository is unavailable")
+	}
+	payload, err := encodeKeyframes(times)
+	if err != nil {
+		return err
+	}
+	if err := s.mediaInfos.UpdateAudioKeyframesBySHA(ctx, sha, int(index), payload); err != nil {
 		return err
 	}
 	return s.mediaInfos.UpdateKeyframeVersionBySHA(ctx, sha, keyframesVersion)
@@ -221,6 +240,82 @@ func getVideoKeyframes(ctx context.Context, sourcePath string, index uint32, kf 
 		kf.Info.Ready.Done()
 	}
 	return nil
+}
+
+// getAudioKeyframes 读取音轨的包时间并写入 kf。
+// 每 4 秒取 1 秒的包，分片边界落在真实包时间上。
+// 全部读完或出错时返回。第一批达到 5 秒且至少 3 个时间点时放行，之后每 100 个追加，满 500 后每 500 个追加。
+// 返回错误时还没放行，由调用方 Done。
+func getAudioKeyframes(ctx context.Context, info *dto.MediaInfoResult, index uint32, kf *dto.Keyframe) error {
+	cmd := exec.CommandContext(ctx, "ffprobe",
+		"-loglevel", "error",
+		"-select_streams", fmt.Sprintf("a:%d", index),
+		"-show_entries", "packet=pts_time",
+		"-fflags", "+genpts",
+		"-read_intervals", audioReadIntervals(info.Duration),
+		"-of", "csv=print_section=0",
+		info.SourcePath,
+	)
+	stdout, err := cmd.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	var stderr bytes.Buffer
+	cmd.Stderr = &stderr
+	if err := cmd.Start(); err != nil {
+		return err
+	}
+	go cmd.Wait()
+
+	scanner := bufio.NewScanner(stdout)
+	ret := make([]float64, 0, 200)
+	limit := 100
+	done := 0
+	notified := false
+
+	for scanner.Scan() {
+		pts := strings.TrimSuffix(scanner.Text(), ",")
+		if pts == "" || pts == "N/A" {
+			continue
+		}
+		fpts, err := strconv.ParseFloat(pts, 64)
+		if err != nil {
+			return fmt.Errorf("invalid audio packet time %q: %w", pts, err)
+		}
+
+		ret = append(ret, fpts)
+		shouldNotify := !notified && fpts >= minKeyframeTime && len(ret) >= minKeyframeCount
+		if len(ret) == limit || shouldNotify {
+			kf.Add(ret)
+			if done == 0 {
+				kf.Info.Ready.Done()
+			} else if done >= 500 {
+				limit = 500
+			}
+			done += limit
+			ret = ret[:0]
+			notified = true
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+	kf.Add(ret)
+	kf.IsDone = true
+	if done == 0 {
+		kf.Info.Ready.Done()
+	}
+	return nil
+}
+
+// audioReadIntervals 生成 ffprobe 的取样区间：0%+#1,4%+#1,...，每 4 秒读 1 秒。
+func audioReadIntervals(duration float64) string {
+	count := int(duration/4) + 1
+	parts := make([]string, count)
+	for i := range parts {
+		parts[i] = fmt.Sprintf("%d%%+#1", i*4)
+	}
+	return strings.Join(parts, ",")
 }
 
 // encodeKeyframes 把内存中的 []float64 编成 JSON 文本再写入 JSON 列。模型用 []byte 承接这段文本。
