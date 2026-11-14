@@ -3,6 +3,7 @@ package dto
 import (
 	"io"
 	"os"
+	"sync"
 )
 
 type GetMediaInfoQuery struct {
@@ -31,6 +32,8 @@ type MediaVideoResult struct {
 	Height    uint32  `json:"height"`
 	Bitrate   uint32  `json:"bitrate"`
 	IsDefault bool    `json:"isDefault"`
+	// Keyframes 是这条视频轨的运行时关键帧，不进入接口响应。
+	Keyframes *Keyframe `json:"-"`
 }
 
 type MediaAudioResult struct {
@@ -42,6 +45,8 @@ type MediaAudioResult struct {
 	Channels  int     `json:"channels"`
 	Bitrate   uint32  `json:"bitrate"`
 	IsDefault bool    `json:"isDefault"`
+	// Keyframes 是这条音轨的运行时关键帧，不进入接口响应。
+	Keyframes *Keyframe `json:"-"`
 }
 
 type MediaSubtitleResult struct {
@@ -90,6 +95,9 @@ type MediaInfoResult struct {
 	Subtitles  []MediaSubtitleResult `json:"subtitles"`
 	Fonts      []string              `json:"fonts"`
 	Chapters   []MediaChapterResult  `json:"chapters"`
+	// SourcePath 是关键帧分析用的绝对路径，不进入接口响应。
+	SourcePath string `json:"-"`
+	sync.Mutex `json:"-"`
 }
 
 type GetPlaybackSubtitleQuery struct {

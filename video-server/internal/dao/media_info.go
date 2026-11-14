@@ -39,9 +39,10 @@ type MediaVideo struct {
 	Height      int
 	Bitrate     int
 	IsDefault   bool
-	Keyframes   []byte
-	CreatedAt   time.Time `gorm:"<-:false"`
-	UpdatedAt   time.Time `gorm:"<-:false"`
+	// Keyframes 是 JSON 数组文本，内容是关键帧时间 []float64。空或 null 表示尚未提取。
+	Keyframes []byte
+	CreatedAt time.Time `gorm:"<-:false"`
+	UpdatedAt time.Time `gorm:"<-:false"`
 }
 
 func (MediaVideo) TableName() string { return "media_videos" }
@@ -56,9 +57,10 @@ type MediaAudio struct {
 	Channels    int
 	Bitrate     int
 	IsDefault   bool
-	Keyframes   []byte
-	CreatedAt   time.Time `gorm:"<-:false"`
-	UpdatedAt   time.Time `gorm:"<-:false"`
+	// Keyframes 是 JSON 数组文本，内容是关键帧时间 []float64。空或 null 表示尚未提取。
+	Keyframes []byte
+	CreatedAt time.Time `gorm:"<-:false"`
+	UpdatedAt time.Time `gorm:"<-:false"`
 }
 
 func (MediaAudio) TableName() string { return "media_audios" }

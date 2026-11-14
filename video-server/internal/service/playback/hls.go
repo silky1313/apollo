@@ -21,8 +21,17 @@ func (s *PlaybackService) GetMaster(ctx context.Context, params dto.GetMasterPar
 	return stream.GetMaster(playbackStreamQuery(params.GetPlaybackBaseParams)), nil
 }
 
-func (s *PlaybackService) GetVideoIndex(context.Context, dto.GetVideoIndexParams) (string, error) {
-	return "", errors.New("not implemented")
+func (s *PlaybackService) GetVideoIndex(ctx context.Context, params dto.GetVideoIndexParams) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	_, source, err := s.getCollectionAndVideoSource(ctx, params.VideoCollection, params.Path)
+	if err != nil {
+		return "", err
+	}
+	stream, err := s.getFileStream(ctx, params.VideoCollection, source.RelativePath, source.SHA)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetVideoIndex(ctx, params.Video, videoQuality(params.Quality), playbackStreamQuery(params.GetPlaybackBaseParams))
 }
 
 func (s *PlaybackService) GetAudioIndex(context.Context, dto.GetAudioIndexParams) (string, error) {

@@ -16,6 +16,7 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/internal/store"
 	"github.com/silky1313/apollo/video-server/pkg/cmap"
+	"github.com/silky1313/apollo/video-server/pkg/runlock"
 	"github.com/sirupsen/logrus"
 )
 
@@ -31,6 +32,8 @@ type PlaybackService struct {
 	videoMetadata    *videoMetadata
 	// streams 按 sha 缓存正在播放的文件。sha 变化后是另一条缓存。
 	streams cmap.CMap[string, *FileStream]
+	// keyframeLock 保证同一个 sha 的同一条视频轨或音轨只有一次提取。
+	keyframeLock runlock.RunLock[keyframeKey, *dto.Keyframe]
 }
 
 func NewPlaybackService(
@@ -43,6 +46,7 @@ func NewPlaybackService(
 		mediaInfos:       mediaInfos,
 		videoMetadata:    newVideoMetadata(metadataStore),
 		streams:          cmap.New[string, *FileStream](),
+		keyframeLock:     runlock.NewRunLock[keyframeKey, *dto.Keyframe](),
 	}
 }
 
@@ -103,6 +107,7 @@ func (s *PlaybackService) GetMediaInfo(
 	if err != nil {
 		return nil, err
 	}
+	result.SourcePath = videoSource.Path
 
 	// 4.获取外挂字幕
 	externalSubtitles, err := searchExternalSubtitles(videoSource.Path)
@@ -349,6 +354,7 @@ func mediaInfoResultFromDAO(
 			Height:    uint32(item.Height),
 			Bitrate:   uint32(item.Bitrate),
 			IsDefault: item.IsDefault,
+			Keyframes: storedKeyframe(item.Keyframes, item.Index),
 		})
 	}
 	for _, item := range aggregate.Audios {

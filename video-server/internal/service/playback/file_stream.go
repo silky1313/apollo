@@ -20,12 +20,14 @@ const (
 )
 
 // FileStream 是一个文件的播放状态，按 sha 缓存在 PlaybackService.streams 里。
+// 关键帧挂在 Info 的音视频轨上，各画质共用。
 type FileStream struct {
-	ready  sync.WaitGroup
-	err    error
-	Info   *dto.MediaInfoResult
-	videos cmap.CMap[VideoKey, *VideoStream]
-	audios cmap.CMap[AudioKey, *AudioStream]
+	service *PlaybackService
+	ready   sync.WaitGroup
+	err     error
+	Info    *dto.MediaInfoResult
+	videos  cmap.CMap[VideoKey, *VideoStream]
+	audios  cmap.CMap[AudioKey, *AudioStream]
 }
 
 type VideoKey struct {
@@ -38,15 +40,14 @@ type AudioKey struct {
 	quality audioQuality
 }
 
-// VideoStream 和 AudioStream 是单条转码流。master 只准备好缓存，index 和分片再创建具体流。
-type VideoStream struct{}
-
+// AudioStream 是单条音频转码流。master 只准备好缓存，index 和分片再创建具体流。
 type AudioStream struct{}
 
 func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, relPath string) *FileStream {
 	stream := &FileStream{
-		videos: cmap.New[VideoKey, *VideoStream](),
-		audios: cmap.New[AudioKey, *AudioStream](),
+		service: s,
+		videos:  cmap.New[VideoKey, *VideoStream](),
+		audios:  cmap.New[AudioKey, *AudioStream](),
 	}
 	stream.ready.Add(1)
 	go func() {
@@ -68,9 +69,42 @@ func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, rel
 		stream.Info = info
 		if err != nil {
 			stream.err = err
+			return
 		}
 	}()
 	return stream
+}
+
+func (fs *FileStream) getVideoStream(ctx context.Context, idx uint32, quality videoQuality) (*VideoStream, error) {
+	ctx = context.WithoutCancel(ctx)
+	var createErr error
+	key := VideoKey{idx: idx, quality: quality}
+	stream, _ := fs.videos.GetOrCreate(key, func() *VideoStream {
+		ret, err := fs.service.NewVideoStream(ctx, fs, idx, quality)
+		if err != nil {
+			createErr = err
+			return nil
+		}
+		return ret
+	})
+	if stream == nil {
+		fs.videos.Remove(key)
+		if createErr == nil {
+			createErr = fmt.Errorf("could not create video stream %d/%s", idx, quality)
+		}
+		return nil, createErr
+	}
+	stream.ready.Wait()
+	return stream, nil
+}
+
+func (fs *FileStream) GetVideoIndex(ctx context.Context, idx uint32, quality videoQuality, query string) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	stream, err := fs.getVideoStream(ctx, idx, quality)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetIndex(ctx, query)
 }
 
 func (fs *FileStream) GetMaster(query string) string {

@@ -1,0 +1,17 @@
+---
+description: 对照 Kyoo 实现 Apollo 播放时的职责映射和调用边界。涉及 Kyoo、PlaybackService、FileStream、HLS 或转码时使用。
+alwaysApply: false
+---
+
+# Kyoo 播放对照
+
+对照 Kyoo 实现 `video-server` 播放时，沿用 Kyoo 的控制流，按 Apollo 已有分层落代码。Kyoo 只读，改动只落在 `apollo/`。
+
+- Kyoo 的 `Transcoder` 对应 `PlaybackService`。handler 调用这个 service。缺少的能力补进该 service，不另建同名类型。
+- Kyoo 的 `metadataService.GetMetadata` 对应 `PlaybackService.GetMediaInfo`。会更新 extract、keyframe 版本的读取走这个对外方法。
+- `FileStream` 按 sha 缓存在 `PlaybackService` 上，视频流和音频流挂在它上面。`CMap` 放在 `video-server/pkg/cmap`。
+- 对外方法先解析 collection 和 source，再取缓存。`getFileStream` 只做 `GetOrCreate`、等待、失败时 `Remove`。
+- 按 sha 共享的加载使用 `context.WithoutCancel`。发起加载的请求被取消时，这次加载继续完成。
+- 控制流、筛选条件和默认轨判断与 Kyoo 一致。类型、目录和框架按 Apollo 重写。注释写造成该行为的直接原因。
+
+播放阶梯、codec 和 m3u8 字段以当前代码与测试为准。
