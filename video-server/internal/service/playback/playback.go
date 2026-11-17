@@ -32,6 +32,8 @@ type PlaybackService struct {
 	videoMetadata    *videoMetadata
 	// streams 按 sha 缓存正在播放的文件。sha 变化后是另一条缓存。
 	streams cmap.CMap[string, *FileStream]
+	// transcodeDir 是分片缓存根目录。每个文件再用 sha 隔开。
+	transcodeDir string
 	// keyframeLock 保证同一个 sha 的同一条视频轨或音轨只有一次提取。
 	keyframeLock runlock.RunLock[keyframeKey, *dto.Keyframe]
 }
@@ -40,6 +42,7 @@ func NewPlaybackService(
 	videoCollections *dao.VideoCollectionRepository,
 	mediaInfos *dao.MediaInfoRepository,
 	metadataStore store.StorageBackend,
+	transcodeDir string,
 ) *PlaybackService {
 	return &PlaybackService{
 		videoCollections: videoCollections,
@@ -47,6 +50,7 @@ func NewPlaybackService(
 		videoMetadata:    newVideoMetadata(metadataStore),
 		streams:          cmap.New[string, *FileStream](),
 		keyframeLock:     runlock.NewRunLock[keyframeKey, *dto.Keyframe](),
+		transcodeDir:     transcodeDir,
 	}
 }
 

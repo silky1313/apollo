@@ -22,6 +22,7 @@ func newHandler(cfg *config.Config, metadataStore store.StorageBackend) *handler
 		videoCollectionRepo,
 		dao.GetMediaInfoRepository(),
 		metadataStore,
+		cfg.Playback.Storage.TranscodeDir,
 	)
 	return handler.New(cfg, users, videoViewHistory, videos, videoCollections, playbackService)
 }

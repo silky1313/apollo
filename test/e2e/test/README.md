@@ -5,7 +5,7 @@
 ## 运行
 
 ```bash
-make e2e-dev
+make e2e
 ```
 
 执行顺序：

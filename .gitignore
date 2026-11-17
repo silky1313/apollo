@@ -11,6 +11,7 @@ agent-server/node_modules/
 agent-server/packages/*/dist/
 library/node/packages/*/dist/
 out/
+test/e2e/scratch/
 
 # IDE
 .idea/

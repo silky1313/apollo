@@ -18,19 +18,17 @@ import (
 )
 
 func TestPlaybackAudioIndexLibrary(t *testing.T) {
-	if _, err := os.Stat(movieLibrary); err != nil {
-		t.Skip("movie library is not mounted")
-	}
+	library := libraryRoot(t)
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		t.Skip("ffprobe not found")
 	}
 
-	baseURL := startServerOn(t, t.TempDir(), 18087)
+	baseURL := playbackBaseURL(t)
 	client := newClient(t)
 	client.Timeout = 90 * time.Second
 	register(t, client, baseURL)
 	collection := "音轨" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	createCollection(t, client, baseURL, collection, movieLibrary)
+	createCollection(t, client, baseURL, collection, library)
 
 	movies := []struct {
 		name  string
@@ -58,7 +56,7 @@ func TestPlaybackAudioIndexLibrary(t *testing.T) {
 	var primary string
 	for _, movie := range movies {
 		t.Run(movie.name, func(t *testing.T) {
-			if _, err := os.Stat(filepath.Join(movieLibrary, movie.path)); err != nil {
+			if _, err := os.Stat(filepath.Join(library, movie.path)); err != nil {
 				t.Fatal(err)
 			}
 			first, final := waitForAudioIndex(t, client, baseURL, collection, movie.path, movie.audio, "original")
@@ -78,7 +76,7 @@ func TestPlaybackAudioIndexLibrary(t *testing.T) {
 					t.Fatalf("partial segments = %d final = %d\n%s", partial, segments, first)
 				}
 			}
-			times := probeAudioPacketTimes(t, filepath.Join(movieLibrary, movie.path), audioIndex, duration)
+			times := probeAudioPacketTimes(t, filepath.Join(library, movie.path), audioIndex, duration)
 			want := completedPlaylist(times, duration, query)
 			if final != want {
 				t.Fatalf("playlist segments = %d probe packets = %d", segments, len(times))
@@ -236,8 +234,10 @@ func waitStoredAudioKeyframes(t *testing.T, collection, relPath string, index in
 			FROM media_audios a
 			JOIN media_info i ON i.id = a.media_info_id
 			JOIN video_collections c ON c.id = i.video_collection_id
-			WHERE c.name = ? AND i.path = ? AND a.idx = ?`,
-			collection, relPath, index,
+			WHERE i.path = ? AND a.idx = ? AND a.keyframes IS NOT NULL
+			ORDER BY c.name = ? DESC
+			LIMIT 1`,
+			relPath, index, collection,
 		).Scan(&raw)
 		if err == nil && len(raw) > 0 && string(raw) != "null" {
 			var times []float64

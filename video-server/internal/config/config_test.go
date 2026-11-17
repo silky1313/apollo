@@ -75,6 +75,9 @@ func TestLoad(t *testing.T) {
 	if cfg.Playback.Storage.MetadataDir != "./data/playback/metadata" {
 		t.Errorf("metadata_dir = %q", cfg.Playback.Storage.MetadataDir)
 	}
+	if cfg.Playback.Storage.TranscodeDir != "./data/playback/transcode" {
+		t.Errorf("transcode_dir = %q", cfg.Playback.Storage.TranscodeDir)
+	}
 }
 
 func TestLoadMySQLPool(t *testing.T) {

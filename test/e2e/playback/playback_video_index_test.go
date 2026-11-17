@@ -21,10 +21,19 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 )
 
-const (
-	videoIndexClientID = "550e8400-e29b-41d4-a716-446655440000"
-	movieLibrary       = "/Volumes/西部数据/movie"
-)
+const videoIndexClientID = "550e8400-e29b-41d4-a716-446655440000"
+
+func libraryRoot(t *testing.T) string {
+	t.Helper()
+	root := os.Getenv("E2E_LIBRARY_PATH")
+	if root == "" {
+		t.Skip("set E2E_LIBRARY_PATH to a library mounted into video-server")
+	}
+	if _, err := os.Stat(root); err != nil {
+		t.Skip(err)
+	}
+	return root
+}
 
 type libraryMovie struct {
 	name      string
@@ -36,19 +45,17 @@ type libraryMovie struct {
 }
 
 func TestPlaybackVideoIndexLibrary(t *testing.T) {
-	if _, err := os.Stat(movieLibrary); err != nil {
-		t.Skip("movie library is not mounted")
-	}
+	library := libraryRoot(t)
 	if _, err := exec.LookPath("ffprobe"); err != nil {
 		t.Skip("ffprobe not found")
 	}
 
-	baseURL := startServerOn(t, t.TempDir(), 18086)
+	baseURL := playbackBaseURL(t)
 	client := newClient(t)
 	client.Timeout = 90 * time.Second
 	register(t, client, baseURL)
 	collection := "片库" + strconv.FormatInt(time.Now().UnixNano(), 36)
-	createCollection(t, client, baseURL, collection, movieLibrary)
+	createCollection(t, client, baseURL, collection, library)
 
 	movies := []libraryMovie{
 		{name: "chinese h264", path: "隐入尘烟.mp4", videos: 1, audios: 1, probe: true},
@@ -96,7 +103,7 @@ func TestPlaybackVideoIndexLibrary(t *testing.T) {
 	var primary string
 	for _, movie := range movies {
 		t.Run(movie.name, func(t *testing.T) {
-			if _, err := os.Stat(filepath.Join(movieLibrary, movie.path)); err != nil {
+			if _, err := os.Stat(filepath.Join(library, movie.path)); err != nil {
 				t.Fatal(err)
 			}
 			first, final := waitForVideoIndex(t, client, baseURL, collection, movie.path, "0", "original")
@@ -113,7 +120,7 @@ func TestPlaybackVideoIndexLibrary(t *testing.T) {
 				}
 			}
 			if movie.probe {
-				times := probeKeyframeTimes(t, filepath.Join(movieLibrary, movie.path), 0)
+				times := probeKeyframeTimes(t, filepath.Join(library, movie.path), 0)
 				want := completedPlaylist(times, duration, query)
 				if final != want {
 					t.Fatalf("playlist segments = %d probe keyframes = %d", segments, len(times))
@@ -414,8 +421,10 @@ func waitStoredKeyframes(t *testing.T, collection, relPath string, index int) []
 			FROM media_videos v
 			JOIN media_info i ON i.id = v.media_info_id
 			JOIN video_collections c ON c.id = i.video_collection_id
-			WHERE c.name = ? AND i.path = ? AND v.idx = ?`,
-			collection, relPath, index,
+			WHERE i.path = ? AND v.idx = ? AND v.keyframes IS NOT NULL
+			ORDER BY c.name = ? DESC
+			LIMIT 1`,
+			relPath, index, collection,
 		).Scan(&raw)
 		if err == nil && len(raw) > 0 && string(raw) != "null" {
 			var times []float64
@@ -440,8 +449,10 @@ func keyframeVersion(t *testing.T, collection, relPath string) int {
 		SELECT i.ver_keyframes
 		FROM media_info i
 		JOIN video_collections c ON c.id = i.video_collection_id
-		WHERE c.name = ? AND i.path = ?`,
-		collection, relPath,
+		WHERE i.path = ? AND i.ver_keyframes > 0
+		ORDER BY c.name = ? DESC
+		LIMIT 1`,
+		relPath, collection,
 	).Scan(&version)
 	if err != nil {
 		t.Fatal(err)

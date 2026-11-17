@@ -77,10 +77,10 @@ make logs-video-server # 查看 Video Server 日志
 make logs-agent-server # 查看 Agent Server 日志
 make logs-nginx    # 查看 Web 网关日志
 make test          # Video Server 静态检查与单元测试
-make e2e-dev       # 重建测试环境并执行 E2E
+make e2e           # 重建测试环境并执行 E2E
 ```
 
-`make e2e-dev` 会删除当前 Compose 数据卷并重建数据库；真实 Agent 测试会调用模型并产生费用。使用 `E2E_AGENT=0 make e2e-dev` 可跳过真实模型调用。
+`make e2e` 会删除当前 Compose 数据卷并重建数据库；真实 Agent 测试会调用模型并产生费用。使用 `E2E_AGENT=0 make e2e` 可跳过真实模型调用。
 
 ## 项目结构
 

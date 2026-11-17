@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/silky1313/apollo/video-server/internal/dto"
@@ -99,6 +100,94 @@ segment-2.mp4?q
 			t.Fatalf("playlist =\n%s\nwant =\n%s", got, want)
 		}
 	})
+}
+
+func TestKeyframeSlice(t *testing.T) {
+	done := &dto.Keyframe{
+		Keyframes: []float64{0, 1, 2, 3},
+		IsDone:    true,
+		Info:      &dto.KeyframeInfo{},
+	}
+	if got := done.Slice(1, 3); len(got) != 2 || got[0] != 1 || got[1] != 2 {
+		t.Fatalf("slice = %v", got)
+	}
+	if got := done.Slice(3, 1); len(got) != 0 {
+		t.Fatalf("empty slice = %v", got)
+	}
+
+	running := &dto.Keyframe{
+		Keyframes: []float64{0, 1, 2},
+		Info:      &dto.KeyframeInfo{},
+	}
+	got := running.Slice(0, 3)
+	running.Add([]float64{4})
+	if len(got) != 3 || got[2] != 2 {
+		t.Fatalf("copied slice = %v", got)
+	}
+}
+
+func TestVideoTranscodeArgs(t *testing.T) {
+	vs := &VideoStream{
+		video:   &dto.MediaVideoResult{Index: 2, Width: 640, Height: 360},
+		quality: videoOriginal,
+	}
+	if got := strings.Join(vs.getTranscodeArgs("1,2"), " "); got != "-map 0:V:2 -c:v copy" {
+		t.Fatalf("original args = %s", got)
+	}
+
+	vs.quality = video240p
+	got := strings.Join(vs.getTranscodeArgs("0.000000,2.000000"), " ")
+	for _, part := range []string{
+		"-map 0:V:2",
+		"-c:v libx264",
+		"-preset fast",
+		"-sc_threshold 0",
+		"-pix_fmt yuv420p",
+		"-vf scale=426:240",
+		"-bufsize 3500000",
+		"-b:v 400000",
+		"-maxrate 700000",
+		"-forced-idr 1",
+		"-force_key_frames 0.000000,2.000000",
+	} {
+		if !strings.Contains(got, part) {
+			t.Fatalf("240p args missing %q\n%s", part, got)
+		}
+	}
+
+	vs.quality = videoTranscode
+	got = strings.Join(vs.getTranscodeArgs("4"), " ")
+	if strings.Contains(got, "-vf ") {
+		t.Fatalf("transcode should not scale\n%s", got)
+	}
+	for _, part := range []string{"-b:v 800000", "-maxrate 1400000", "-bufsize 7000000", "-force_key_frames 4"} {
+		if !strings.Contains(got, part) {
+			t.Fatalf("transcode args missing %q\n%s", part, got)
+		}
+	}
+}
+
+func TestSegmentRequestError(t *testing.T) {
+	if !errors.Is(segmentRequestError(ErrSegmentOutOfRange), apperr.ErrPlaybackSegmentNotFound) {
+		t.Fatal("out of range was not mapped")
+	}
+	if !errors.Is(segmentRequestError(errSegmentTimeout), apperr.ErrTimeout) {
+		t.Fatal("timeout was not mapped")
+	}
+	other := errors.New("ffmpeg failed")
+	if segmentRequestError(other) != other {
+		t.Fatal("unexpected error was replaced")
+	}
+}
+
+func TestGetSegmentOutOfRange(t *testing.T) {
+	stream := &Stream{segments: []Segment{{channel: make(chan struct{})}}}
+	for _, segment := range []int32{-1, 1} {
+		_, err := stream.GetSegment(context.Background(), segment)
+		if !errors.Is(err, ErrSegmentOutOfRange) {
+			t.Fatalf("segment %d err = %v", segment, err)
+		}
+	}
 }
 
 func TestVideoStreamMissingTrack(t *testing.T) {

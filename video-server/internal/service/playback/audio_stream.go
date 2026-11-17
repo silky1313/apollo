@@ -2,6 +2,7 @@ package playback
 
 import (
 	"context"
+	"fmt"
 
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
@@ -42,6 +43,39 @@ func (s *PlaybackService) NewAudioStream(ctx context.Context, file *FileStream, 
 		return nil, apperr.ErrInvalidParams
 	}
 
-	NewStream(ctx, file, keyframes, nil, &ret.Stream)
+	NewStream(ctx, file, keyframes, ret, &ret.Stream)
 	return ret, nil
+}
+
+func (as *AudioStream) getFlags() Flags {
+	if as.quality == audioOriginal {
+		return AudioF | CopyF
+	}
+	return AudioF
+}
+
+func (as *AudioStream) getOutPath(encoderID int) string {
+	return fmt.Sprintf("%s/segment-a%d-%s-%d-%%d.mp4", as.file.out, as.audio.Index, as.quality, encoderID)
+}
+
+func (as *AudioStream) getInitPath(encoderID int) string {
+	return fmt.Sprintf("%s/init-a%d-%s-%d.mp4", as.file.out, as.audio.Index, as.quality, encoderID)
+}
+
+// getTranscodeArgs 只负责音轨映射和编码。切口由 -hls_times 按包时间切开，这里不用 segments。
+func (as *AudioStream) getTranscodeArgs(_ string) []string {
+	args := []string{
+		"-map", fmt.Sprintf("0:a:%d", as.audio.Index),
+	}
+	if as.quality == audioOriginal {
+		args = append(args, "-c:a", "copy")
+		return args
+	}
+	args = append(args,
+		// 转码档统一成双声道
+		"-ac", "2",
+		"-b:a", fmt.Sprint(as.quality.bitrate()),
+		"-c:a", "aac",
+	)
+	return args
 }

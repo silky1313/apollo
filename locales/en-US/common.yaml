@@ -39,6 +39,7 @@ playback:
   subtitle_unsupported: "Unsupported subtitle format"
   invalid_client_id: "Invalid player id"
   invalid_quality: "Unknown quality"
+  segment_not_found: "Requested segment does not exist"
 
 content:
   required: "Content is required"

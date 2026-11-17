@@ -58,6 +58,7 @@ var (
 	ErrPlaybackSubtitleUnsupported = define(http.StatusBadRequest, "playback.subtitle_unsupported")
 	ErrPlaybackInvalidClientID     = define(http.StatusBadRequest, "playback.invalid_client_id")
 	ErrPlaybackInvalidQuality      = define(http.StatusBadRequest, "playback.invalid_quality")
+	ErrPlaybackSegmentNotFound     = define(http.StatusNotFound, "playback.segment_not_found")
 )
 
 // define 注册哨兵错误。业务错误只在本文件定义。

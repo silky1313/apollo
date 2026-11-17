@@ -39,6 +39,7 @@ playback:
   subtitle_unsupported: "字幕格式不支持"
   invalid_client_id: "播放器标识不合法"
   invalid_quality: "清晰度不存在"
+  segment_not_found: "请求的分片不存在"
 
 content:
   required: "内容为必填字段"

@@ -1,0 +1,7 @@
+services:
+  video-server:
+    environment:
+      PLAYBACK_STORAGE_METADATA_DIR: ${E2E_SCRATCH}/metadata
+      PLAYBACK_STORAGE_TRANSCODE_DIR: ${E2E_SCRATCH}/transcode
+    volumes:
+      - ${E2E_SCRATCH}:${E2E_SCRATCH}

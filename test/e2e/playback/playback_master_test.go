@@ -25,14 +25,14 @@ func TestPlaybackMaster(t *testing.T) {
 		t.Skip("ffprobe not found")
 	}
 
-	mediaDir := t.TempDir()
+	mediaDir := playbackScratch(t)
 	clipDir := filepath.Join(mediaDir, "clips")
 	if err := os.Mkdir(clipDir, 0o755); err != nil {
 		t.Fatal(err)
 	}
 	generateMasterFixtures(t, clipDir)
 
-	baseURL := startServerOn(t, t.TempDir(), 18082)
+	baseURL := playbackBaseURL(t)
 	client := newClient(t)
 	client.Timeout = 30 * time.Second
 	register(t, client, baseURL)

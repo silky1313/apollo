@@ -22,6 +22,33 @@ func (kf *Keyframe) Get(idx int32) float64 {
 	return kf.Keyframes[idx]
 }
 
+// Slice 返回 [start, end) 的关键帧时间。分析还没结束时返回副本，避免调用方读到后续追加。
+func (kf *Keyframe) Slice(start int32, end int32) []float64 {
+	if end <= start {
+		return []float64{}
+	}
+	kf.Info.Mutex.RLock()
+	defer kf.Info.Mutex.RUnlock()
+
+	if start < 0 {
+		start = 0
+	}
+	if end > int32(len(kf.Keyframes)) {
+		end = int32(len(kf.Keyframes))
+	}
+	if end <= start {
+		return []float64{}
+	}
+
+	ref := kf.Keyframes[start:end]
+	if kf.IsDone {
+		return ref
+	}
+	ret := make([]float64, end-start)
+	copy(ret, ref)
+	return ret
+}
+
 func (kf *Keyframe) Length() (int32, bool) {
 	kf.Info.Mutex.RLock()
 	defer kf.Info.Mutex.RUnlock()

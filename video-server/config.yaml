@@ -9,6 +9,7 @@ video_server:
 playback:
   storage:
     metadata_dir: ./data/playback/metadata
+    transcode_dir: ./data/playback/transcode
 
 agent:
   # 环境变量 AGENT_INTERNAL_TOKEN。空值一律 401。

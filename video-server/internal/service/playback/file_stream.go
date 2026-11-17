@@ -8,6 +8,8 @@ import (
 	"strings"
 	"sync"
 
+	filePath "path/filepath"
+
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/pkg/cmap"
 	"github.com/sirupsen/logrus"
@@ -26,8 +28,10 @@ type FileStream struct {
 	ready   sync.WaitGroup
 	err     error
 	Info    *dto.MediaInfoResult
-	videos  cmap.CMap[VideoKey, *VideoStream]
-	audios  cmap.CMap[AudioKey, *AudioStream]
+	// out 是这个文件的分片目录，按 sha 分在转码缓存下。
+	out    string
+	videos cmap.CMap[VideoKey, *VideoStream]
+	audios cmap.CMap[AudioKey, *AudioStream]
 }
 
 type VideoKey struct {
@@ -40,9 +44,10 @@ type AudioKey struct {
 	quality audioQuality
 }
 
-func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, relPath string) *FileStream {
+func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, relPath, sha string) *FileStream {
 	stream := &FileStream{
 		service: s,
+		out:     filePath.Join(s.transcodeDir, sha),
 		videos:  cmap.New[VideoKey, *VideoStream](),
 		audios:  cmap.New[AudioKey, *AudioStream](),
 	}
@@ -104,6 +109,24 @@ func (fs *FileStream) GetVideoIndex(ctx context.Context, idx uint32, quality vid
 	return stream.GetIndex(ctx, query)
 }
 
+func (fs *FileStream) GetVideoSegment(ctx context.Context, idx uint32, quality videoQuality, segment int32) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	stream, err := fs.getVideoStream(ctx, idx, quality)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetSegment(ctx, segment)
+}
+
+func (fs *FileStream) GetVideoInit(ctx context.Context, idx uint32, quality videoQuality) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	stream, err := fs.getVideoStream(ctx, idx, quality)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetInit(ctx)
+}
+
 func (fs *FileStream) getAudioStream(ctx context.Context, idx uint32, quality audioQuality) (*AudioStream, error) {
 	ctx = context.WithoutCancel(ctx)
 	var createErr error
@@ -134,6 +157,24 @@ func (fs *FileStream) GetAudioIndex(ctx context.Context, idx uint32, quality aud
 		return "", err
 	}
 	return stream.GetIndex(ctx, query)
+}
+
+func (fs *FileStream) GetAudioSegment(ctx context.Context, idx uint32, quality audioQuality, segment int32) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	stream, err := fs.getAudioStream(ctx, idx, quality)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetSegment(ctx, segment)
+}
+
+func (fs *FileStream) GetAudioInit(ctx context.Context, idx uint32, quality audioQuality) (string, error) {
+	ctx = context.WithoutCancel(ctx)
+	stream, err := fs.getAudioStream(ctx, idx, quality)
+	if err != nil {
+		return "", err
+	}
+	return stream.GetInit(ctx)
 }
 
 func (fs *FileStream) GetMaster(query string) string {

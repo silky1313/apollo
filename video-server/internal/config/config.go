@@ -67,7 +67,8 @@ type PlaybackConfig struct {
 }
 
 type PlaybackStorageConfig struct {
-	MetadataDir string `mapstructure:"metadata_dir"`
+	MetadataDir  string `mapstructure:"metadata_dir"`
+	TranscodeDir string `mapstructure:"transcode_dir"`
 }
 
 // loadConfig 读取配置文件到 v，环境变量覆盖同名 key（如 mysql.dsn -> MYSQL_DSN）。
@@ -117,6 +118,8 @@ func (c *Config) validate() error {
 		return fmt.Errorf("mysql.dsn is not set")
 	case c.Playback.Storage.MetadataDir == "":
 		return fmt.Errorf("playback.storage.metadata_dir is not set")
+	case c.Playback.Storage.TranscodeDir == "":
+		return fmt.Errorf("playback.storage.transcode_dir is not set")
 	}
 	switch c.MySQL.LogLevel {
 	case "silent", "error", "warn", "info":
