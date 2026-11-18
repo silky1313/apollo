@@ -21,6 +21,7 @@ const (
 	probeTimeout     = 30 * time.Second
 )
 
+// 只解析这四种字幕轨
 var subtitleExtensions = map[string]string{
 	"subrip":            "srt",
 	"ass":               "ass",

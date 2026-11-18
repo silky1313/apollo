@@ -70,3 +70,21 @@ export interface ProgressReport {
   durationSec: number
   ended: boolean
 }
+
+export interface MediaSubtitle {
+  index?: number | null
+  title: string | null
+  language: string | null
+  codec: string
+  extension: string | null
+  isDefault: boolean
+  isForced: boolean
+  isHearingImpaired: boolean
+  isExternal: boolean
+  link: string | null
+}
+
+export interface MediaInfo {
+  duration: number
+  subtitles: MediaSubtitle[] | null
+}

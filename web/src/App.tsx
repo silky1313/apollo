@@ -13,7 +13,7 @@ function Layout() {
   return (
     <div className="flex h-screen w-screen overflow-hidden bg-[var(--bg-primary)]">
       <Sidebar />
-      <main className="flex-1 overflow-y-auto">
+      <main className="relative min-h-0 flex-1 overflow-y-auto">
         <Outlet />
       </main>
     </div>

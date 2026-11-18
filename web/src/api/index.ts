@@ -10,6 +10,7 @@ import type {
   User,
   VideoViewHistory,
   ProgressReport,
+  MediaInfo,
 } from '../types'
 import { useAuthStore } from '../store'
 
@@ -139,12 +140,11 @@ export async function reportProgress(report: ProgressReport, keepalive = false):
   if (!res.ok) throw await errorFrom(res, '保存进度失败')
 }
 
-export function getStreamUrl(videoCollection: string, path: string): string {
-  return `/api/videos/stream?${new URLSearchParams({ collection: videoCollection, path })}`
-}
-
-export function getSubtitleUrl(videoCollection: string, path: string): string {
-  return `/api/videos/subtitle?${new URLSearchParams({ collection: videoCollection, path })}`
+export async function fetchPlaybackInfo(videoCollection: string, path: string): Promise<MediaInfo> {
+  const params = new URLSearchParams({ collection: videoCollection, path })
+  const res = await request(`/api/videos/playback/info?${params}`)
+  if (!res.ok) throw await errorFrom(res, '加载播放信息失败')
+  return res.json()
 }
 
 export async function fetchChats(): Promise<ChatSummary[]> {

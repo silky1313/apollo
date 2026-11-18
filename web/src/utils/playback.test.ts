@@ -1,0 +1,72 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+
+import type { MediaSubtitle } from '../types'
+import {
+  isBitmapSubtitle,
+  isPlayableSubtitle,
+  playbackMasterUrl,
+  reportDuration,
+  seekTarget,
+  subtitleLabel,
+  subtitleVttUrl,
+} from './playback'
+
+const subtitle = (patch: Partial<MediaSubtitle>): MediaSubtitle => ({
+  title: null,
+  language: null,
+  codec: 'subrip',
+  extension: 'srt',
+  isDefault: false,
+  isForced: false,
+  isHearingImpaired: false,
+  isExternal: true,
+  link: '/api/videos/playback/subtitle/ext-a.srt?collection=电影&path=a.mkv',
+  ...patch,
+})
+
+test('master url carries collection, path, and client id', () => {
+  const url = playbackMasterUrl('电影', 'demo/a.mkv', '550e8400-e29b-41d4-a716-446655440000')
+  const parsed = new URL(url, 'http://local')
+  assert.equal(parsed.pathname, '/api/videos/playback/master.m3u8')
+  assert.equal(parsed.searchParams.get('collection'), '电影')
+  assert.equal(parsed.searchParams.get('path'), 'demo/a.mkv')
+  assert.equal(parsed.searchParams.get('clientId'), '550e8400-e29b-41d4-a716-446655440000')
+})
+
+test('subtitle vtt url requests webvtt and keeps the resource query', () => {
+  const url = subtitleVttUrl('/api/videos/playback/subtitle/0.ass?collection=电影&path=demo%2Fa.mkv')
+  const parsed = new URL(url, 'http://local')
+  assert.equal(parsed.pathname, '/api/videos/playback/subtitle/0.ass')
+  assert.equal(parsed.searchParams.get('format'), 'vtt')
+  assert.equal(parsed.searchParams.get('collection'), '电影')
+  assert.equal(parsed.searchParams.get('path'), 'demo/a.mkv')
+})
+
+test('playable subtitles are text tracks or pgs bitmaps with a link', () => {
+  assert.equal(isPlayableSubtitle(subtitle({})), true)
+  assert.equal(isPlayableSubtitle(subtitle({ extension: 'ass', codec: 'ass' })), true)
+  assert.equal(isPlayableSubtitle(subtitle({ extension: 'sup', codec: 'hdmv_pgs_subtitle' })), true)
+  assert.equal(isPlayableSubtitle(subtitle({ extension: 'sup', codec: 'hdmv_pgs_subtitle', link: null })), false)
+  assert.equal(isPlayableSubtitle(subtitle({ link: null })), false)
+  assert.equal(isBitmapSubtitle(subtitle({ extension: 'sup', codec: 'hdmv_pgs_subtitle' })), true)
+  assert.equal(isBitmapSubtitle(subtitle({})), false)
+})
+
+test('subtitle label prefers title and language', () => {
+  assert.equal(subtitleLabel(subtitle({ title: '中文', language: 'zh-CN', isForced: true })), '中文 · zh-CN · 强制')
+  assert.equal(subtitleLabel(subtitle({ title: null, language: null, link: '/api/videos/playback/subtitle/ext-movie.en.srt?path=a' })), 'ext-movie.en.srt')
+})
+
+test('seek waits until the playlist covers the resume point', () => {
+  assert.equal(seekTarget(1200, 12, 3600), null)
+  assert.equal(seekTarget(1200, 1300, 3600), 1200)
+  assert.equal(seekTarget(4000, 3600, 3600), 3600)
+  assert.equal(seekTarget(30, 0, 3600), null)
+})
+
+test('progress duration prefers the probed media duration', () => {
+  assert.equal(reportDuration(5400, 8), 5400)
+  assert.equal(reportDuration(0, 90), 90)
+  assert.equal(reportDuration(Number.NaN, Number.POSITIVE_INFINITY), null)
+})

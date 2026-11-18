@@ -1,0 +1,57 @@
+import type { MediaSubtitle } from '../types'
+
+const TEXT_SUBTITLE_EXTENSIONS = new Set(['vtt', 'srt', 'ass', 'ssa'])
+const BITMAP_SUBTITLE_EXTENSIONS = new Set(['sup'])
+
+export interface PlayableSubtitle extends MediaSubtitle {
+  link: string
+}
+
+export function playbackMasterUrl(collection: string, path: string, clientId: string): string {
+  return `/api/videos/playback/master.m3u8?${new URLSearchParams({ collection, path, clientId })}`
+}
+
+export function subtitleVttUrl(link: string): string {
+  const [pathname, search = ''] = link.split('?')
+  const params = new URLSearchParams(search)
+  params.set('format', 'vtt')
+  return `${pathname}?${params}`
+}
+
+export function isBitmapSubtitle(subtitle: MediaSubtitle): boolean {
+  const extension = (subtitle.extension ?? '').toLowerCase()
+  return BITMAP_SUBTITLE_EXTENSIONS.has(extension)
+}
+
+export function isPlayableSubtitle(subtitle: MediaSubtitle): subtitle is PlayableSubtitle {
+  const extension = (subtitle.extension ?? '').toLowerCase()
+  return Boolean(subtitle.link) && (TEXT_SUBTITLE_EXTENSIONS.has(extension) || BITMAP_SUBTITLE_EXTENSIONS.has(extension))
+}
+
+export function subtitleLabel(subtitle: MediaSubtitle): string {
+  const parts = [subtitle.title, subtitle.language].filter((part): part is string => Boolean(part))
+  if (subtitle.isHearingImpaired) parts.push('听障')
+  if (subtitle.isForced) parts.push('强制')
+  if (parts.length > 0) return parts.join(' · ')
+  const name = subtitle.link?.split('?')[0]?.split('/').pop()
+  return name ? decodeURIComponent(name) : '字幕'
+}
+
+// seekTarget 在分片列表还没覆盖续播点时返回 null，调用方继续等。
+// 续播点已经超过已知全片时长时，夹到当前可播末尾。
+export function seekTarget(pendingSec: number, seekableEnd: number, mediaDuration: number): number | null {
+  if (!Number.isFinite(seekableEnd) || seekableEnd <= 0) return null
+  if (pendingSec <= seekableEnd) return pendingSec
+  if (Number.isFinite(mediaDuration) && mediaDuration > 0 && pendingSec >= mediaDuration) {
+    return seekableEnd
+  }
+  return null
+}
+
+// reportDuration 优先用媒体信息里的全片时长。
+// 播放列表还在增长时，播放器给出的时长只是已经公布的分片。
+export function reportDuration(mediaDuration: number, playerDuration: number): number | null {
+  if (Number.isFinite(mediaDuration) && mediaDuration > 0) return mediaDuration
+  if (Number.isFinite(playerDuration) && playerDuration > 0) return playerDuration
+  return null
+}
