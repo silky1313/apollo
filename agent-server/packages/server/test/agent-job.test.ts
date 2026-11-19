@@ -5,6 +5,7 @@ import type { Agent, AgentEvent, AgentMessage } from "@apollo/agent";
 import type { ChatEvent } from "@apollo/chat-protocol";
 
 import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";
+import type { ChatMessagePayload } from "../src/dao/database.ts";
 import type { ChatRepository } from "../src/dao/chat.ts";
 import type { AgentFactory } from "../src/harness/agent-factory.ts";
 import { AgentJob } from "../src/harness/agent-job.ts";
@@ -44,7 +45,7 @@ class FakeChats implements ChatRepository {
 }
 
 class FakeMessages implements ChatMessageRepository {
-	readonly appended: Array<{ parentId: string | null; message: AgentMessage }> = [];
+	readonly appended: Array<{ parentId: string | null; payload: ChatMessagePayload }> = [];
 	rows: ChatMessage[] = [];
 	appendError?: Error;
 
@@ -52,9 +53,9 @@ class FakeMessages implements ChatMessageRepository {
 		return this.rows;
 	}
 
-	async append(_userId: number, _chatId: string, parentId: string | null, message: AgentMessage) {
+	async append(_userId: number, _chatId: string, parentId: string | null, payload: ChatMessagePayload) {
 		if (this.appendError) throw this.appendError;
-		this.appended.push({ parentId, message });
+		this.appended.push({ parentId, payload });
 		const id = String(this.rows.length + this.appended.length);
 		return { id, createdAt: new Date(Number(id) * 1_000) };
 	}
@@ -109,7 +110,7 @@ function stored(id: string, parentId: string | null, payload: AgentMessage): Cha
 		userId: 7,
 		chatId,
 		formatVersion: 1,
-		payload,
+		payload: { type: "message", message: payload },
 		createdAt: new Date(Number(id) * 1_000),
 		deletedAt: null,
 	};
@@ -335,12 +336,15 @@ test("multiple assistants keep independent boundaries, tool owners and the refre
 		messages.appended.map((message) => message.parentId),
 		[null, "1", "2", "3", "4", "5"],
 	);
-	const refreshed: ChatMessageDto[] = messages.appended.map(({ parentId, message }, index) => ({
-		id: String(index + 1),
-		parentId,
-		createdAt: new Date((index + 1) * 1_000).toISOString(),
-		message,
-	}));
+	const refreshed: ChatMessageDto[] = messages.appended.map(({ parentId, payload }, index) => {
+		if (payload.type !== "message") assert.fail("expected message entry");
+		return {
+			id: String(index + 1),
+			parentId,
+			createdAt: new Date((index + 1) * 1_000).toISOString(),
+			message: payload.message,
+		};
+	});
 	assert.deepEqual(
 		refreshed,
 		ends.map(({ id, parentId, createdAt, message }) => ({ id, parentId, createdAt, message })),
@@ -431,6 +435,6 @@ test("a selected hidden tool result is skipped only in the streamed visible pare
 	assert.equal(events.filter((event) => event.type === "message_end")[0].parentId, "3");
 	assert.deepEqual(
 		factory.context,
-		messages.rows.map((row) => row.payload),
+		messages.rows.map((row) => (row.payload.type === "message" ? row.payload.message : assert.fail())),
 	);
 });

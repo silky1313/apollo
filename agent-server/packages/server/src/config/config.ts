@@ -1,9 +1,22 @@
 import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models";
 
+export type CompactionConfig = {
+	enabled: boolean;
+	reserveTokens: number; // 预留的token数量，放置系统提示词，压缩上下文上的
+	keepRecentTokens: number;
+};
+
+export const DEFAULT_COMPACTION_CONFIG: CompactionConfig = {
+	enabled: true,
+	reserveTokens: 16_384,
+	keepRecentTokens: 20_000,
+};
+
 export type AIConfig = {
 	apiKey: string;
 	baseURL: string;
 	model: keyof typeof DEEPSEEK_MODELS;
+	compaction: CompactionConfig;
 };
 
 export type VideoServerConfig = {
@@ -32,12 +45,33 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 	const aiModel = env.AI_MODEL?.trim() ?? "";
 	if (aiModel === "") throw new Error("AI_MODEL is not set");
 	if (!isDeepSeekModel(aiModel)) throw new Error(`Unknown DeepSeek model: ${aiModel}`);
+	const compaction = {
+		enabled: readBoolean(env.AI_COMPACTION_ENABLED, DEFAULT_COMPACTION_CONFIG.enabled),
+		reserveTokens: readPositiveInteger(
+			env.AI_COMPACTION_RESERVE_TOKENS,
+			DEFAULT_COMPACTION_CONFIG.reserveTokens,
+			"AI_COMPACTION_RESERVE_TOKENS",
+		),
+		keepRecentTokens: readPositiveInteger(
+			env.AI_COMPACTION_KEEP_RECENT_TOKENS,
+			DEFAULT_COMPACTION_CONFIG.keepRecentTokens,
+			"AI_COMPACTION_KEEP_RECENT_TOKENS",
+		),
+	} satisfies CompactionConfig;
+	const contextWindow = DEEPSEEK_MODELS[aiModel].contextWindow;
+	if (compaction.reserveTokens >= contextWindow) {
+		throw new Error("AI_COMPACTION_RESERVE_TOKENS must be smaller than the model context window");
+	}
+	if (compaction.keepRecentTokens >= contextWindow) {
+		throw new Error("AI_COMPACTION_KEEP_RECENT_TOKENS must be smaller than the model context window");
+	}
 	const config: Config = {
 		port: Number.isInteger(port) && port > 0 ? port : 3001,
 		ai: {
 			apiKey: env.AI_API_KEY ?? "",
 			baseURL: (env.AI_BASE_URL ?? "").replace(/\/$/, ""),
 			model: aiModel,
+			compaction,
 		},
 		videoServer: {
 			url: (env.VIDEO_SERVER_URL ?? "").replace(/\/$/, ""),
@@ -61,4 +95,18 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 
 function isDeepSeekModel(model: string): model is keyof typeof DEEPSEEK_MODELS {
 	return Object.hasOwn(DEEPSEEK_MODELS, model);
+}
+
+function readBoolean(value: string | undefined, fallback: boolean): boolean {
+	if (value === undefined || value.trim() === "") return fallback;
+	if (value === "1" || value.toLowerCase() === "true") return true;
+	if (value === "0" || value.toLowerCase() === "false") return false;
+	throw new Error(`Invalid boolean value: ${value}`);
+}
+
+function readPositiveInteger(value: string | undefined, fallback: number, name: string): number {
+	if (value === undefined || value.trim() === "") return fallback;
+	const parsed = Number(value);
+	if (!Number.isInteger(parsed) || parsed <= 0) throw new Error(`${name} must be a positive integer`);
+	return parsed;
 }

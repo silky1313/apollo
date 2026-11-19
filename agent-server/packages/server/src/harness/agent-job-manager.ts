@@ -1,3 +1,4 @@
+import { DEFAULT_COMPACTION_CONFIG, type CompactionConfig } from "../config/config.js";
 import type { ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
@@ -32,6 +33,7 @@ export class AgentJobManager {
 		private readonly chats: ChatRepository,
 		private readonly messages: ChatMessageRepository,
 		private readonly agentFactory: AgentFactory,
+		private readonly compaction: CompactionConfig = DEFAULT_COMPACTION_CONFIG,
 	) {
 		this.cleanupTimer = setInterval(() => this.sweep(), queueCleanupIntervalMs);
 		this.cleanupTimer.unref();
@@ -48,7 +50,7 @@ export class AgentJobManager {
 		}
 
 		const queue = new AgentRequestQueue((agentRequest) =>
-			new AgentJob(agentRequest, this.chats, this.messages, this.agentFactory).run(),
+			new AgentJob(agentRequest, this.chats, this.messages, this.agentFactory, this.compaction).run(),
 		);
 		const state: ActiveQueue = { kind: "active", queue };
 		this.chatStates.set(key, state);

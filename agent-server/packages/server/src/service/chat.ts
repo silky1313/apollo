@@ -4,6 +4,7 @@ import type { ChatEvent } from "@apollo/chat-protocol";
 import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js";
 import type { ChatRepository } from "../dao/chat.js";
 import type { AgentJobManager } from "../harness/agent-job-manager.js";
+import { buildFrontendProjection } from "../harness/chat-context.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
 
 export type ChatSummary = {
@@ -68,17 +69,9 @@ export class ChatService {
 	}
 }
 
-function toChatMessageDtos(messages: ChatMessage[]): ChatMessageDto[] {
-	const known = new Set(messages.map((message) => message.id));
-	return messages.map((message) => {
-		if (message.parentId !== null && !known.has(message.parentId)) {
-			throw new Error(`chat message ${message.id} has an invalid parent`);
-		}
-		return {
-			id: message.id,
-			parentId: message.parentId,
-			createdAt: message.createdAt.toISOString(),
-			message: message.payload,
-		};
-	});
+function toChatMessageDtos(chatMessages: ChatMessage[]): ChatMessageDto[] {
+	return buildFrontendProjection(chatMessages).map((message) => ({
+		...message,
+		createdAt: message.createdAt.toISOString(),
+	}));
 }

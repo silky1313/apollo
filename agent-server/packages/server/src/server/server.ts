@@ -20,7 +20,7 @@ const db = createDatabase(cfg.mysql);
 const chats = new MySQLChatRepository(db);
 const messages = new MySQLChatMessageRepository(db);
 const agentFactory = new DefaultAgentFactory(cfg.ai, new HTTPVideoServerClient(cfg.videoServer));
-const jobManager = new AgentJobManager(chats, messages, agentFactory);
+const jobManager = new AgentJobManager(chats, messages, agentFactory, cfg.ai.compaction);
 const auth = new AuthService(cfg.videoServer);
 const app = createApp(new ChatHandler(new ChatService(chats, messages, jobManager)), auth);
 

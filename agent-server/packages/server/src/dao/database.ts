@@ -1,4 +1,5 @@
 import type { AgentMessage } from "@apollo/agent";
+import type { AssistantMessage, ToolResultMessage, Usage, UserMessage } from "@earendil-works/pi-ai";
 import { CamelCasePlugin, Kysely, MysqlDialect, type Generated, type JSONColumnType } from "kysely";
 import { createPool } from "mysql2";
 
@@ -13,13 +14,38 @@ export interface ChatTable {
 	deletedAt: Generated<Date | null>;
 }
 
+export type ContextEditableContent =
+	UserMessage["content"] | AssistantMessage["content"] | ToolResultMessage["content"];
+
+export type NormalChatMessagePayload = {
+	type: "message";
+	message: AgentMessage;
+};
+
+export type CompactionChatMessagePayload = {
+	type: "compaction";
+	summary: string;
+	firstKeptEntryId: string;
+	tokensBefore: number;
+	usage?: Usage;
+};
+
+export type ContextEditChatMessagePayload = {
+	type: "context_edit";
+	targetId: string;
+	replacement: { content: ContextEditableContent } | null;
+};
+
+export type ChatMessagePayload =
+	NormalChatMessagePayload | CompactionChatMessagePayload | ContextEditChatMessagePayload;
+
 export interface ChatMessageTable {
 	id: Generated<string>;
 	parentId: string | null;
 	userId: number;
 	chatId: string;
 	formatVersion: Generated<number>;
-	payload: JSONColumnType<AgentMessage>;
+	payload: JSONColumnType<ChatMessagePayload>;
 	createdAt: Generated<Date>;
 	deletedAt: Generated<Date | null>;
 }

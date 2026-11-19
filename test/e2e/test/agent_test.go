@@ -303,14 +303,21 @@ func loadToolResults(t *testing.T, chatID string) map[string][]string {
 		if err := rows.Scan(&raw); err != nil {
 			t.Fatal(err)
 		}
-		var message struct {
-			Role     string          `json:"role"`
-			ToolName string          `json:"toolName"`
-			Content  json.RawMessage `json:"content"`
+		var entry struct {
+			Type    string `json:"type"`
+			Message struct {
+				Role     string          `json:"role"`
+				ToolName string          `json:"toolName"`
+				Content  json.RawMessage `json:"content"`
+			} `json:"message"`
 		}
-		if err := json.Unmarshal(raw, &message); err != nil {
+		if err := json.Unmarshal(raw, &entry); err != nil {
 			t.Fatalf("decode chat payload %s: %v", raw, err)
 		}
+		if entry.Type != "message" {
+			continue
+		}
+		message := entry.Message
 		if message.Role != "toolResult" {
 			continue
 		}

@@ -7,6 +7,7 @@ import type { ChatEvent } from "@apollo/chat-protocol";
 import express from "express";
 
 import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";
+import type { ChatMessagePayload } from "../src/dao/database.ts";
 import type { Chat, ChatRepository } from "../src/dao/chat.ts";
 import { ChatHandler, encodeSSE } from "../src/handler/chat.ts";
 import { errorHandler, notFoundHandler } from "../src/handler/errors.ts";
@@ -122,6 +123,10 @@ const sendEvents: ChatEvent[] = [
 	{ type: "agent_end", messages: [sendUser, sendAssistant, sendToolResult] },
 ];
 
+function messageEntry(message: AgentMessage): ChatMessagePayload {
+	return { type: "message", message };
+}
+
 class FakeJobs extends AgentJobManager {
 	readonly calls: string[] = [];
 
@@ -197,7 +202,11 @@ test("chat API creates, reads and sends with the authenticated user", async () =
 				userId: 7,
 				chatId,
 				formatVersion: 1,
-				payload: { role: "user", content: "你好", timestamp: Date.parse("2026-01-01T00:00:00Z") },
+				payload: messageEntry({
+					role: "user",
+					content: "你好",
+					timestamp: Date.parse("2026-01-01T00:00:00Z"),
+				}),
 				createdAt: new Date("2026-01-01T00:00:00Z"),
 				deletedAt: null,
 			},
@@ -207,11 +216,11 @@ test("chat API creates, reads and sends with the authenticated user", async () =
 				userId: 7,
 				chatId,
 				formatVersion: 1,
-				payload: {
+				payload: messageEntry({
 					role: "assistant",
 					content: [{ type: "toolCall", id: "call-1", name: "search_videos", arguments: {} }],
 					stopReason: "toolUse",
-				} as unknown as AgentMessage,
+				} as unknown as AgentMessage),
 				createdAt: new Date("2026-01-01T00:00:01Z"),
 				deletedAt: null,
 			},
@@ -221,13 +230,13 @@ test("chat API creates, reads and sends with the authenticated user", async () =
 				userId: 7,
 				chatId,
 				formatVersion: 1,
-				payload: {
+				payload: messageEntry({
 					role: "toolResult",
 					toolCallId: "call-1",
 					toolName: "search_videos",
 					content: [],
 					isError: true,
-				} as unknown as AgentMessage,
+				} as unknown as AgentMessage),
 				createdAt: new Date("2026-01-01T00:00:02Z"),
 				deletedAt: null,
 			},
@@ -237,11 +246,11 @@ test("chat API creates, reads and sends with the authenticated user", async () =
 				userId: 7,
 				chatId,
 				formatVersion: 1,
-				payload: {
+				payload: messageEntry({
 					role: "assistant",
 					content: [{ type: "text", text: "推荐内容" }],
 					stopReason: "stop",
-				} as unknown as AgentMessage,
+				} as unknown as AgentMessage),
 				createdAt: new Date("2026-01-01T00:00:03Z"),
 				deletedAt: null,
 			},
@@ -253,7 +262,7 @@ test("chat API creates, reads and sends with the authenticated user", async () =
 				id: message.id,
 				parentId: message.parentId,
 				createdAt: message.createdAt.toISOString(),
-				message: message.payload,
+				message: message.payload.type === "message" ? message.payload.message : assert.fail(),
 			})),
 		);
 
@@ -444,7 +453,7 @@ test("history returns raw agent messages with their persisted parent chain", asy
 	f.messages.rows = payloads.map(({ parentId, payload }, index) => ({
 		id: String(index + 1),
 		parentId,
-		payload,
+		payload: messageEntry(payload),
 		userId: 7,
 		chatId,
 		formatVersion: 1,
@@ -471,6 +480,92 @@ test("history returns raw agent messages with their persisted parent chain", asy
 		assert.deepEqual(
 			history.map((message) => message.message),
 			payloads.map((message) => message.payload),
+		);
+	} finally {
+		await f.close();
+	}
+});
+
+test("history hides compaction entries and context-edited messages, then collapses parent links", async () => {
+	const f = await fixture();
+	const createdAt = new Date("2026-01-01T00:00:00Z");
+	f.messages.rows = [
+		{
+			id: "1",
+			parentId: null,
+			userId: 7,
+			chatId,
+			formatVersion: 1,
+			payload: messageEntry({ role: "user", content: "question", timestamp: 1 }),
+			createdAt,
+			deletedAt: null,
+		},
+		{
+			id: "2",
+			parentId: "1",
+			userId: 7,
+			chatId,
+			formatVersion: 1,
+			payload: messageEntry({
+				role: "assistant",
+				content: [],
+				stopReason: "error",
+				errorMessage: "context overflow",
+			} as unknown as AgentMessage),
+			createdAt,
+			deletedAt: null,
+		},
+		{
+			id: "3",
+			parentId: "2",
+			userId: 7,
+			chatId,
+			formatVersion: 1,
+			payload: { type: "context_edit", targetId: "2", replacement: null },
+			createdAt,
+			deletedAt: null,
+		},
+		{
+			id: "4",
+			parentId: "3",
+			userId: 7,
+			chatId,
+			formatVersion: 1,
+			payload: {
+				type: "compaction",
+				summary: "summary",
+				firstKeptEntryId: "1",
+				tokensBefore: 100,
+			},
+			createdAt,
+			deletedAt: null,
+		},
+		{
+			id: "5",
+			parentId: "4",
+			userId: 7,
+			chatId,
+			formatVersion: 1,
+			payload: messageEntry({
+				role: "assistant",
+				content: [{ type: "text", text: "answer" }],
+				stopReason: "stop",
+			} as unknown as AgentMessage),
+			createdAt,
+			deletedAt: null,
+		},
+	];
+
+	try {
+		const response = await f.request(`/api/agent/chats/${chatId}`);
+		assert.equal(response.status, 200);
+		const history = (await response.json()) as Array<{ id: string; parentId: string | null }>;
+		assert.deepEqual(
+			history.map(({ id, parentId }) => [id, parentId]),
+			[
+				["1", null],
+				["5", "1"],
+			],
 		);
 	} finally {
 		await f.close();

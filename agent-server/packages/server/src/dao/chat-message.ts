@@ -1,7 +1,6 @@
-import type { AgentMessage } from "@apollo/agent";
 import { sql, type Kysely, type Selectable } from "kysely";
 
-import type { ChatMessageTable, Database } from "./database.js";
+import type { ChatMessagePayload, ChatMessageTable, Database } from "./database.js";
 
 export type ChatMessage = Selectable<ChatMessageTable>;
 
@@ -16,7 +15,7 @@ export interface ChatMessageRepository {
 		userId: number,
 		chatId: string,
 		parentId: string | null,
-		message: AgentMessage,
+		payload: ChatMessagePayload,
 	): Promise<AppendedChatMessage>;
 }
 
@@ -47,12 +46,12 @@ export class MySQLChatMessageRepository implements ChatMessageRepository {
 		userId: number,
 		chatId: string,
 		parentId: string | null,
-		message: AgentMessage,
+		payload: ChatMessagePayload,
 	): Promise<AppendedChatMessage> {
 		const createdAt = new Date();
 		const result = await this.db
 			.insertInto("chatMessages")
-			.values({ userId, chatId, parentId, payload: JSON.stringify(message), createdAt })
+			.values({ userId, chatId, parentId, payload: JSON.stringify(payload), createdAt })
 			.executeTakeFirstOrThrow();
 		if (result.insertId === undefined) throw new Error("chat message insert did not return an id");
 		return { id: result.insertId.toString(), createdAt };

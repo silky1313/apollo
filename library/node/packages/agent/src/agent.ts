@@ -403,6 +403,14 @@ export class Agent {
 		await this.runPromptMessages(messages);
 	}
 
+	/** Continue from the current context without appending another user message. */
+	async continue(): Promise<void> {
+		if (this.activeRun) {
+			throw new Error("Agent is already processing. Wait for completion before continuing.");
+		}
+		await this.runContinuation();
+	}
+
 	private async runPromptMessages(
 		messages: AgentMessage[],
 		options: { skipInitialSteeringPoll?: boolean } = {},
@@ -421,7 +429,6 @@ export class Agent {
 		});
 	}
 
-	// continue，比如对话中断，用户消息已经落盘，可以从断点继续continue
 	private async runContinuation(): Promise<void> {
 		await this.runWithLifecycle(async (signal) => {
 			await runAgentLoopContinue(
