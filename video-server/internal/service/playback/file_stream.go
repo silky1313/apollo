@@ -229,6 +229,10 @@ func (fs *FileStream) writeAudioMedia(master *strings.Builder, defVideo *dto.Med
 	master.WriteByte('\n')
 }
 
+// defvideo为1920 * 1080 MIMECodec为av01.0.08M.08
+// 首先先放入所有height低于1080的，也就是260，360，480，720
+// 因为不是avc1.640028，所以固定加入transcode
+// 再加入origin
 func (fs *FileStream) writeVideoVariants(master *strings.Builder, defVideo *dto.MediaVideoResult, defAudio *dto.MediaAudioResult, query string) {
 	var qualities []videoQuality
 	for _, quality := range videoQualities {
@@ -268,6 +272,7 @@ func (fs *FileStream) writeVideoVariants(master *strings.Builder, defVideo *dto.
 	mapped := sourceVideoQuality(*defVideo)
 	for _, quality := range slices.Backward(qualities) {
 		if quality == videoOriginal || quality == videoTranscode {
+			// 原始一条，如果需要转码，转码
 			audioGroups := []audioQuality{audioOriginal}
 			if defAudio != nil && (defAudio.MIMECodec == nil || *defAudio.MIMECodec != transcodeAudioCodec) {
 				audioGroups = append(audioGroups, matchAudioQuality(mapped, sourceAudioQuality(*defAudio)))
