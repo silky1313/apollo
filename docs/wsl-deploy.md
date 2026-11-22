@@ -57,6 +57,12 @@ make down-wsl
 
 `make up-wsl` 会先在本机编译 Web 和 Agent 的产物，再在 WSL 上构建并后台启动。Flyway 的 SQL 打进 `apollo-flyway` 镜像，不从 WSL 磁盘挂迁移目录。MySQL 数据在 WSL 的 Docker 卷 `apollo_mysql-data` 里。
 
+构建 `FROM` 镜像时，匿名令牌由运行 `make` 的本机 Docker 客户端向 `https://auth.docker.io/token` 请求。这个请求只认进程里的 `HTTPS_PROXY`。macOS 系统代理和 WSL 守护进程上的 Clash 都不会被用到。没走代理时，`auth.docker.io` 会被解析到污染地址，连接直接被拒绝，看起来像拉基础镜像失败。本机 Clash 监听 `127.0.0.1:7897` 时这样启动：
+
+```bash
+HTTPS_PROXY=http://127.0.0.1:7897 HTTP_PROXY=http://127.0.0.1:7897 make up-wsl
+```
+
 ## 片库和页面
 
 在设置里新增片库时，绝对路径填容器里的 `/media`。宿主机上的 `/mnt/g/dufs/dufs/vedio` 在容器里不存在，填那个路径会报「路径必须是现存目录」。
