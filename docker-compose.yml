@@ -3,12 +3,19 @@ services:
     build:
       context: .
       dockerfile: agent-server/Dockerfile
-    env_file:
-      - .env
-      - .env.local
     environment:
       VIDEO_SERVER_URL: http://video-server:${VIDEO_SERVER_PORT}
       LOCALES_DIR: /app/locales
+      AGENT_SERVER_PORT: ${AGENT_SERVER_PORT}
+      AGENT_INTERNAL_TOKEN: ${AGENT_INTERNAL_TOKEN}
+      MYSQL_HOST: ${MYSQL_HOST}
+      MYSQL_PORT: ${MYSQL_PORT}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+      AI_API_KEY: ${AI_API_KEY}
+      AI_BASE_URL: ${AI_BASE_URL}
+      AI_MODEL: ${AI_MODEL}
 
   video-server:
     build:
@@ -16,13 +23,21 @@ services:
       dockerfile: video-server/Dockerfile
       args:
         GOPROXY: ${GOPROXY:-https://proxy.golang.org,direct}
-    env_file:
-      - .env
-      - .env.local
     environment:
       MYSQL_DSN: "${MYSQL_USER}:${MYSQL_PASSWORD}@tcp(mysql:3306)/${MYSQL_DATABASE}"
       PLAYBACK_STORAGE_METADATA_DIR: "${PLAYBACK_STORAGE_METADATA_DIR}"
       PLAYBACK_STORAGE_TRANSCODE_DIR: "${PLAYBACK_STORAGE_TRANSCODE_DIR}"
+      VIDEO_SERVER_PORT: ${VIDEO_SERVER_PORT}
+      VIDEO_SERVER_CORS_ALLOWED_ORIGINS: ${VIDEO_SERVER_CORS_ALLOWED_ORIGINS}
+      AGENT_INTERNAL_TOKEN: ${AGENT_INTERNAL_TOKEN}
+      MYSQL_MAX_OPEN_CONNS: ${MYSQL_MAX_OPEN_CONNS}
+      MYSQL_MAX_IDLE_CONNS: ${MYSQL_MAX_IDLE_CONNS}
+      MYSQL_CONN_MAX_LIFE_TIME: ${MYSQL_CONN_MAX_LIFE_TIME}
+      MYSQL_CONN_MAX_IDLE_TIME: ${MYSQL_CONN_MAX_IDLE_TIME}
+      MYSQL_LOG_LEVEL: ${MYSQL_LOG_LEVEL}
+      AUTH_JWT_SECRET: ${AUTH_JWT_SECRET}
+      AUTH_JWT_TTL: ${AUTH_JWT_TTL}
+      I18N_DEFAULT_LANG: ${I18N_DEFAULT_LANG}
     ports:
       - "${VIDEO_SERVER_PORT}:${VIDEO_SERVER_PORT}"
     volumes:

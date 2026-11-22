@@ -1,6 +1,8 @@
-.PHONY: help image-prepare up down logs-video-server logs-nginx logs-agent-server test e2e
+.PHONY: help image-prepare up down up-wsl down-wsl logs-video-server logs-nginx logs-agent-server test e2e
 
 COMPOSE := docker compose --env-file .env --env-file .env.local
+WSL_COMPOSE_FILE := docker-compose.yml:docker-compose.infra.yml:docker-compose.gpu.yml
+WSL_COMPOSE := COMPOSE_FILE="$(WSL_COMPOSE_FILE)" docker --context wsl compose --env-file .env.wsl.local
 E2E_DEV_MEDIA_ROOT := $(CURDIR)/test/testdata/media
 E2E_SCRATCH := $(CURDIR)/test/e2e/scratch
 E2E_COMPOSE_FILE := docker-compose.yml:docker-compose.infra.yml:test/e2e/docker-compose.e2e.yml
@@ -18,6 +20,14 @@ up: image-prepare ## 构建并启动，日志输出到终端
 
 down: ## 停止并移除容器
 	$(COMPOSE) down
+
+up-wsl: image-prepare ## 本机客户端构建，在 wsl 远程引擎启动
+	@test -f .env.wsl.local || { echo "缺少 .env.wsl.local"; exit 1; }
+	@docker context inspect wsl >/dev/null
+	$(WSL_COMPOSE) up --build -d
+
+down-wsl: ## 停止 wsl 远程引擎上的服务
+	$(WSL_COMPOSE) down
 
 logs-video-server: ## 查看 Video Server 日志
 	$(COMPOSE) logs -f video-server
