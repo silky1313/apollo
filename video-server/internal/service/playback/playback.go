@@ -11,6 +11,7 @@ import (
 	filePath "path/filepath"
 	"strings"
 
+	"github.com/silky1313/apollo/video-server/internal/config"
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
@@ -36,6 +37,7 @@ type PlaybackService struct {
 	transcodeDir string
 	// keyframeLock 保证同一个 sha 的同一条视频轨或音轨只有一次提取。
 	keyframeLock runlock.RunLock[keyframeKey, *dto.Keyframe]
+	hwAccel      hwAccel
 }
 
 func NewPlaybackService(
@@ -43,7 +45,10 @@ func NewPlaybackService(
 	mediaInfos *dao.MediaInfoRepository,
 	metadataStore store.StorageBackend,
 	transcodeDir string,
+	hw config.PlaybackHwAccelConfig,
 ) *PlaybackService {
+	accel := newHwAccel(hw)
+	logrus.WithField("hwaccel", accel.name).Info("playback hardware acceleration")
 	return &PlaybackService{
 		videoCollections: videoCollections,
 		mediaInfos:       mediaInfos,
@@ -51,6 +56,7 @@ func NewPlaybackService(
 		streams:          cmap.New[string, *FileStream](),
 		keyframeLock:     runlock.NewRunLock[keyframeKey, *dto.Keyframe](),
 		transcodeDir:     transcodeDir,
+		hwAccel:          accel,
 	}
 }
 

@@ -1,0 +1,9 @@
+# 只在有 NVIDIA GPU 的机器上追加到 COMPOSE_FILE。
+# 例如：COMPOSE_FILE=docker-compose.yml:docker-compose.infra.yml:docker-compose.gpu.yml
+# --gpus all 默认不挂载 NVDEC/NVENC 库，必须打开 video 能力，CUDA 解码才能加载 libnvcuvid。
+services:
+  video-server:
+    gpus: all
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: all
+      PLAYBACK_HWACCEL_NAME: nvenc

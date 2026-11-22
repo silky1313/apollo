@@ -10,6 +10,14 @@ playback:
   storage:
     metadata_dir: ./data/playback/metadata
     transcode_dir: ./data/playback/transcode
+  hwaccel:
+    # cpu / videotoolbox / nvenc / vaapi / qsv。disabled、nvidia、intel 分别等同 cpu、nvenc、qsv。
+    # 环境变量 PLAYBACK_HWACCEL_NAME。
+    name: cpu
+    # libx264、h264_nvenc、h264_qsv 的 preset。vaapi 和 videotoolbox 没有 preset。
+    preset: fast
+    vaapi_device: /dev/dri/renderD128
+    qsv_device: /dev/dri/renderD128
 
 agent:
   # 环境变量 AGENT_INTERNAL_TOKEN。空值一律 401。

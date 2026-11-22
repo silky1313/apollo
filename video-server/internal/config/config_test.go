@@ -78,6 +78,10 @@ func TestLoad(t *testing.T) {
 	if cfg.Playback.Storage.TranscodeDir != "./data/playback/transcode" {
 		t.Errorf("transcode_dir = %q", cfg.Playback.Storage.TranscodeDir)
 	}
+	hw := cfg.Playback.HwAccel
+	if hw.Name != "cpu" || hw.Preset != "fast" || hw.VaapiDevice != "/dev/dri/renderD128" || hw.QsvDevice != "/dev/dri/renderD128" {
+		t.Errorf("hwaccel = %+v", hw)
+	}
 }
 
 func TestLoadMySQLPool(t *testing.T) {
@@ -130,6 +134,30 @@ func TestLoadRequiresSecret(t *testing.T) {
 	env["AUTH_JWT_SECRET"] = ""
 	if _, err := loadWithEnv(t, env); err == nil {
 		t.Fatal("expected error when auth.jwt_secret is empty")
+	}
+}
+
+func TestLoadHwAccel(t *testing.T) {
+	env := baseEnv()
+	env["PLAYBACK_HWACCEL_NAME"] = "nvidia"
+	env["PLAYBACK_HWACCEL_PRESET"] = "medium"
+	env["PLAYBACK_HWACCEL_VAAPI_DEVICE"] = "/dev/dri/renderD129"
+
+	cfg, err := loadWithEnv(t, env)
+	if err != nil {
+		t.Fatal(err)
+	}
+	hw := cfg.Playback.HwAccel
+	if hw.Name != "nvenc" || hw.Preset != "medium" || hw.VaapiDevice != "/dev/dri/renderD129" || hw.QsvDevice != "/dev/dri/renderD128" {
+		t.Errorf("hwaccel = %+v", hw)
+	}
+}
+
+func TestLoadHwAccelInvalidName(t *testing.T) {
+	env := baseEnv()
+	env["PLAYBACK_HWACCEL_NAME"] = "amf"
+	if _, err := loadWithEnv(t, env); err == nil {
+		t.Fatal("expected error for invalid playback.hwaccel.name")
 	}
 }
 

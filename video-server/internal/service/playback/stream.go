@@ -307,6 +307,13 @@ func (ts *Stream) killHead(encoderID int) {
 	ts.heads[encoderID] = DeletedHead
 }
 
+func (ts *Stream) decodeFlags() []string {
+	if ts.file == nil || ts.file.service == nil || ts.file.service.hwAccel.name == "" {
+		return nil
+	}
+	return ts.file.service.hwAccel.decodeFlags
+}
+
 func (ts *Stream) run(ctx context.Context, start int32) error {
 	ctx = context.WithoutCancel(ctx)
 	length, isDone := ts.keyframes.Length()
@@ -381,7 +388,7 @@ func (ts *Stream) run(ctx context.Context, start int32) error {
 
 	args := []string{"-nostats", "-hide_banner", "-loglevel", "warning"}
 	if ts.handle.getFlags()&VideoF != 0 {
-		args = append(args, hardwareDecodeFlags()...)
+		args = append(args, ts.decodeFlags()...)
 	}
 	if startRef != 0 {
 		if ts.handle.getFlags()&VideoF != 0 {

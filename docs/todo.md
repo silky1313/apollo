@@ -7,7 +7,7 @@
 - [ ] 长期偏好记忆：按用户保存 Agent 写入的明确偏好，跨对话保留；推荐先读仍有效条目，再用观看历史。改口时同主题新条目覆盖旧条目（旧条目保留但不进上下文），不从观看状态自动生成。
 - [ ] ASS/SSA 特效字幕原样渲染：播放页用 `JASSUB` 画布层渲染 `.ass` / `.ssa`，与 `PgsSubtitle` 并列并复用时间偏移；用 `MediaInfoResult.Fonts`（`GetAttachment`）还原内嵌字体、排版与特效，不再转 VTT。
 - [ ] 播放会话追踪与孤儿转码回收：参照 Kyoo `tracker.go`，按 `clientId` 追踪活跃流与分片位置。切音轨或画质、拖动超过 100 个分片、客户端闲置超时后终止无用流或孤儿 `Head`；无人观看且超过保留期后移除 `FileStream` 并清理 `transcodeDir`。
-- [ ] GPU 硬件加速转码：参照 Kyoo `hwaccel.go`，在 `config` 配置加速后端（默认 CPU，支持 `videotoolbox` / `nvenc` / `vaapi` / `qsv`）与编码预设，补齐 `video_stream.go` 的硬件编解码与缩放；解码回退时衔接像素格式转换与 GPU 缩放滤镜。
+- [x] GPU 硬件加速转码：参照 Kyoo `hwaccel.go`，在 `config` 配置加速后端（默认 CPU，支持 `videotoolbox` / `nvenc` / `vaapi` / `qsv`）与编码预设，补齐 `video_stream.go` 的硬件编解码与缩放；解码回退时衔接像素格式转换与 GPU 缩放滤镜。
 - [ ] TMDB 工具：Agent 用 TMDB 回答评分、演职员与简介，并推荐片库外的片子（保持文本，不出播放卡片）；API key 走 `.env.local`，不进仓库。
 
 # 不紧急不重要

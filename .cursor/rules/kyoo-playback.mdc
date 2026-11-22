@@ -19,6 +19,7 @@ alwaysApply: false
 ## 落点
 
 - `GetVideoIndex`、`getVideoStream` 在 `file_stream.go`。`getVideoStream` 只做 GetOrCreate、`NewVideoStream`、`ready.Wait()`。
+- Kyoo 的 `HwAccelT` 对应 `config.PlaybackHwAccelConfig` 和 `playback/hwaccel.go`。解码参数在 `stream.go` 拼进 ffmpeg，编码和缩放在 `video_stream.go`。
 - `VideoStream` 和 `NewVideoStream` 在 `video_stream.go`。`VideoStream` 嵌入 `Stream`，再加 video 和 quality。轨道是否存在、创建流放在 `NewVideoStream`。
 - `Stream`、`StreamHandle`、`NewStream`、`GetIndex`、`Segment`、`Head`、`Flags` 在 `stream.go`。分片转码还没实现时，这些字段照样保留。
 - `getKeyframes`、`getVideoKeyframes`、`getAudioKeyframes` 在 `keyframe.go`。签名与 Kyoo 相同。提取出错且还没放行时，由调用方 `Ready.Done()`。音轨按每 4 秒取 1 秒的包时间。

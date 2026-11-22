@@ -7,6 +7,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/silky1313/apollo/video-server/internal/config"
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
 	"github.com/silky1313/apollo/video-server/pkg/cmap"
@@ -164,6 +165,112 @@ func TestVideoTranscodeArgs(t *testing.T) {
 		if !strings.Contains(got, part) {
 			t.Fatalf("transcode args missing %q\n%s", part, got)
 		}
+	}
+}
+
+func TestVideoTranscodeArgsHardware(t *testing.T) {
+	video := &dto.MediaVideoResult{Index: 0, Width: 1920, Height: 1080}
+	cases := []struct {
+		name    string
+		cfg     config.PlaybackHwAccelConfig
+		present []string
+		absent  []string
+	}{
+		{
+			name: "videotoolbox",
+			cfg:  config.PlaybackHwAccelConfig{Name: "videotoolbox"},
+			present: []string{
+				"-c:v h264_videotoolbox",
+				"-profile:v high",
+				"-vf format=nv12|videotoolbox_vld,hwupload,scale_vt=1280:720",
+			},
+			absent: []string{"-preset", "-forced-idr", "libx264"},
+		},
+		{
+			name: "nvenc",
+			cfg:  config.PlaybackHwAccelConfig{Name: "nvidia", Preset: "medium"},
+			present: []string{
+				"-c:v h264_nvenc",
+				"-preset medium",
+				"-no-scenecut 1",
+				"-vf format=nv12|cuda,hwupload,scale_cuda=1280:720:format=nv12",
+				"-forced-idr 1",
+			},
+		},
+		{
+			name: "vaapi",
+			cfg:  config.PlaybackHwAccelConfig{Name: "vaapi", VaapiDevice: "/dev/dri/renderD129"},
+			present: []string{
+				"-c:v h264_vaapi",
+				"-vf format=nv12|vaapi,hwupload,scale_vaapi=1280:720:format=nv12",
+			},
+			absent: []string{"-preset"},
+		},
+		{
+			name: "qsv",
+			cfg:  config.PlaybackHwAccelConfig{Name: "intel", Preset: "faster", QsvDevice: "/dev/dri/renderD129"},
+			present: []string{
+				"-c:v h264_qsv",
+				"-preset faster",
+				"-vf format=nv12|qsv,hwupload,scale_qsv=1280:720:format=nv12",
+			},
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			accel := newHwAccel(tc.cfg)
+			vs := &VideoStream{
+				Stream:  Stream{file: &FileStream{service: &PlaybackService{hwAccel: accel}}},
+				video:   video,
+				quality: video720p,
+			}
+			got := strings.Join(vs.getTranscodeArgs("1"), " ")
+			for _, part := range tc.present {
+				if !strings.Contains(got, part) {
+					t.Fatalf("missing %q\n%s", part, got)
+				}
+			}
+			for _, part := range tc.absent {
+				if strings.Contains(got, part) {
+					t.Fatalf("unexpected %q\n%s", part, got)
+				}
+			}
+
+			vs.quality = videoTranscode
+			got = strings.Join(vs.getTranscodeArgs("1"), " ")
+			if accel.noResizeFilter == "" {
+				if strings.Contains(got, "-vf ") {
+					t.Fatalf("transcode should not scale\n%s", got)
+				}
+				return
+			}
+			if !strings.Contains(got, "-vf "+accel.noResizeFilter) {
+				t.Fatalf("transcode filter = %s", got)
+			}
+		})
+	}
+}
+
+func TestDecodeFlags(t *testing.T) {
+	accel := newHwAccel(config.PlaybackHwAccelConfig{Name: "videotoolbox"})
+	stream := &Stream{file: &FileStream{service: &PlaybackService{hwAccel: accel}}}
+	got := strings.Join(stream.decodeFlags(), " ")
+	for _, part := range []string{"-init_hw_device videotoolbox=vt", "-filter_hw_device vt", "-hwaccel videotoolbox"} {
+		if !strings.Contains(got, part) {
+			t.Fatalf("decode flags missing %q\n%s", part, got)
+		}
+	}
+	if strings.Contains(got, "hwaccel_output_format") {
+		t.Fatalf("videotoolbox should download frames before the format filter\n%s", got)
+	}
+
+	vaapi := newHwAccel(config.PlaybackHwAccelConfig{Name: "vaapi", VaapiDevice: "/dev/dri/renderD129"})
+	if !strings.Contains(strings.Join(vaapi.decodeFlags, " "), "-vaapi_device /dev/dri/renderD129") {
+		t.Fatalf("vaapi device = %v", vaapi.decodeFlags)
+	}
+	qsv := newHwAccel(config.PlaybackHwAccelConfig{Name: "qsv", QsvDevice: "/dev/dri/renderD130"})
+	if !strings.Contains(strings.Join(qsv.decodeFlags, " "), "-qsv_device /dev/dri/renderD130") {
+		t.Fatalf("qsv device = %v", qsv.decodeFlags)
 	}
 }
 

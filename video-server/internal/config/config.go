@@ -64,6 +64,20 @@ type AgentConfig struct {
 
 type PlaybackConfig struct {
 	Storage PlaybackStorageConfig `mapstructure:"storage"`
+	HwAccel PlaybackHwAccelConfig `mapstructure:"hwaccel"`
+}
+
+// PlaybackHwAccelConfig 是转码的硬件加速后端和编码预设。
+// 设备路径只在对应后端使用。
+type PlaybackHwAccelConfig struct {
+	// Name 为 cpu / videotoolbox / nvenc / vaapi / qsv。空值按 cpu。
+	Name string `mapstructure:"name"`
+	// Preset 传给 libx264、h264_nvenc、h264_qsv。vaapi 和 videotoolbox 没有这项。
+	Preset string `mapstructure:"preset"`
+	// VaapiDevice 是 VAAPI 的 DRM 渲染节点。
+	VaapiDevice string `mapstructure:"vaapi_device"`
+	// QsvDevice 是 QSV 的 DRM 渲染节点。
+	QsvDevice string `mapstructure:"qsv_device"`
 }
 
 type PlaybackStorageConfig struct {
@@ -121,10 +135,38 @@ func (c *Config) validate() error {
 	case c.Playback.Storage.TranscodeDir == "":
 		return fmt.Errorf("playback.storage.transcode_dir is not set")
 	}
+	if err := c.Playback.HwAccel.normalize(); err != nil {
+		return err
+	}
 	switch c.MySQL.LogLevel {
 	case "silent", "error", "warn", "info":
 	default:
 		return fmt.Errorf("mysql.log_level %q must be one of silent/error/warn/info", c.MySQL.LogLevel)
+	}
+	return nil
+}
+
+func (c *PlaybackHwAccelConfig) normalize() error {
+	switch c.Name {
+	case "", "cpu", "disabled":
+		c.Name = "cpu"
+	case "videotoolbox":
+	case "nvenc", "nvidia":
+		c.Name = "nvenc"
+	case "vaapi":
+	case "qsv", "intel":
+		c.Name = "qsv"
+	default:
+		return fmt.Errorf("playback.hwaccel.name %q must be one of cpu/videotoolbox/nvenc/vaapi/qsv", c.Name)
+	}
+	if c.Preset == "" {
+		c.Preset = "fast"
+	}
+	if c.VaapiDevice == "" {
+		c.VaapiDevice = "/dev/dri/renderD128"
+	}
+	if c.QsvDevice == "" {
+		c.QsvDevice = "/dev/dri/renderD128"
 	}
 	return nil
 }

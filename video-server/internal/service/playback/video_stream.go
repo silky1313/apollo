@@ -61,6 +61,13 @@ func (vs *VideoStream) getInitPath(encoderID int) string {
 	return fmt.Sprintf("%s/init-%s-%d.mp4", vs.file.out, vs.quality, encoderID)
 }
 
+func (vs *VideoStream) accel() hwAccel {
+	if vs.file != nil && vs.file.service != nil && vs.file.service.hwAccel.name != "" {
+		return vs.file.service.hwAccel
+	}
+	return cpuHwAccel("fast")
+}
+
 func (vs *VideoStream) getTranscodeArgs(segments string) []string {
 	args := []string{
 		"-map", fmt.Sprintf("0:V:%d", vs.video.Index),
@@ -70,16 +77,17 @@ func (vs *VideoStream) getTranscodeArgs(segments string) []string {
 		return args
 	}
 
-	args = append(args, hardwareEncodeFlags()...)
+	accel := vs.accel()
+	args = append(args, accel.encodeFlags...)
 	quality := vs.quality
 	if vs.quality != videoTranscode {
 		width := int32(float64(vs.quality.height()) / float64(vs.video.Height) * float64(vs.video.Width))
 		width = closestMultiple(width, 2)
-		if filter := hardwareScaleFilter(); filter != "" {
+		if filter := accel.scaleFilter; filter != "" {
 			args = append(args, "-vf", fmt.Sprintf(filter, width, vs.quality.height()))
 		}
 	} else {
-		if filter := hardwareNoResizeFilter(); filter != "" {
+		if filter := accel.noResizeFilter; filter != "" {
 			args = append(args, "-vf", filter)
 		}
 		// transcode 没有自己的码率，落到不低于源分辨率的那一档。
@@ -94,8 +102,12 @@ func (vs *VideoStream) getTranscodeArgs(segments string) []string {
 		"-bufsize", fmt.Sprint(quality.maxBitrate()*5),
 		"-b:v", fmt.Sprint(quality.averageBitrate()),
 		"-maxrate", fmt.Sprint(quality.maxBitrate()),
-		// 只在转码时生效。forced-idr 让切点是 IDR，-f hls 才能按关键帧切开。
-		"-forced-idr", "1",
+	)
+	// forced-idr 让切点是 IDR，-f hls 才能按关键帧切开。没有这个参数的编码器不要传。
+	if accel.forceIDR {
+		args = append(args, "-forced-idr", "1")
+	}
+	args = append(args,
 		"-force_key_frames", segments,
 		"-strict", "-2",
 	)
@@ -109,28 +121,4 @@ func closestMultiple(n int32, x int32) int32 {
 	n += x / 2
 	n -= n % x
 	return n
-}
-
-// hardwareDecodeFlags、hardwareEncodeFlags 目前固定走 CPU。和 Kyoo 关闭硬件加速时的参数一致。
-func hardwareDecodeFlags() []string {
-	return nil
-}
-
-// 后续增加配置，现在先走默认值，这三个方法应该都是配置的
-func hardwareEncodeFlags() []string {
-	return []string{
-		"-c:v", "libx264",
-		"-preset", "fast",
-		// 关掉场景检测，避免它在 force_key_frames 之外另插关键帧，导致分片切不开。
-		"-sc_threshold", "0",
-		"-pix_fmt", "yuv420p",
-	}
-}
-
-func hardwareScaleFilter() string {
-	return "scale=%d:%d"
-}
-
-func hardwareNoResizeFilter() string {
-	return ""
 }
