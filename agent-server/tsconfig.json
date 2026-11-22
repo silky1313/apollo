@@ -3,8 +3,7 @@
 	"compilerOptions": {
 		"noEmit": true,
 		"paths": {
-			"@apollo/agent": ["../library/node/packages/agent/src/index.ts"],
-			"@apollo/telemetry": ["./packages/telemetry/src/index.ts"]
+			"@apollo/agent": ["../library/node/packages/agent/src/index.ts"]
 		}
 	},
 	"include": [
