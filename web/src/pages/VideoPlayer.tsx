@@ -17,6 +17,16 @@ import {
 } from '../utils/playback'
 import { videosPath } from '../utils/route'
 
+// 页面走局域网 HTTP 时不是安全上下文，crypto.randomUUID 不可用。
+function newClientId(): string {
+  const bytes = new Uint8Array(16)
+  crypto.getRandomValues(bytes)
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 const PROGRESS_INTERVAL_MS = 5000
 const RESUME_NOTICE_MS = 6000
 // 局域网片库先按最高兼容档起播，避免窗口尺寸把片源压成需要转码的低分辨率。
@@ -35,7 +45,7 @@ export function VideoPlayer() {
   const collection = params.collection ?? ''
   const path = params['*'] ?? ''
   const navigate = useNavigate()
-  const clientId = useMemo(() => crypto.randomUUID(), [collection, path])
+  const clientId = useMemo(() => newClientId(), [collection, path])
 
   const handleBack = () => {
     if (window.history.length > 1) {
