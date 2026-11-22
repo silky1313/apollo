@@ -1,5 +1,5 @@
-import type { AgentTool } from "@apollo/agent";
-import { Type } from "@earendil-works/pi-ai";
+import type { AgentTool } from "@earendil-works/pi-agent-core";
+import { Type } from "typebox";
 
 import type { VideoServerClient } from "../../client/video-server.js";
 

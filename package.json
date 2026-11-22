@@ -10,7 +10,7 @@
     "library/node/packages/*"
   ],
   "scripts": {
-    "build:agent-server": "npm run build --workspace=@apollo/agent && npm run build --workspace=@apollo/chat-protocol && npm run build --workspace=@apollo/agent-server",
+    "build:agent-server": "npm run build --workspace=@apollo/chat-protocol && npm run build --workspace=@apollo/agent-server",
     "build": "npm run build:agent-server && npm run build --workspace=apollo-web",
     "check": "npm run check --workspace=apollo-agent-server && npm run build --workspace=@apollo/chat-protocol && npm run build --workspace=apollo-web",
     "test": "npm run test --workspace=@apollo/agent-server && npm run test --workspace=apollo-web",

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import type { AddressInfo } from "node:net";
 import test from "node:test";
 
-import type { AgentMessage } from "@apollo/agent";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ChatEvent } from "@apollo/chat-protocol";
 import express from "express";
 

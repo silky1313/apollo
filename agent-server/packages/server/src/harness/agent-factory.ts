@@ -1,4 +1,4 @@
-import { Agent, type AgentMessage, type StreamFn } from "@apollo/agent";
+import { Agent, type AgentMessage, type StreamFn } from "@earendil-works/pi-agent-core";
 import type { Model } from "@earendil-works/pi-ai";
 import { deepseekProvider } from "@earendil-works/pi-ai/providers/deepseek";
 import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models";
@@ -41,6 +41,7 @@ export class DefaultAgentFactory implements AgentFactory {
 			},
 			streamFn: this.streamFn,
 			getApiKey: this.getApiKey,
+			identity: { attribution: null },
 		});
 	}
 }

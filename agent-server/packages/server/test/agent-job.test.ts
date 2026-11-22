@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import type { Agent, AgentEvent, AgentMessage } from "@apollo/agent";
+import type { Agent, AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
 import type { ChatEvent } from "@apollo/chat-protocol";
 
 import type { ChatMessage, ChatMessageRepository } from "../src/dao/chat-message.ts";

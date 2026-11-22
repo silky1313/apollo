@@ -1,15 +1,11 @@
 {
 	"extends": "./tsconfig.base.json",
 	"compilerOptions": {
-		"noEmit": true,
-		"paths": {
-			"@apollo/agent": ["../library/node/packages/agent/src/index.ts"]
-		}
+		"noEmit": true
 	},
 	"include": [
 		"packages/*/src/**/*.ts",
-		"packages/*/test/**/*.ts",
-		"../library/node/packages/agent/src/**/*.ts"
+		"packages/*/test/**/*.ts"
 	],
 	"exclude": ["**/dist/**"]
 }

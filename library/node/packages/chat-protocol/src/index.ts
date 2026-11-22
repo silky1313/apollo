@@ -1,3 +1,3 @@
-export type { AgentEvent, AgentMessage } from "@apollo/agent";
+export type { AgentEvent, AgentMessage } from "@earendil-works/pi-agent-core";
 
 export type { ChatEvent, ChatMessageEndEvent } from "./event.js";

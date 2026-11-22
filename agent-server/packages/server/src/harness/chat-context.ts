@@ -1,4 +1,4 @@
-import type { AgentMessage } from "@apollo/agent";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { TextContent } from "@earendil-works/pi-ai";
 
 import type { ChatMessage } from "../dao/chat-message.js";

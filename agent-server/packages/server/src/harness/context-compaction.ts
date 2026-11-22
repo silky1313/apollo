@@ -1,4 +1,4 @@
-import type { Agent, AgentMessage } from "@apollo/agent";
+import type { Agent, AgentMessage } from "@earendil-works/pi-agent-core";
 import { normalizeContext, type Message, type Usage } from "@earendil-works/pi-ai";
 
 import type { CompactionConfig } from "../config/config.js";

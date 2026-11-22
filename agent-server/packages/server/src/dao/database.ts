@@ -1,4 +1,4 @@
-import type { AgentMessage } from "@apollo/agent";
+import type { AgentMessage } from "@earendil-works/pi-agent-core";
 import type { AssistantMessage, ToolResultMessage, Usage, UserMessage } from "@earendil-works/pi-ai";
 import { CamelCasePlugin, Kysely, MysqlDialect, type Generated, type JSONColumnType } from "kysely";
 import { createPool } from "mysql2";

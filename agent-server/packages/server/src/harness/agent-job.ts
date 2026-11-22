@@ -5,7 +5,7 @@ import type {
 	AgentLoopTurnUpdate,
 	AgentMessage,
 	PrepareNextTurnContext,
-} from "@apollo/agent";
+} from "@earendil-works/pi-agent-core";
 import type { ChatEvent } from "@apollo/chat-protocol";
 import { isContextOverflow } from "@earendil-works/pi-ai/utils/overflow";
 

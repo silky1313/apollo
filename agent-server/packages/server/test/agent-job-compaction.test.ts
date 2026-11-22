@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { Agent, type AgentMessage, type StreamFn } from "@apollo/agent";
+import { Agent, type AgentMessage, type StreamFn } from "@earendil-works/pi-agent-core";
 import type { ChatEvent } from "@apollo/chat-protocol";
 import {
 	createAssistantMessageEventStream,

@@ -1,4 +1,4 @@
-import type { AgentEvent } from "@apollo/agent";
+import type { AgentEvent } from "@earendil-works/pi-agent-core";
 
 export type ChatMessageEndEvent = Extract<
   AgentEvent,

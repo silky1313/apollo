@@ -9,8 +9,8 @@
 		"start": "npm --prefix .. run start --workspace=@apollo/agent-server",
 		"check": "tsc --noEmit",
 		"test": "npm --prefix .. run test --workspace=@apollo/agent-server",
-		"lint": "cd .. && eslint \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\" \"library/node/packages/agent/src/**/*.ts\" && prettier --check \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\" \"library/node/packages/agent/src/**/*.ts\"",
-		"format": "cd .. && prettier --write \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\" \"library/node/packages/agent/src/**/*.ts\""
+		"lint": "cd .. && eslint \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\" && prettier --check \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\"",
+		"format": "cd .. && prettier --write \"agent-server/packages/*/src/**/*.ts\" \"agent-server/packages/*/test/**/*.ts\""
 	},
 	"devDependencies": {
 		"@eslint/js": "^10.0.1",
