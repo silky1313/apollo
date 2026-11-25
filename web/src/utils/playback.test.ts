@@ -10,6 +10,7 @@ import {
   seekTarget,
   subtitleLabel,
   subtitleVttUrl,
+  writeCueOffset,
 } from './playback'
 
 const subtitle = (patch: Partial<MediaSubtitle>): MediaSubtitle => ({
@@ -69,4 +70,17 @@ test('progress duration prefers the probed media duration', () => {
   assert.equal(reportDuration(5400, 8), 5400)
   assert.equal(reportDuration(0, 90), 90)
   assert.equal(reportDuration(Number.NaN, Number.POSITIVE_INFINITY), null)
+})
+
+test('subtitle offset rewrites cues from their original times', () => {
+  const cue = { startTime: 10, endTime: 12 }
+  writeCueOffset(cue, 0.5)
+  assert.equal(cue.startTime, 10.5)
+  assert.equal(cue.endTime, 12.5)
+  writeCueOffset(cue, 1)
+  assert.equal(cue.startTime, 11)
+  assert.equal(cue.endTime, 13)
+  writeCueOffset(cue, 0)
+  assert.equal(cue.startTime, 10)
+  assert.equal(cue.endTime, 12)
 })

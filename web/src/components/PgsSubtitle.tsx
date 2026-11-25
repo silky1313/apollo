@@ -1,23 +1,23 @@
-import { useEffect, useRef, type RefObject } from 'react'
+import { useEffect, useRef } from 'react'
 import { PgsRenderer } from 'libpgs'
 import pgsWorkerUrl from 'libpgs/dist/libpgs.worker.js?url'
 
 interface PgsSubtitleProps {
-  videoRef: RefObject<HTMLVideoElement | null>
+  video: HTMLVideoElement
   url: string
   offsetSec: number
 }
 
 // PGS 是位图字幕，浏览器的 <track> 画不了。libpgs 把 .sup 解成图片，按视频时间贴到画布上。
+// 字幕整份解析完才出现，这期间不暂停视频。
 // 正的 offsetSec 表示字幕延后，和文本字幕把 cue 时间往后推是同一个方向。
-export function PgsSubtitle({ videoRef, url, offsetSec }: PgsSubtitleProps) {
+export function PgsSubtitle({ video, url, offsetSec }: PgsSubtitleProps) {
   const hostRef = useRef<HTMLDivElement>(null)
   const rendererRef = useRef<PgsRenderer | null>(null)
 
   useEffect(() => {
     const host = hostRef.current
-    const video = videoRef.current
-    if (!host || !video) return
+    if (!host) return
 
     const canvas = document.createElement('canvas')
     canvas.className = 'pointer-events-none absolute inset-0 h-full w-full'
@@ -41,7 +41,7 @@ export function PgsSubtitle({ videoRef, url, offsetSec }: PgsSubtitleProps) {
     }
     // 偏移只改 timeOffset。把 offsetSec 放进依赖会重新下载整份 .sup。
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [videoRef, url])
+  }, [video, url])
 
   useEffect(() => {
     const renderer = rendererRef.current

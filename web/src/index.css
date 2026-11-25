@@ -46,7 +46,6 @@ body {
   background: #8ea8c8;
 }
 
-/* 进度条出现前先挡住画面。按住期间控制条保持可见。 */
 .player-stage {
   position: relative;
   width: 100%;
@@ -63,15 +62,4 @@ body {
   height: 100%;
   object-fit: contain;
   object-position: center;
-}
-.player-hold video,
-.player-hold .pgs-subtitle {
-  opacity: 0;
-}
-.player-hold .video-controls-content {
-  opacity: 1 !important;
-  translate: none !important;
-  scale: none !important;
-  filter: none !important;
-  pointer-events: auto !important;
 }

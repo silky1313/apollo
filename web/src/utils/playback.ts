@@ -55,3 +55,35 @@ export function reportDuration(mediaDuration: number, playerDuration: number): n
   if (Number.isFinite(playerDuration) && playerDuration > 0) return playerDuration
   return null
 }
+
+export interface CueTiming {
+  startTime: number
+  endTime: number
+}
+
+const cueOriginals = new WeakMap<CueTiming, { start: number; end: number }>()
+
+// 偏移记在 cue 第一次出现时的时间上。之后改偏移按这个原点重写，轨道重载不会把增量再加一遍。
+export function writeCueOffset(cue: CueTiming, offsetSec: number): void {
+  let original = cueOriginals.get(cue)
+  if (!original) {
+    original = { start: cue.startTime, end: cue.endTime }
+    cueOriginals.set(cue, original)
+  }
+  const startTime = original.start + offsetSec
+  const endTime = original.end + offsetSec
+  if (cue.startTime !== startTime) cue.startTime = startTime
+  if (cue.endTime !== endTime) cue.endTime = endTime
+}
+
+export function applySubtitleOffset(video: HTMLVideoElement, offsetSec: number): void {
+  for (const track of video.textTracks) {
+    if (track.kind !== 'subtitles' && track.kind !== 'captions') continue
+    const cues = track.cues
+    if (!cues) continue
+    for (let i = 0; i < cues.length; i++) {
+      const cue = cues[i]
+      if (cue) writeCueOffset(cue, offsetSec)
+    }
+  }
+}

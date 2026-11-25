@@ -1,20 +1,21 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { VideoPlayer as VjsPlayer, VideoSkin } from '@videojs/react/video'
+import { selectAudioTrack, selectQuality, selectTextTrack } from '@videojs/core/dom'
+import { VideoPlayer as VjsPlayer, VideoSkin, usePlayer } from '@videojs/react/video'
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video'
 import { fetchPlaybackInfo, fetchVideoViewHistory, reportProgress } from '../api'
 import { PgsSubtitle } from '../components/PgsSubtitle'
 import { formatClock } from '../utils/format'
 import {
+  applySubtitleOffset,
   isBitmapSubtitle,
   isPlayableSubtitle,
   playbackMasterUrl,
-  reportDuration,
-  seekTarget,
   subtitleLabel,
   subtitleVttUrl,
   type PlayableSubtitle,
 } from '../utils/playback'
+import { watchPlayback } from '../utils/playback-session'
 import { videosPath } from '../utils/route'
 
 // 页面走局域网 HTTP 时不是安全上下文，crypto.randomUUID 不可用。
@@ -27,18 +28,35 @@ function newClientId(): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
 }
 
-const PROGRESS_INTERVAL_MS = 5000
 const RESUME_NOTICE_MS = 6000
 // 局域网片库先按最高兼容档起播，避免窗口尺寸把片源压成需要转码的低分辨率。
 const INITIAL_BANDWIDTH = 50_000_000
 
-interface TrackChoice {
-  id: string
-  label: string
-  active: boolean
+type Picker = 'subtitle' | 'audio' | 'quality' | null
+
+interface PlaybackSession {
+  key: string
+  resumeSec: number | null
+  duration: number
+  subtitles: PlayableSubtitle[]
+  shown: PlayableSubtitle | null
+  subtitlesReady: boolean
+  offset: number
+  picker: Picker
 }
 
-type Picker = 'subtitle' | 'audio' | 'video' | null
+function emptySession(key: string): PlaybackSession {
+  return {
+    key,
+    resumeSec: null,
+    duration: 0,
+    subtitles: [],
+    shown: null,
+    subtitlesReady: false,
+    offset: 0,
+    picker: null,
+  }
+}
 
 export function VideoPlayer() {
   const params = useParams()
@@ -46,6 +64,12 @@ export function VideoPlayer() {
   const path = params['*'] ?? ''
   const navigate = useNavigate()
   const clientId = useMemo(() => newClientId(), [collection, path])
+  const mediaKey = `${collection}\0${path}`
+  const [session, setSession] = useState(() => emptySession(mediaKey))
+  if (session.key !== mediaKey) setSession(emptySession(mediaKey))
+  const active = session.key === mediaKey ? session : emptySession(mediaKey)
+
+  const [resumedAt, setResumedAt] = useState<number | null>(null)
 
   const handleBack = () => {
     if (window.history.length > 1) {
@@ -56,191 +80,215 @@ export function VideoPlayer() {
     navigate(videosPath(collection, dir))
   }
 
-  const shellRef = useRef<HTMLDivElement>(null)
-  const videoRef = useRef<HTMLVideoElement>(null)
-  const pendingSeekRef = useRef<number | null>(null)
-  const reportEnabledRef = useRef(false)
-  const holdRef = useRef(true)
-  const [holding, setHolding] = useState(true)
-  const [subtitleOffset, setSubtitleOffset] = useState(0)
-  const [picker, setPicker] = useState<Picker>(null)
-  const [subtitles, setSubtitles] = useState<PlayableSubtitle[]>([])
-  const [shownSubtitle, setShownSubtitle] = useState<PlayableSubtitle | null>(null)
-  const [subtitlesReady, setSubtitlesReady] = useState(false)
-  const [audioTracks, setAudioTracks] = useState<TrackChoice[]>([])
-  const [videoTracks, setVideoTracks] = useState<TrackChoice[]>([])
-  const [showControls, setShowControls] = useState(true)
-  const [resumedAt, setResumedAt] = useState<number | null>(null)
-  const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const patch = useCallback(
+    (next: Partial<PlaybackSession>) => {
+      setSession((current) => (current.key === mediaKey ? { ...current, ...next } : current))
+    },
+    [mediaKey],
+  )
 
   useEffect(() => {
-    const video = videoRef.current
-    const shell = shellRef.current
-    if (!video || !shell) return
-
     let disposed = false
-    let applyingSeek = false
-    let lastReported = -1
-    const mediaDuration = { current: 0 }
-    holdRef.current = true
-    setHolding(true)
-    pendingSeekRef.current = null
-    reportEnabledRef.current = false
-    setSubtitles([])
-    setShownSubtitle(null)
-    setSubtitlesReady(false)
-    setAudioTracks([])
-    setVideoTracks([])
-    setPicker(null)
-    setSubtitleOffset(0)
-
-    // 分片列表在关键帧扫完前没有全片时长。用探测时长撑开进度条，再放画面。
-    const reveal = () => {
-      if (disposed || !holdRef.current) return
-      const timeline = reportDuration(mediaDuration.current, nativeDuration(video))
-      if (timeline === null || !progressVisible(shell)) return
-      pinMediaDuration(video, timeline)
-      holdRef.current = false
-      setHolding(false)
-      void video.play().catch(() => {})
-    }
-
-    const report = ({ ended = false, keepalive = false } = {}) => {
-      if (!reportEnabledRef.current || disposed) return
-      const durationSec = reportDuration(mediaDuration.current, video.duration)
-      const positionSec = video.currentTime
-      if (durationSec === null || !Number.isFinite(positionSec)) return
-      if (!ended && Math.abs(positionSec - lastReported) < 1) return
-      lastReported = positionSec
-      reportProgress({ collection, path, positionSec, durationSec, ended }, keepalive).catch(() => {})
-    }
-
-    const applySeek = () => {
-      const pending = pendingSeekRef.current
-      if (pending === null || disposed) return
-      const seekable = video.seekable
-      const seekableEnd = seekable.length > 0 ? seekable.end(seekable.length - 1) : 0
-      const target = seekTarget(pending, seekableEnd, mediaDuration.current)
-      if (target === null) return
-      if (Math.abs(video.currentTime - target) <= 1) {
-        pendingSeekRef.current = null
-        reportEnabledRef.current = true
-        return
-      }
-      applyingSeek = true
-      video.currentTime = target
-      applyingSeek = false
-    }
-
-    const syncTracks = () => {
-      if (disposed) return
-      setAudioTracks(readTracks(video.audioTracks, 'enabled', '音轨'))
-      setVideoTracks(readTracks(video.videoTracks, 'selected', '画面'))
-    }
-
-    const onLoaded = () => {
-      reveal()
-      applySeek()
-    }
-    const onSeeking = () => {
-      const pending = pendingSeekRef.current
-      if (applyingSeek || pending === null) return
-      // 播放列表带 EXT-X-START:0，起播时会先跳到片头。这不是用户拖动。
-      if (video.currentTime < 0.5 && pending > 1) return
-      pendingSeekRef.current = null
-      reportEnabledRef.current = true
-      setResumedAt(null)
-    }
-    const onPause = () => report()
-    const onEnded = () => report({ ended: true })
-
-    video.addEventListener('loadedmetadata', onLoaded)
-    video.addEventListener('progress', applySeek)
-    video.addEventListener('durationchange', onLoaded)
-    video.addEventListener('seeked', applySeek)
-    video.addEventListener('seeking', onSeeking)
-    video.addEventListener('pause', onPause)
-    video.addEventListener('ended', onEnded)
-    listenTracks(video.audioTracks, syncTracks)
-    listenTracks(video.videoTracks, syncTracks)
-
-    let frame = 0
-    const watchBar = () => {
-      reveal()
-      if (!disposed && holdRef.current) frame = window.requestAnimationFrame(watchBar)
-    }
-    frame = window.requestAnimationFrame(watchBar)
-
     fetchVideoViewHistory(collection, path)
       .then((rec) => {
         if (disposed) return
-        if (rec && rec.resumeSec > 0) {
-          pendingSeekRef.current = rec.resumeSec
-          setResumedAt(rec.resumeSec)
-          applySeek()
-        } else {
-          reportEnabledRef.current = true
-        }
+        patch({ resumeSec: rec && rec.resumeSec > 0 ? rec.resumeSec : 0 })
       })
       .catch(() => {
-        if (!disposed) reportEnabledRef.current = true
+        if (!disposed) patch({ resumeSec: 0 })
       })
+    return () => {
+      disposed = true
+    }
+  }, [collection, path, patch])
 
+  useEffect(() => {
+    let disposed = false
     fetchPlaybackInfo(collection, path)
       .then((info) => {
         if (disposed) return
-        mediaDuration.current = info.duration
-        reveal()
         const playable = (info.subtitles ?? []).filter(isPlayableSubtitle)
-        setSubtitles(playable)
-        setSubtitlesReady(true)
-        const preferred = playable.find((item) => item.isDefault) ?? null
-        setShownSubtitle(preferred)
-        applySeek()
+        patch({
+          duration: info.duration,
+          subtitles: playable,
+          shown: playable.find((item) => item.isDefault) ?? null,
+          subtitlesReady: true,
+        })
       })
       .catch(() => {
-        if (!disposed) setSubtitlesReady(true)
+        if (!disposed) patch({ subtitlesReady: true })
       })
-
-    const timer = window.setInterval(() => {
-      if (!video.paused) report()
-    }, PROGRESS_INTERVAL_MS)
-    const onVisibility = () => {
-      if (document.visibilityState === 'hidden') report({ keepalive: true })
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-
     return () => {
       disposed = true
-      window.cancelAnimationFrame(frame)
-      window.clearInterval(timer)
-      document.removeEventListener('visibilitychange', onVisibility)
-      video.removeEventListener('loadedmetadata', onLoaded)
-      video.removeEventListener('progress', applySeek)
-      video.removeEventListener('durationchange', onLoaded)
-      video.removeEventListener('seeked', applySeek)
-      video.removeEventListener('seeking', onSeeking)
-      video.removeEventListener('pause', onPause)
-      video.removeEventListener('ended', onEnded)
-      unlistenTracks(video.audioTracks, syncTracks)
-      unlistenTracks(video.videoTracks, syncTracks)
-      report({ keepalive: true })
-      setResumedAt(null)
     }
-  }, [collection, path, clientId])
+  }, [collection, path, patch])
+
+  useEffect(() => {
+    setResumedAt(active.resumeSec !== null && active.resumeSec > 0 ? active.resumeSec : null)
+  }, [active.resumeSec, mediaKey])
 
   useEffect(() => {
     if (resumedAt === null) return
-    const t = setTimeout(() => setResumedAt(null), RESUME_NOTICE_MS)
-    return () => clearTimeout(t)
+    const timer = setTimeout(() => setResumedAt(null), RESUME_NOTICE_MS)
+    return () => clearTimeout(timer)
   }, [resumedAt])
 
-  const restartFromBeginning = () => {
-    pendingSeekRef.current = null
-    reportEnabledRef.current = true
-    if (videoRef.current) videoRef.current.currentTime = 0
-    setResumedAt(null)
-  }
+  return (
+    <VjsPlayer>
+      <PlayerScreen
+        collection={collection}
+        path={path}
+        clientId={clientId}
+        resumeSec={active.resumeSec}
+        duration={active.duration}
+        subtitles={active.subtitles}
+        shown={active.shown}
+        subtitlesReady={active.subtitlesReady}
+        offset={active.offset}
+        picker={active.picker}
+        resumedAt={resumedAt}
+        onBack={handleBack}
+        onOffset={(offset) => patch({ offset })}
+        onShown={(shown) => patch({ shown, offset: 0, picker: null })}
+        onPicker={(picker) => patch({ picker })}
+        onRestart={() => setResumedAt(null)}
+      />
+    </VjsPlayer>
+  )
+}
+
+function PlayerScreen({
+  collection,
+  path,
+  clientId,
+  resumeSec,
+  duration,
+  subtitles,
+  shown,
+  subtitlesReady,
+  offset,
+  picker,
+  resumedAt,
+  onBack,
+  onOffset,
+  onShown,
+  onPicker,
+  onRestart,
+}: {
+  collection: string
+  path: string
+  clientId: string
+  resumeSec: number | null
+  duration: number
+  subtitles: PlayableSubtitle[]
+  shown: PlayableSubtitle | null
+  subtitlesReady: boolean
+  offset: number
+  picker: Picker
+  resumedAt: number | null
+  onBack: () => void
+  onOffset: (offset: number) => void
+  onShown: (subtitle: PlayableSubtitle | null) => void
+  onPicker: (picker: Picker) => void
+  onRestart: () => void
+}) {
+  const audio = usePlayer(selectAudioTrack)
+  const quality = usePlayer(selectQuality)
+  const text = usePlayer(selectTextTrack)
+  const videoRef = useRef<HTMLVideoElement | null>(null)
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null)
+  const setVideo = useCallback((node: HTMLVideoElement | null) => {
+    videoRef.current = node
+    setVideoEl(node)
+  }, [])
+  const releaseResumeRef = useRef<() => void>(() => {})
+  const mediaDurationRef = useRef(duration)
+  mediaDurationRef.current = duration
+  const offsetRef = useRef(offset)
+  offsetRef.current = offset
+  const [showControls, setShowControls] = useState(true)
+  const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+
+  const masterUrl = playbackMasterUrl(collection, path, clientId)
+  const source = useMemo(() => {
+    if (resumeSec === null) return null
+    // hls.js 只在 startPosition 还是默认值时才读播放列表的 EXT-X-START。
+    const src = resumeSec > 0 ? `${masterUrl}#t=${resumeSec}` : masterUrl
+    return {
+      src,
+      type: 'application/vnd.apple.mpegurl' as const,
+      preferPlayback: 'mse' as const,
+      capRenditionToPlayerSize: false,
+      engine: {
+        hlsJs: {
+          abrEwmaDefaultEstimate: INITIAL_BANDWIDTH,
+          // 音轨大约 4 秒一段，续播点常落在音视频分片的缝上。默认只跨 0.5 秒，跨不过就停在当前帧。
+          maxBufferHole: 5,
+          maxSeekHole: 5,
+          ...(resumeSec > 0 ? { startPosition: resumeSec } : {}),
+        },
+      },
+    }
+  }, [masterUrl, resumeSec])
+
+  const wantedTextId = shown ? textTrackId(subtitles, shown) : null
+  useEffect(() => {
+    if (!subtitlesReady || !text) return
+    text.selectSubtitlesTrack(wantedTextId)
+  }, [text, wantedTextId, subtitlesReady])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || duration <= 0) return
+    pinMediaDuration(video, duration)
+  }, [videoEl, duration])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video || resumeSec === null) return
+    const watch = watchPlayback(video, {
+      resumeSec,
+      getMediaDuration: () => mediaDurationRef.current,
+      onReport: ({ keepalive, ...report }) => {
+        reportProgress({ collection, path, ...report }, keepalive).catch(() => {})
+      },
+    })
+    releaseResumeRef.current = watch.releaseResume
+    return () => {
+      releaseResumeRef.current = () => {}
+      watch.stop()
+    }
+  }, [videoEl, collection, path, resumeSec])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const tracks = video.textTracks
+    const bound = new Set<TextTrack>()
+    const onCue = () => applySubtitleOffset(video, offsetRef.current)
+    const bind = () => {
+      for (let i = 0; i < tracks.length; i++) {
+        const track = tracks[i]
+        if (!track || bound.has(track)) continue
+        if (track.kind !== 'subtitles' && track.kind !== 'captions') continue
+        bound.add(track)
+        track.addEventListener('addcue', onCue)
+      }
+    }
+    bind()
+    tracks.addEventListener('addtrack', bind)
+    onCue()
+    return () => {
+      tracks.removeEventListener('addtrack', bind)
+      for (const track of bound) track.removeEventListener('addcue', onCue)
+    }
+  }, [videoEl])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    applySubtitleOffset(video, offset)
+  }, [offset, videoEl])
 
   const handleMouseMove = useCallback(() => {
     setShowControls(true)
@@ -248,150 +296,158 @@ export function VideoPlayer() {
     controlsTimer.current = setTimeout(() => setShowControls(false), 3000)
   }, [])
 
-  const adjustOffset = (delta: number) => {
-    const next = subtitleOffset + delta
-    setSubtitleOffset(next)
-    shiftSubtitleCues(videoRef.current, delta)
+  const restartFromBeginning = () => {
+    releaseResumeRef.current()
+    if (videoRef.current) videoRef.current.currentTime = 0
+    onRestart()
   }
 
-  const loadSubtitle = (subtitle: PlayableSubtitle) => {
-    setShownSubtitle(subtitle)
-    setSubtitleOffset(0)
-    setPicker(null)
-  }
-
-  const selectAudio = (id: string) => {
-    const video = videoRef.current
-    if (!video) return
-    selectListedTrack(video.audioTracks, id, 'enabled')
-    setPicker(null)
-  }
-
-  const selectVideo = (id: string) => {
-    const video = videoRef.current
-    if (!video) return
-    selectListedTrack(video.videoTracks, id, 'selected')
-    setPicker(null)
-  }
+  const audios = audio?.audioTrackList ?? []
+  const renditions = quality?.videoRenditionList ?? []
+  const autoQuality = !renditions.some((item) => item.selected)
+  const bitmap = shown !== null && isBitmapSubtitle(shown)
 
   return (
-    <div ref={shellRef} className="absolute inset-0 bg-black" onMouseMove={handleMouseMove}>
-      <VjsPlayer>
-        <VideoSkin className={`player-stage${holding ? ' player-hold' : ''}`} style={{ width: '100%', height: '100%' }}>
+    <div className="absolute inset-0 bg-black" onMouseMove={handleMouseMove}>
+      <VideoSkin className="player-stage" style={{ width: '100%', height: '100%' }}>
+        {source && (
           <HlsJsVideo
-            ref={videoRef}
+            ref={setVideo}
+            autoPlay
             playsInline
             preload="auto"
-            source={{
-              src: playbackMasterUrl(collection, path, clientId),
-              type: 'application/vnd.apple.mpegurl',
-              preferPlayback: 'mse',
-              capRenditionToPlayerSize: false,
-              engine: { hlsJs: { abrEwmaDefaultEstimate: INITIAL_BANDWIDTH } },
-            }}
+            source={source}
           >
-            {shownSubtitle && !isBitmapSubtitle(shownSubtitle) && (
-              <track
-                key={shownSubtitle.link}
-                kind="subtitles"
-                src={subtitleVttUrl(shownSubtitle.link)}
-                srcLang={shownSubtitle.language || 'zh'}
-                label={subtitleLabel(shownSubtitle)}
-                default
-              />
-            )}
+            {subtitles.map((subtitle, index) => {
+              if (isBitmapSubtitle(subtitle)) return null
+              const id = `subtitle-${index}`
+              return (
+                <track
+                  key={`${masterUrl}:${id}`}
+                  id={id}
+                  kind="subtitles"
+                  src={subtitleVttUrl(subtitle.link)}
+                  srcLang={subtitle.language || 'zh'}
+                  label={subtitleLabel(subtitle)}
+                  default={shown === subtitle}
+                />
+              )
+            })}
           </HlsJsVideo>
-          {shownSubtitle && isBitmapSubtitle(shownSubtitle) && (
-            <PgsSubtitle
-              key={shownSubtitle.link}
-              videoRef={videoRef}
-              url={shownSubtitle.link}
-              offsetSec={subtitleOffset}
-            />
-          )}
-          <div
-            className={`absolute bottom-20 right-4 z-30 flex items-center gap-2 transition-opacity duration-300 ${
-              showControls ? 'opacity-100' : 'pointer-events-none opacity-0'
-            }`}
+        )}
+        {bitmap && shown && videoEl && (
+          <PgsSubtitle key={shown.link} video={videoEl} url={shown.link} offsetSec={offset} />
+        )}
+        <div
+          className={`absolute bottom-20 right-4 z-30 flex items-center gap-2 transition-opacity duration-300 ${
+            showControls ? 'opacity-100' : 'pointer-events-none opacity-0'
+          }`}
+        >
+          <button
+            onClick={() => onOffset(offset - 0.5)}
+            className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
           >
+            字幕 -0.5s
+          </button>
+          <span className="rounded bg-black/60 px-2 py-1 text-xs text-white/60 backdrop-blur-sm">
+            {offset > 0 ? '+' : ''}
+            {offset.toFixed(1)}s
+          </span>
+          <button
+            onClick={() => onOffset(offset + 0.5)}
+            className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
+          >
+            字幕 +0.5s
+          </button>
+          {renditions.length > 1 && (
             <button
-              onClick={() => adjustOffset(-0.5)}
+              onClick={() => onPicker('quality')}
               className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
             >
-              字幕 -0.5s
+              清晰度
             </button>
-            <span className="rounded bg-black/60 px-2 py-1 text-xs text-white/60 backdrop-blur-sm">
-              {subtitleOffset > 0 ? '+' : ''}
-              {subtitleOffset.toFixed(1)}s
-            </span>
+          )}
+          {audios.length > 1 && (
             <button
-              onClick={() => adjustOffset(0.5)}
+              onClick={() => onPicker('audio')}
               className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
             >
-              字幕 +0.5s
+              音轨
             </button>
-            {videoTracks.length > 1 && (
-              <button
-                onClick={() => setPicker('video')}
-                className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
-              >
-                画面
-              </button>
-            )}
-            {audioTracks.length > 1 && (
-              <button
-                onClick={() => setPicker('audio')}
-                className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
-              >
-                音轨
-              </button>
-            )}
-            <button
-              onClick={() => setPicker('subtitle')}
-              className="rounded bg-[var(--accent)] px-2 py-1 text-xs text-white hover:bg-[var(--accent-hover)]"
-            >
-              字幕
-            </button>
-          </div>
-          {picker === 'subtitle' && (
-            <TrackPicker title="选择字幕" onClose={() => setPicker(null)}>
-              {!subtitlesReady ? (
-                <p className="py-4 text-center text-sm text-[var(--text-secondary)]">正在加载字幕</p>
-              ) : subtitles.length === 0 ? (
-                <p className="py-4 text-center text-sm text-[var(--text-secondary)]">未找到字幕</p>
-              ) : (
-                subtitles.map((subtitle) => (
+          )}
+          <button
+            onClick={() => onPicker('subtitle')}
+            className="rounded bg-[var(--accent)] px-2 py-1 text-xs text-white hover:bg-[var(--accent-hover)]"
+          >
+            字幕
+          </button>
+        </div>
+        {picker === 'subtitle' && (
+          <TrackPicker title="选择字幕" onClose={() => onPicker(null)}>
+            {!subtitlesReady ? (
+              <p className="py-4 text-center text-sm text-[var(--text-secondary)]">正在加载字幕</p>
+            ) : subtitles.length === 0 ? (
+              <p className="py-4 text-center text-sm text-[var(--text-secondary)]">未找到字幕</p>
+            ) : (
+              <>
+                <PickerButton active={shown === null} onClick={() => onShown(null)}>
+                  关闭
+                </PickerButton>
+                {subtitles.map((subtitle) => (
                   <PickerButton
                     key={subtitle.link}
-                    active={shownSubtitle?.link === subtitle.link}
-                    onClick={() => loadSubtitle(subtitle)}
+                    active={shown === subtitle}
+                    onClick={() => onShown(subtitle)}
                   >
                     {subtitleLabel(subtitle)}
                   </PickerButton>
-                ))
-              )}
-            </TrackPicker>
-          )}
-          {picker === 'audio' && (
-            <TrackPicker title="选择音轨" onClose={() => setPicker(null)}>
-              {audioTracks.map((track) => (
-                <PickerButton key={track.id} active={track.active} onClick={() => selectAudio(track.id)}>
-                  {track.label}
-                </PickerButton>
-              ))}
-            </TrackPicker>
-          )}
-          {picker === 'video' && (
-            <TrackPicker title="选择画面" onClose={() => setPicker(null)}>
-              {videoTracks.map((track) => (
-                <PickerButton key={track.id} active={track.active} onClick={() => selectVideo(track.id)}>
-                  {track.label}
-                </PickerButton>
-              ))}
-            </TrackPicker>
-          )}
-        </VideoSkin>
-      </VjsPlayer>
+                ))}
+              </>
+            )}
+          </TrackPicker>
+        )}
+        {picker === 'audio' && (
+          <TrackPicker title="选择音轨" onClose={() => onPicker(null)}>
+            {audios.map((track, index) => (
+              <PickerButton
+                key={track.id}
+                active={track.enabled}
+                onClick={() => {
+                  audio?.selectAudioTrack(track.id)
+                  onPicker(null)
+                }}
+              >
+                {track.label || track.language || `音轨 ${index + 1}`}
+              </PickerButton>
+            ))}
+          </TrackPicker>
+        )}
+        {picker === 'quality' && (
+          <TrackPicker title="选择清晰度" onClose={() => onPicker(null)}>
+            <PickerButton
+              active={autoQuality}
+              onClick={() => {
+                quality?.selectVideoRendition('auto')
+                onPicker(null)
+              }}
+            >
+              自动
+            </PickerButton>
+            {renditions.map((rendition, index) => (
+              <PickerButton
+                key={rendition.id}
+                active={rendition.selected}
+                onClick={() => {
+                  quality?.selectVideoRendition(rendition.id)
+                  onPicker(null)
+                }}
+              >
+                {renditionLabel(rendition, index)}
+              </PickerButton>
+            ))}
+          </TrackPicker>
+        )}
+      </VideoSkin>
 
       <div
         className={`absolute left-0 right-0 top-0 z-10 flex items-center gap-4 bg-gradient-to-b from-black/80 to-transparent px-4 py-3 transition-opacity duration-300 ${
@@ -399,7 +455,7 @@ export function VideoPlayer() {
         }`}
       >
         <button
-          onClick={handleBack}
+          onClick={onBack}
           className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white"
         >
           ← 返回
@@ -415,9 +471,20 @@ export function VideoPlayer() {
           </button>
         </div>
       )}
-
     </div>
   )
+}
+
+function textTrackId(subtitles: readonly PlayableSubtitle[], subtitle: PlayableSubtitle): string | null {
+  const index = subtitles.indexOf(subtitle)
+  if (index < 0 || isBitmapSubtitle(subtitle)) return null
+  return `subtitle-${index}`
+}
+
+function renditionLabel(rendition: { height?: number; bitrate?: number }, index: number): string {
+  if (rendition.height) return `${rendition.height}p`
+  if (rendition.bitrate) return `${Math.round(rendition.bitrate / 1000)} kbps`
+  return `清晰度 ${index + 1}`
 }
 
 function TrackPicker({
@@ -465,25 +532,7 @@ function PickerButton({
   )
 }
 
-function progressVisible(root: HTMLElement): boolean {
-  const bar = root.querySelector('.video-controls-time-slider')
-  return bar instanceof HTMLElement && isShown(bar)
-}
-
-function isShown(el: HTMLElement): boolean {
-  for (let node: HTMLElement | null = el; node; node = node.parentElement) {
-    const style = getComputedStyle(node)
-    if (style.display === 'none' || style.visibility === 'hidden') return false
-  }
-  return el.getClientRects().length > 0
-}
-
-function nativeDuration(video: HTMLVideoElement): number {
-  const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration')
-  const reported = native?.get?.call(video)
-  return typeof reported === 'number' ? reported : Number.NaN
-}
-
+// 关键帧扫完前播放列表没有全片时长，皮肤进度条读的是元素 duration。
 function pinMediaDuration(video: HTMLVideoElement, duration: number) {
   if (!Number.isFinite(duration) || duration <= 0) return
   if (video.dataset.pinnedDuration === String(duration)) return
@@ -499,77 +548,4 @@ function pinMediaDuration(video: HTMLVideoElement, duration: number) {
   })
   video.dataset.pinnedDuration = String(duration)
   video.dispatchEvent(new Event('durationchange'))
-}
-
-function shiftSubtitleCues(video: HTMLVideoElement | null, delta: number) {
-  if (!video) return
-  for (const track of video.textTracks) {
-    if (track.kind !== 'subtitles' || !track.cues) continue
-    for (let i = 0; i < track.cues.length; i++) {
-      const cue = track.cues[i]
-      if (!cue) continue
-      cue.startTime += delta
-      cue.endTime += delta
-    }
-  }
-}
-
-interface ListedTrack {
-  id?: string
-  label?: string
-  language?: string
-  enabled?: boolean
-  selected?: boolean
-}
-
-interface MediaTrackList {
-  readonly length: number
-  addEventListener(type: string, listener: () => void): void
-  removeEventListener(type: string, listener: () => void): void
-}
-
-function readTracks(
-  list: MediaTrackList | null | undefined,
-  activeKey: 'enabled' | 'selected',
-  fallback: string,
-): TrackChoice[] {
-  if (!list) return []
-  const tracks = list as unknown as ArrayLike<ListedTrack>
-  const items: TrackChoice[] = []
-  for (let i = 0; i < tracks.length; i++) {
-    const track = tracks[i]
-    if (!track) continue
-    items.push({
-      id: track.id || String(i),
-      label: track.label || track.language || `${fallback} ${i + 1}`,
-      active: Boolean(track[activeKey]),
-    })
-  }
-  return items
-}
-
-function selectListedTrack(
-  list: MediaTrackList | null | undefined,
-  id: string,
-  activeKey: 'enabled' | 'selected',
-) {
-  if (!list) return
-  const tracks = list as unknown as ArrayLike<ListedTrack>
-  for (let i = 0; i < tracks.length; i++) {
-    const track = tracks[i]
-    if (!track) continue
-    track[activeKey] = (track.id || String(i)) === id
-  }
-}
-
-function listenTracks(list: MediaTrackList | null | undefined, onChange: () => void) {
-  list?.addEventListener('addtrack', onChange)
-  list?.addEventListener('removetrack', onChange)
-  list?.addEventListener('change', onChange)
-}
-
-function unlistenTracks(list: MediaTrackList | null | undefined, onChange: () => void) {
-  list?.removeEventListener('addtrack', onChange)
-  list?.removeEventListener('removetrack', onChange)
-  list?.removeEventListener('change', onChange)
 }
