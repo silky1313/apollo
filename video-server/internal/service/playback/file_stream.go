@@ -208,6 +208,11 @@ func (fs *FileStream) writeAudioMedia(master *strings.Builder, defVideo *dto.Med
 
 	for _, audio := range fs.Info.Audios {
 		for _, quality := range slices.Backward(qualities) {
+			// FIXME：PCM 这类没有 MIME codec。直出 fMP4 浏览器建不出 SourceBuffer，只留 AAC 档
+			// 先暂时这么处理，因为后续实际可能还有更多不能支持的音频
+			if quality == audioOriginal && audio.MIMECodec == nil {
+				continue
+			}
 			master.WriteString("#EXT-X-MEDIA:TYPE=AUDIO,")
 			fmt.Fprintf(master, "GROUP-ID=\"a-%s\",", quality)
 			if audio.Language != nil {
@@ -272,8 +277,12 @@ func (fs *FileStream) writeVideoVariants(master *strings.Builder, defVideo *dto.
 	mapped := sourceVideoQuality(*defVideo)
 	for _, quality := range slices.Backward(qualities) {
 		if quality == videoOriginal || quality == videoTranscode {
-			// 原始一条，如果需要转码，转码
-			audioGroups := []audioQuality{audioOriginal}
+			// FIXME：PCM 这类没有 MIME codec。直出 fMP4 浏览器建不出 SourceBuffer，只留 AAC 档
+			// 先暂时这么处理，因为后续实际可能还有更多不能支持的音频
+			var audioGroups []audioQuality
+			if defAudio == nil || defAudio.MIMECodec != nil {
+				audioGroups = append(audioGroups, audioOriginal)
+			}
 			if defAudio != nil && (defAudio.MIMECodec == nil || *defAudio.MIMECodec != transcodeAudioCodec) {
 				audioGroups = append(audioGroups, matchAudioQuality(mapped, sourceAudioQuality(*defAudio)))
 			}

@@ -52,6 +52,49 @@ func TestFileStreamGetMasterH264HighOmitsTranscode(t *testing.T) {
 	}
 }
 
+func TestFileStreamGetMasterPCMOmitsOriginalAudio(t *testing.T) {
+	language := "en"
+	videoCodec := "avc1.640028"
+	query := "q"
+	stream := &FileStream{
+		Info: &dto.MediaInfoResult{
+			Videos: []dto.MediaVideoResult{{
+				Index: 0, Language: &language, MIMECodec: &videoCodec,
+				Width: 1920, Height: 1080, Bitrate: 5_000_000, IsDefault: true,
+			}},
+			Audios: []dto.MediaAudioResult{{
+				Index: 0, Language: &language,
+				Channels: 2, Bitrate: 1_536_000, IsDefault: true,
+			}},
+		},
+	}
+
+	got := stream.GetMaster(query)
+	want := `#EXTM3U
+#EXT-X-VERSION:7
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a-192k",LANGUAGE="en",NAME="en",DEFAULT=YES,CHANNELS="2",URI="audio/0/192k/index.m3u8?q"
+#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID="a-128k",LANGUAGE="en",NAME="en",DEFAULT=YES,CHANNELS="2",URI="audio/0/128k/index.m3u8?q"
+
+
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=4000000,BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-192k",CLOSED-CAPTIONS=NONE
+0/original/index.m3u8?q
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=2400000,BANDWIDTH=4000000,RESOLUTION=1280x720,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-192k",CLOSED-CAPTIONS=NONE
+0/720p/index.m3u8?q
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1200000,BANDWIDTH=2100000,RESOLUTION=853x480,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-128k",CLOSED-CAPTIONS=NONE
+0/480p/index.m3u8?q
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=800000,BANDWIDTH=1400000,RESOLUTION=640x360,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-128k",CLOSED-CAPTIONS=NONE
+0/360p/index.m3u8?q
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=400000,BANDWIDTH=700000,RESOLUTION=427x240,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-128k",CLOSED-CAPTIONS=NONE
+0/240p/index.m3u8?q
+`
+	if got != want {
+		t.Fatalf("master =\n%s\nwant =\n%s", got, want)
+	}
+	if strings.Contains(got, "a-original") {
+		t.Fatal("pcm source advertised an original audio rendition")
+	}
+}
+
 func TestFileStreamGetMasterHEVCIncludesTranscode(t *testing.T) {
 	language := "ja"
 	title := "Commentary"
@@ -146,11 +189,12 @@ func TestFileStreamGetMasterMultipleVideos(t *testing.T) {
 
 func TestFileStreamGetMasterAudioOnlyUsesFirstTrackWhenNoneDefault(t *testing.T) {
 	ja := "ja"
+	audioCodec := "mp4a.40.2"
 	stream := &FileStream{
 		Info: &dto.MediaInfoResult{
 			Audios: []dto.MediaAudioResult{
-				{Index: 0, Channels: 6, Bitrate: 96_000},
-				{Index: 1, Language: &ja, Channels: 2, Bitrate: 96_000, IsDefault: true},
+				{Index: 0, MIMECodec: &audioCodec, Channels: 6, Bitrate: 96_000},
+				{Index: 1, Language: &ja, MIMECodec: &audioCodec, Channels: 2, Bitrate: 96_000, IsDefault: true},
 			},
 		},
 	}
