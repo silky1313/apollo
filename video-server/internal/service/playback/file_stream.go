@@ -234,10 +234,8 @@ func (fs *FileStream) writeAudioMedia(master *strings.Builder, defVideo *dto.Med
 	master.WriteByte('\n')
 }
 
-// defvideo为1920 * 1080 MIMECodec为av01.0.08M.08
-// 首先先放入所有height低于1080的，也就是260，360，480，720
-// 因为不是avc1.640028，所以固定加入transcode
-// 再加入origin
+// 低于源分辨率的档位都会转码。transcode 是同分辨率重编码，始终提供，
+// 源片直出播不了时可以改选这档。original 始终保留。
 func (fs *FileStream) writeVideoVariants(master *strings.Builder, defVideo *dto.MediaVideoResult, defAudio *dto.MediaAudioResult, query string) {
 	var qualities []videoQuality
 	for _, quality := range videoQualities {
@@ -245,13 +243,7 @@ func (fs *FileStream) writeVideoVariants(master *strings.Builder, defVideo *dto.
 			qualities = append(qualities, quality)
 		}
 	}
-	// transcode 是同分辨率重编码。转码器固定输出 H.264 High（avc1.640028），
-	// avc1.6400 是 High profile，末两位是 level。源片已经是这个 profile 时不再加这档；
-	// 源片是其它编码或没有 mimeCodec 时才加。更低分辨率的档位总会转码，original 始终保留。
-	if defVideo.MIMECodec == nil || !strings.HasPrefix(*defVideo.MIMECodec, transcodeVideoCodecPrefix) {
-		qualities = append(qualities, videoTranscode)
-	}
-	qualities = append(qualities, videoOriginal)
+	qualities = append(qualities, videoTranscode, videoOriginal)
 
 	if len(fs.Info.Videos) > 1 {
 		for _, video := range fs.Info.Videos {

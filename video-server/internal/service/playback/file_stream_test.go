@@ -7,7 +7,7 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/dto"
 )
 
-func TestFileStreamGetMasterH264HighOmitsTranscode(t *testing.T) {
+func TestFileStreamGetMasterH264HighIncludesTranscode(t *testing.T) {
 	language := "en"
 	videoCodec := "avc1.640028"
 	audioCodec := "mp4a.40.2"
@@ -35,6 +35,8 @@ func TestFileStreamGetMasterH264HighOmitsTranscode(t *testing.T) {
 
 #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=4000000,BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-original",CLOSED-CAPTIONS=NONE
 0/original/index.m3u8?clientId=abc&collection=movies&path=demo%2Fa.mkv
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=4000000,BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-original",CLOSED-CAPTIONS=NONE
+0/transcode/index.m3u8?clientId=abc&collection=movies&path=demo%2Fa.mkv
 #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=2400000,BANDWIDTH=4000000,RESOLUTION=1280x720,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-192k",CLOSED-CAPTIONS=NONE
 0/720p/index.m3u8?clientId=abc&collection=movies&path=demo%2Fa.mkv
 #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1200000,BANDWIDTH=2100000,RESOLUTION=853x480,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-128k",CLOSED-CAPTIONS=NONE
@@ -46,9 +48,6 @@ func TestFileStreamGetMasterH264HighOmitsTranscode(t *testing.T) {
 `
 	if got != want {
 		t.Fatalf("master =\n%s\nwant =\n%s", got, want)
-	}
-	if strings.Contains(got, "/transcode/") {
-		t.Fatal("h264 high source advertised a transcode variant")
 	}
 }
 
@@ -78,6 +77,8 @@ func TestFileStreamGetMasterPCMOmitsOriginalAudio(t *testing.T) {
 
 #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=4000000,BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-192k",CLOSED-CAPTIONS=NONE
 0/original/index.m3u8?q
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=4000000,BANDWIDTH=5000000,RESOLUTION=1920x1080,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-192k",CLOSED-CAPTIONS=NONE
+0/transcode/index.m3u8?q
 #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=2400000,BANDWIDTH=4000000,RESOLUTION=1280x720,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-192k",CLOSED-CAPTIONS=NONE
 0/720p/index.m3u8?q
 #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=1200000,BANDWIDTH=2100000,RESOLUTION=853x480,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-128k",CLOSED-CAPTIONS=NONE
@@ -175,12 +176,16 @@ func TestFileStreamGetMasterMultipleVideos(t *testing.T) {
 
 
 #EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="original",LANGUAGE="en",NAME="en",DEFAULT=YES
+#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="transcode",LANGUAGE="en",NAME="en",DEFAULT=YES
 
 #EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="original",LANGUAGE="ja",NAME="Commentary",URI="1/original/index.m3u8?q"
+#EXT-X-MEDIA:TYPE=VIDEO,GROUP-ID="transcode",LANGUAGE="ja",NAME="Commentary",URI="1/transcode/index.m3u8?q"
 
 
 #EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=80000,BANDWIDTH=100000,RESOLUTION=1280x200,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-original",CLOSED-CAPTIONS=NONE
 0/original/index.m3u8?q
+#EXT-X-STREAM-INF:AVERAGE-BANDWIDTH=80000,BANDWIDTH=100000,RESOLUTION=1280x200,CODECS="avc1.640028,mp4a.40.2",AUDIO="a-original",CLOSED-CAPTIONS=NONE
+0/transcode/index.m3u8?q
 `
 	if got != want {
 		t.Fatalf("master =\n%s\nwant =\n%s", got, want)
