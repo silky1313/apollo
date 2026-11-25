@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
-import { selectAudioTrack, selectQuality, selectTextTrack } from '@videojs/core/dom'
+import { selectTextTrack } from '@videojs/core/dom'
 import { VideoPlayer as VjsPlayer, VideoSkin, usePlayer } from '@videojs/react/video'
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video'
 import { fetchPlaybackInfo, fetchVideoViewHistory, reportProgress } from '../api'
@@ -32,7 +32,7 @@ const RESUME_NOTICE_MS = 6000
 // 局域网片库先按最高兼容档起播，避免窗口尺寸把片源压成需要转码的低分辨率。
 const INITIAL_BANDWIDTH = 50_000_000
 
-type Picker = 'subtitle' | 'audio' | 'quality' | null
+type Picker = 'subtitle' | null
 
 interface PlaybackSession {
   key: string
@@ -192,8 +192,6 @@ function PlayerScreen({
   onPicker: (picker: Picker) => void
   onRestart: () => void
 }) {
-  const audio = usePlayer(selectAudioTrack)
-  const quality = usePlayer(selectQuality)
   const text = usePlayer(selectTextTrack)
   const videoRef = useRef<HTMLVideoElement | null>(null)
   const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null)
@@ -302,9 +300,6 @@ function PlayerScreen({
     onRestart()
   }
 
-  const audios = audio?.audioTrackList ?? []
-  const renditions = quality?.videoRenditionList ?? []
-  const autoQuality = !renditions.some((item) => item.selected)
   const bitmap = shown !== null && isBitmapSubtitle(shown)
 
   return (
@@ -359,22 +354,6 @@ function PlayerScreen({
           >
             字幕 +0.5s
           </button>
-          {renditions.length > 1 && (
-            <button
-              onClick={() => onPicker('quality')}
-              className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
-            >
-              清晰度
-            </button>
-          )}
-          {audios.length > 1 && (
-            <button
-              onClick={() => onPicker('audio')}
-              className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
-            >
-              音轨
-            </button>
-          )}
           <button
             onClick={() => onPicker('subtitle')}
             className="rounded bg-[var(--accent)] px-2 py-1 text-xs text-white hover:bg-[var(--accent-hover)]"
@@ -404,47 +383,6 @@ function PlayerScreen({
                 ))}
               </>
             )}
-          </TrackPicker>
-        )}
-        {picker === 'audio' && (
-          <TrackPicker title="选择音轨" onClose={() => onPicker(null)}>
-            {audios.map((track, index) => (
-              <PickerButton
-                key={track.id}
-                active={track.enabled}
-                onClick={() => {
-                  audio?.selectAudioTrack(track.id)
-                  onPicker(null)
-                }}
-              >
-                {track.label || track.language || `音轨 ${index + 1}`}
-              </PickerButton>
-            ))}
-          </TrackPicker>
-        )}
-        {picker === 'quality' && (
-          <TrackPicker title="选择清晰度" onClose={() => onPicker(null)}>
-            <PickerButton
-              active={autoQuality}
-              onClick={() => {
-                quality?.selectVideoRendition('auto')
-                onPicker(null)
-              }}
-            >
-              自动
-            </PickerButton>
-            {renditions.map((rendition, index) => (
-              <PickerButton
-                key={rendition.id}
-                active={rendition.selected}
-                onClick={() => {
-                  quality?.selectVideoRendition(rendition.id)
-                  onPicker(null)
-                }}
-              >
-                {renditionLabel(rendition, index)}
-              </PickerButton>
-            ))}
           </TrackPicker>
         )}
       </VideoSkin>
@@ -479,12 +417,6 @@ function textTrackId(subtitles: readonly PlayableSubtitle[], subtitle: PlayableS
   const index = subtitles.indexOf(subtitle)
   if (index < 0 || isBitmapSubtitle(subtitle)) return null
   return `subtitle-${index}`
-}
-
-function renditionLabel(rendition: { height?: number; bitrate?: number }, index: number): string {
-  if (rendition.height) return `${rendition.height}p`
-  if (rendition.bitrate) return `${Math.round(rendition.bitrate / 1000)} kbps`
-  return `清晰度 ${index + 1}`
 }
 
 function TrackPicker({
