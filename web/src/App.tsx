@@ -4,7 +4,8 @@ import { VideoPage } from './pages/VideoPage'
 import { VideoPlayer } from './pages/VideoPlayer'
 import { AgentPage } from './pages/AgentPage'
 import { LoginPage } from './pages/LoginPage'
-import { SettingsPage } from './pages/SettingsPage'
+import { CollectionSettingsPage } from './pages/CollectionSettingsPage'
+import { MemorySettingsPage } from './pages/MemorySettingsPage'
 import { useAuthStore } from './store'
 import { fetchMe } from './api'
 import { useEffect } from 'react'
@@ -52,7 +53,9 @@ export default function App() {
         <Route path="play/:collection/*" element={<VideoPlayer />} />
         <Route path="agent" element={<AgentPage />} />
         <Route path="agent/:chatId" element={<AgentPage />} />
-        <Route path="settings" element={<SettingsPage />} />
+        <Route path="settings" element={<Navigate to="/settings/collections" replace />} />
+        <Route path="settings/collections" element={<CollectionSettingsPage />} />
+        <Route path="settings/memories" element={<MemorySettingsPage />} />
       </Route>
       <Route path="*" element={<Navigate to="/videos" replace />} />
     </Routes>
