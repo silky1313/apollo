@@ -18,6 +18,8 @@ import {
 import { watchPlayback } from '../utils/playback-session'
 import { videosPath } from '../utils/route'
 
+const playbackClientStorageKey = 'apollo.playback.clientId'
+
 // 页面走局域网 HTTP 时不是安全上下文，crypto.randomUUID 不可用。
 function newClientId(): string {
   const bytes = new Uint8Array(16)
@@ -26,6 +28,15 @@ function newClientId(): string {
   bytes[8] = (bytes[8] & 0x3f) | 0x80
   const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('')
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
+// 同一个标签页共用一个 clientId，切集时后端才能认出是同一个人换片。
+function tabClientId(): string {
+  const existing = sessionStorage.getItem(playbackClientStorageKey)
+  if (existing) return existing
+  const id = newClientId()
+  sessionStorage.setItem(playbackClientStorageKey, id)
+  return id
 }
 
 const RESUME_NOTICE_MS = 6000
@@ -63,7 +74,7 @@ export function VideoPlayer() {
   const collection = params.collection ?? ''
   const path = params['*'] ?? ''
   const navigate = useNavigate()
-  const clientId = useMemo(() => newClientId(), [collection, path])
+  const [clientId] = useState(tabClientId)
   const mediaKey = `${collection}\0${path}`
   const [session, setSession] = useState(() => emptySession(mediaKey))
   if (session.key !== mediaKey) setSession(emptySession(mediaKey))
