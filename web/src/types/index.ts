@@ -53,6 +53,11 @@ export interface User {
   username: string
 }
 
+export interface UserMemory {
+  topic: string
+  content: string
+}
+
 export interface VideoViewHistory {
   collection: string
   path: string

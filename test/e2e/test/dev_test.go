@@ -379,6 +379,150 @@ func TestDevFeatures(t *testing.T) {
 		}
 	})
 
+	t.Run("memories", func(t *testing.T) {
+		internal := newAPIClient(t, devConfig.videoServerURL)
+		authHeader := []string{"Authorization", "Bearer " + devConfig.agentToken}
+		const (
+			topic   = "avoid_horror"
+			first   = "不要推荐恐怖片"
+			updated = "可以看恐怖片"
+		)
+		type memory struct {
+			Topic   string `json:"topic"`
+			Content string `json:"content"`
+		}
+		find := func(t *testing.T, response apiResponse, want string) {
+			t.Helper()
+			expectStatus(t, response, http.StatusOK)
+			var rows []memory
+			response.decode(t, &rows)
+			n := 0
+			for _, row := range rows {
+				if row.Topic != topic {
+					continue
+				}
+				n++
+				if row.Content != want {
+					t.Fatalf("topic %s content=%q, want %q", topic, row.Content, want)
+				}
+			}
+			if n != 1 {
+				t.Fatalf("topic %s count=%d body=%s", topic, n, response.body)
+			}
+		}
+		assertNoContent := func(t *testing.T, response apiResponse, content string) {
+			t.Helper()
+			var rows []memory
+			response.decode(t, &rows)
+			for _, row := range rows {
+				if row.Content == content {
+					t.Fatalf("content %q still present body=%s", content, response.body)
+				}
+			}
+		}
+
+		response := internal.post("/internal/agent/memories", map[string]any{
+			"userId":  user.ID,
+			"topic":   topic,
+			"content": first,
+		}, authHeader...)
+		find(t, response, first)
+		find(t, client.get("/api/settings/memories"), first)
+		find(t, internal.get(fmt.Sprintf("/internal/agent/memories?userId=%d", user.ID), authHeader...), first)
+
+		response = internal.post("/internal/agent/memories", map[string]any{
+			"userId":  user.ID,
+			"topic":   topic,
+			"content": updated,
+		}, authHeader...)
+		find(t, response, updated)
+		assertNoContent(t, response, first)
+		settings := client.get("/api/settings/memories")
+		find(t, settings, updated)
+		assertNoContent(t, settings, first)
+		agent := internal.get(fmt.Sprintf("/internal/agent/memories?userId=%d", user.ID), authHeader...)
+		find(t, agent, updated)
+		assertNoContent(t, agent, first)
+
+		var count int
+		if err := database.QueryRow(
+			"SELECT COUNT(*) FROM user_memories WHERE user_id = ? AND topic = ?",
+			user.ID, topic,
+		).Scan(&count); err != nil {
+			t.Fatal(err)
+		}
+		if count != 1 {
+			t.Fatalf("user_memories rows=%d, want 1", count)
+		}
+
+		deleted := internal.delete(
+			fmt.Sprintf("/internal/agent/memories?userId=%d&topic=%s", user.ID, topic),
+			authHeader...,
+		)
+		expectStatus(t, deleted, http.StatusOK)
+		assertNoContent(t, deleted, updated)
+		assertNoContent(t, client.get("/api/settings/memories"), updated)
+		var afterDelete int
+		if err := database.QueryRow(
+			"SELECT COUNT(*) FROM user_memories WHERE user_id = ? AND topic = ?",
+			user.ID, topic,
+		).Scan(&afterDelete); err != nil {
+			t.Fatal(err)
+		}
+		if afterDelete != 0 {
+			t.Fatalf("user_memories rows=%d after delete, want 0", afterDelete)
+		}
+		gone := internal.delete(
+			fmt.Sprintf("/internal/agent/memories?userId=%d&topic=%s", user.ID, topic),
+			authHeader...,
+		)
+		expectStatus(t, gone, http.StatusOK)
+
+		other := internal.get(fmt.Sprintf("/internal/agent/memories?userId=%d", user.ID+100000), authHeader...)
+		expectStatus(t, other, http.StatusOK)
+		var otherRows []memory
+		other.decode(t, &otherRows)
+		if otherRows == nil || len(otherRows) != 0 {
+			t.Fatalf("other user memories=%s", other.body)
+		}
+		expectStatus(t, internal.get(fmt.Sprintf("/internal/agent/memories?userId=%d", user.ID)), http.StatusUnauthorized)
+		expectStatus(t, internal.post("/internal/agent/memories", map[string]any{
+			"userId":  user.ID,
+			"topic":   topic,
+			"content": updated,
+		}), http.StatusUnauthorized)
+		expectStatus(t, internal.delete(
+			fmt.Sprintf("/internal/agent/memories?userId=%d&topic=%s", user.ID, topic),
+		), http.StatusUnauthorized)
+		expectStatus(t, internal.delete("/internal/agent/memories?topic="+topic, authHeader...), http.StatusBadRequest)
+		expectStatus(t, internal.delete(
+			fmt.Sprintf("/internal/agent/memories?userId=%d&topic=%s", user.ID, "恐怖片"),
+			authHeader...,
+		), http.StatusBadRequest)
+		expectStatus(t, internal.get("/internal/agent/memories", authHeader...), http.StatusBadRequest)
+		expectStatus(t, internal.post("/internal/agent/memories", map[string]any{
+			"topic":   topic,
+			"content": updated,
+		}, authHeader...), http.StatusBadRequest)
+		for _, badTopic := range []string{"恐怖片", "", "Avoid_horror"} {
+			expectStatus(t, internal.post("/internal/agent/memories", map[string]any{
+				"userId":  user.ID,
+				"topic":   badTopic,
+				"content": updated,
+			}, authHeader...), http.StatusBadRequest)
+		}
+		expectStatus(t, internal.post("/internal/agent/memories", map[string]any{
+			"userId":  user.ID,
+			"topic":   topic,
+			"content": "",
+		}, authHeader...), http.StatusBadRequest)
+		expectStatus(t, internal.post("/internal/agent/memories", map[string]any{
+			"userId":  user.ID,
+			"topic":   topic,
+			"content": strings.Repeat("字", 201),
+		}, authHeader...), http.StatusBadRequest)
+	})
+
 	t.Logf("保留测试账号 %s，媒体目录 %s，userId=%d", devConfig.username, filepathForLog(), user.ID)
 }
 

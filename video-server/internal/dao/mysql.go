@@ -16,6 +16,7 @@ type repositories struct {
 	users            *UserRepository
 	videoCollections *VideoCollectionRepository
 	videoViewHistory *VideoViewHistoryRepository
+	userMemories     *UserMemoryRepository
 	mediaInfo        *MediaInfoRepository
 }
 
@@ -31,6 +32,13 @@ func GetUserRepository() *UserRepository {
 func GetVideoViewHistoryRepository() *VideoViewHistoryRepository {
 	if s := gm.Load(); s != nil {
 		return s.videoViewHistory
+	}
+	return nil
+}
+
+func GetUserMemoryRepository() *UserMemoryRepository {
+	if s := gm.Load(); s != nil {
+		return s.userMemories
 	}
 	return nil
 }
@@ -73,6 +81,7 @@ func Open(ctx context.Context, cfg config.MySQLConfig) error {
 		users:            &UserRepository{client: client},
 		videoCollections: &VideoCollectionRepository{client: client},
 		videoViewHistory: &VideoViewHistoryRepository{client: client},
+		userMemories:     &UserMemoryRepository{client: client},
 		mediaInfo:        &MediaInfoRepository{client: client},
 	}
 	if !gm.CompareAndSwap(nil, repos) {

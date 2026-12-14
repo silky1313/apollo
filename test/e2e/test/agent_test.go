@@ -427,3 +427,279 @@ func toolNames(results map[string][]string) []string {
 	}
 	return names
 }
+
+func TestAgentMemory(t *testing.T) {
+	if !devConfig.agentEnabled {
+		t.Skip("E2E_AGENT=0")
+	}
+	if !devConfig.aiConfigured {
+		t.Skip("AI_API_KEY 未配置")
+	}
+
+	client, user := loginTestUser(t, devConfig)
+	if _, err := database.Exec(`DELETE FROM user_memories WHERE user_id = ?`, user.ID); err != nil {
+		t.Fatal(err)
+	}
+	before := listUserMemories(t, user.ID)
+
+	chatID := createAgentChat(t, client)
+	stream := sendAgentMessage(t, client, chatID, "我以后都不看恐怖片", nil)
+	requireToolSuccess(t, stream.Tools, "save_memory")
+	settings := listSettingsMemories(t, client)
+	if !settingsContain(settings, avoidsHorror) {
+		t.Fatalf("settings memories do not show that the user avoids horror: %+v", settings)
+	}
+	after := listUserMemories(t, user.ID)
+	topic, firstContent, matches := newHorrorMemory(before, after)
+	if matches != 1 || !avoidsHorror(firstContent) {
+		t.Fatalf("want one new memory that the user does not watch horror, got %d; before=%v after=%v", matches, before, after)
+	}
+	if !settingsHave(settings, topic, firstContent) {
+		t.Fatalf("settings missing topic %s content %q: %+v", topic, firstContent, settings)
+	}
+
+	if len(stream.Messages) == 0 {
+		t.Fatal("first turn has no messages")
+	}
+	parentID := stream.Messages[len(stream.Messages)-1].ID
+	stream = sendAgentMessage(t, client, chatID, "其实恐怖片也可以", &parentID)
+	requireToolSuccess(t, stream.Tools, "save_memory")
+
+	count := countUserMemory(t, user.ID, topic)
+	if count != 1 {
+		t.Fatalf("user_memories topic %s count=%d, want 1", topic, count)
+	}
+	updated := listUserMemories(t, user.ID)
+	content, ok := updated[topic]
+	if !ok || content == firstContent || !acceptsHorror(content) {
+		t.Fatalf("topic %s content=%q, want one updated preference that horror is acceptable", topic, content)
+	}
+	if horrorTopics := topicsWhere(updated, containsHorror); len(horrorTopics) != 1 || horrorTopics[0] != topic {
+		t.Fatalf("horror memories=%v, want only %s", horrorTopics, topic)
+	}
+	settings = listSettingsMemories(t, client)
+	if !settingsHave(settings, topic, content) {
+		t.Fatalf("settings missing updated topic %s content %q: %+v", topic, content, settings)
+	}
+
+	nextChatID := createAgentChat(t, client)
+	stream = sendAgentMessage(t, client, nextChatID, "推荐一部现在可以看的", nil)
+	requireToolSuccess(t, stream.Tools, "get_memories")
+	requireToolSuccess(t, stream.Tools, "get_watch_history")
+	results := loadToolResults(t, nextChatID)
+	memoryTexts, memoryCalled := results["get_memories"]
+	if _, historyCalled := results["get_watch_history"]; !memoryCalled || !historyCalled || len(memoryTexts) == 0 {
+		t.Fatalf("recommendation did not read memories and history; tools=%v", toolNames(results))
+	}
+	for _, text := range memoryTexts {
+		if !memoryResultHasContent(text, content) {
+			t.Fatalf("get_memories result missing updated content %q: %s", content, text)
+		}
+	}
+	t.Logf("memory topic=%s content=%s chats=%s,%s", topic, content, chatID, nextChatID)
+}
+
+func TestAgentMemoryMerge(t *testing.T) {
+	if !devConfig.agentEnabled {
+		t.Skip("E2E_AGENT=0")
+	}
+	if !devConfig.aiConfigured {
+		t.Skip("AI_API_KEY 未配置")
+	}
+
+	client, user := loginTestUser(t, devConfig)
+	internal := newAPIClient(t, devConfig.videoServerURL)
+	authHeader := []string{"Authorization", "Bearer " + devConfig.agentToken}
+	for _, topic := range []string{"avoid_horror", "horror_avoidance"} {
+		response := internal.post("/internal/agent/memories", map[string]any{
+			"userId":  user.ID,
+			"topic":   topic,
+			"content": "可以看恐怖片",
+		}, authHeader...)
+		expectStatus(t, response, http.StatusOK)
+	}
+
+	chatID := createAgentChat(t, client)
+	stream := sendAgentMessage(t, client, chatID, "avoid_horror 和 horror_avoidance 说的是同一件恐怖片偏好，只留一条，删掉另一条。", nil)
+	requireToolSuccess(t, stream.Tools, "delete_memory")
+
+	left := listUserMemories(t, user.ID)
+	var horror []string
+	for topic, content := range left {
+		if topic == "avoid_horror" || topic == "horror_avoidance" || containsHorror(content) {
+			horror = append(horror, topic)
+		}
+	}
+	if len(horror) != 1 {
+		t.Fatalf("horror memories=%v contents=%v, want one", horror, left)
+	}
+	t.Logf("kept horror memory %s chat=%s", horror[0], chatID)
+}
+
+func createAgentChat(t *testing.T, client *apiClient) string {
+	t.Helper()
+	response := client.post("/api/agent/chats", nil)
+	expectStatus(t, response, http.StatusOK)
+	var created struct {
+		ID string `json:"id"`
+	}
+	response.decode(t, &created)
+	if created.ID == "" {
+		t.Fatal("empty chat id")
+	}
+	return created.ID
+}
+
+func sendAgentMessage(t *testing.T, client *apiClient, chatID, content string, parentID *string) agentStream {
+	t.Helper()
+	body := map[string]any{"content": content, "parentId": nil}
+	if parentID != nil {
+		body["parentId"] = *parentID
+	}
+	response := client.post("/api/agent/chats/"+chatID+"/messages", body)
+	expectStatus(t, response, http.StatusOK)
+	return parseSSE(t, response.body)
+}
+
+func requireToolSuccess(t *testing.T, tools []streamedTool, name string) {
+	t.Helper()
+	completed := 0
+	for _, tool := range tools {
+		if tool.Name != name || tool.Status == "running" {
+			continue
+		}
+		if tool.Status != "success" {
+			t.Fatalf("%s failed: %+v", name, tool)
+		}
+		completed++
+	}
+	if completed == 0 {
+		t.Fatalf("%s was not called; tools=%+v", name, tools)
+	}
+}
+
+type settingsMemory struct {
+	Topic   string `json:"topic"`
+	Content string `json:"content"`
+}
+
+func listSettingsMemories(t *testing.T, client *apiClient) []settingsMemory {
+	t.Helper()
+	response := client.get("/api/settings/memories")
+	expectStatus(t, response, http.StatusOK)
+	var memories []settingsMemory
+	response.decode(t, &memories)
+	return memories
+}
+
+func listUserMemories(t *testing.T, userID uint64) map[string]string {
+	t.Helper()
+	rows, err := database.Query(`SELECT topic, content FROM user_memories WHERE user_id = ?`, userID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer rows.Close()
+	memories := make(map[string]string)
+	for rows.Next() {
+		var topic, content string
+		if err := rows.Scan(&topic, &content); err != nil {
+			t.Fatal(err)
+		}
+		memories[topic] = content
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return memories
+}
+
+func countUserMemory(t *testing.T, userID uint64, topic string) int {
+	t.Helper()
+	var count int
+	if err := database.QueryRow(
+		`SELECT COUNT(*) FROM user_memories WHERE user_id = ? AND topic = ?`,
+		userID,
+		topic,
+	).Scan(&count); err != nil {
+		t.Fatal(err)
+	}
+	return count
+}
+
+func newHorrorMemory(before, after map[string]string) (topic, content string, matches int) {
+	for savedTopic, savedContent := range after {
+		if !avoidsHorror(savedContent) {
+			continue
+		}
+		earlier, existed := before[savedTopic]
+		if existed && earlier == savedContent {
+			continue
+		}
+		matches++
+		topic = savedTopic
+		content = savedContent
+	}
+	return topic, content, matches
+}
+
+func avoidsHorror(content string) bool {
+	return strings.Contains(content, "不看") && strings.Contains(content, "恐怖")
+}
+
+func acceptsHorror(content string) bool {
+	if !containsHorror(content) || strings.Contains(content, "不可以") {
+		return false
+	}
+	return strings.Contains(content, "可以接受") ||
+		strings.Contains(content, "可以看") ||
+		strings.Contains(content, "也可以") ||
+		strings.Contains(content, "无需")
+}
+
+func containsHorror(content string) bool {
+	return strings.Contains(content, "恐怖")
+}
+
+func settingsContain(memories []settingsMemory, match func(string) bool) bool {
+	for _, memory := range memories {
+		if match(memory.Content) {
+			return true
+		}
+	}
+	return false
+}
+
+func settingsHave(memories []settingsMemory, topic, content string) bool {
+	for _, memory := range memories {
+		if memory.Topic == topic && memory.Content == content {
+			return true
+		}
+	}
+	return false
+}
+
+func topicsWhere(memories map[string]string, match func(string) bool) []string {
+	var topics []string
+	for topic, content := range memories {
+		if match(content) {
+			topics = append(topics, topic)
+		}
+	}
+	return topics
+}
+
+func memoryResultHasContent(text, content string) bool {
+	if strings.Contains(text, content) {
+		return true
+	}
+	var memories []settingsMemory
+	if json.Unmarshal([]byte(text), &memories) != nil {
+		return false
+	}
+	for _, memory := range memories {
+		if memory.Content == content {
+			return true
+		}
+	}
+	return false
+}

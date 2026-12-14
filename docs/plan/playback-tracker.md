@@ -1,8 +1,10 @@
 # 播放会话追踪与孤儿转码回收
 
-对应 todo「超级优先级」。参照 Kyoo `transcoder/src/tracker.go`、`transcoder.go`、`filestream.go`。
+对应 `docs/todo.md` 紧急且重要的第一条。参照 Kyoo `transcoder/src/tracker.go`、`transcoder.go`、`filestream.go`。
 
-## 1. 现状问题
+已落地，对应 todo 已勾。`go test -race -count=1` 已通过 `video-server/internal/service/playback` 和 `pkg/cmap`。真片四步联调还没做。
+
+## 1. 要解决的问题
 
 | 问题 | 位置 | 后果 |
 | --- | --- | --- |
@@ -60,6 +62,8 @@ type Tracker struct {
 	lastUsage     map[string]time.Time  // key: sha
 	service       *PlaybackService
 	deletedStream chan string
+	inactiveTime  time.Duration
+	retention     time.Duration
 }
 ```
 
@@ -67,7 +71,7 @@ type Tracker struct {
 // playback.go
 type PlaybackService struct {
 	// ...现有字段
-	clientChan chan ClientInfo // 缓冲 2048
+	clientChan chan ClientInfo // 缓冲 trackerClientChanBuffer
 	tracker    *Tracker
 }
 ```
@@ -148,8 +152,9 @@ Apollo 在 `KillOrphanedHeads` 内收集位置，不新增通用清扫器：
 | 保留期 | 4h | Kyoo `DestroyStreamIfOld` |
 | 拖动判定 | 100 分片 | Kyoo |
 | 孤儿 head 距离 | 20 分片 | Kyoo `killOrphanedHeads` |
+| `clientChan` 缓冲 | 2048 | `trackerClientChanBuffer` |
 
-`Tracker` 持有 `inactiveTime`、`retention` 两个字段，`NewTracker` 用常量初始化，单测直接构造短时长的实例。
+`NewTracker` 用常量初始化 `inactiveTime`、`retention` 并启动事件循环。单测自己组装短时长的 `Tracker`，准备好后再 `start`。上报处理和闲置清扫写在 `start` 的 `select` 里，不另拆函数。`DestroyStreamIfOld` 仍是独立方法。
 
 被杀的 `FileStream` 仍留在 `streams`，保留期内回来看时已就绪的分片直接复用，只补开新 head。
 
@@ -207,9 +212,9 @@ Apollo 在 `KillOrphanedHeads` 内收集位置，不新增通用清扫器：
 | `NewPlaybackService` | `transcodeDir` 下旧内容被清空，目录本身保留 |
 | `cmap.Values` | 返回快照，修改不影响原 map |
 
-并发恢复测试放在现有播放分片测试旁：模拟等待目标分片时负责该分片的 head 被回收，确认 `GetSegment` 能重建并取得分片，而非一直等到超时。用同步信号控制测试顺序，断言和读取 heads 时持有流锁，不把异步 Kill 当成已经完成。
+并发恢复测试放在现有播放分片测试旁：模拟等待目标分片时负责该分片的 head 被回收，确认 `GetSegment` 能重建并取得分片，而非一直等到超时。`testSegmentWaitStarted` 在决定等待已有 head 之后调用，测试借此在进入等待前杀掉该 head。断言和读取 heads 时持有流锁。
 
-实现后验证：`make test`，并对 `video-server/internal/service/playback`、`video-server/pkg/cmap` 执行 `go test -race -count=1`。本轮只修改设计文档，不宣称这些用例已经实现或通过。
+保留期用例用 `testAfterDestroy` 在事件循环里看 `lastUsage` 和 `streams`。`go test -race -count=1` 已通过 `video-server/internal/service/playback`、`video-server/pkg/cmap`。
 
 本地联调（按 `local-env` 规则，临时启动 video-server）：
 
@@ -222,14 +227,16 @@ e2e 不新增：外部无法观测 ffmpeg 进程与 tracker 状态，加状态�
 
 ## 10. 实施顺序
 
+1–7 已完成，todo 已勾。真片联调未做。
+
 1. `pkg/cmap` 加 `Values()`，补单测。
 2. `file_stream.go`：`out` 按实例隔离；加 `Kill`、`Destroy`。
 3. `tracker.go` 全部逻辑。
 4. `playback.go`：`clientChan`、`tracker` 字段；`NewPlaybackService` 清目录、启动 tracker、返回 `error`；`server/routes.go`、`server/server.go` 透传错误。
-5. `hls.go`：`track` 与五个入口的上报。
+5. `hls.go`：`track` 与五个入口的上报。日志路径在调用处 `path.Join(片库名, 相对路径)`。
 6. `tracker_test.go`。
 7. Web `clientId` 改为标签页级。
-8. 本地联调，勾掉 `docs/todo.md` 对应条目。
+8. 本地联调。
 
 ## 11. 风险
 

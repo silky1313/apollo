@@ -25,6 +25,12 @@ type VideoViewHistoryService interface {
 	GetVideoViewHistory(context.Context, uint64) (dto.VideoViewHistoryResult, error)
 }
 
+type UserMemoryService interface {
+	List(context.Context, uint64) ([]dto.UserMemoryResult, error)
+	Save(context.Context, dto.SaveUserMemoryParams) ([]dto.UserMemoryResult, error)
+	Delete(context.Context, uint64, string) ([]dto.UserMemoryResult, error)
+}
+
 type VideoService interface {
 	ListVideoCollections(context.Context) ([]dto.VideoCollectionNameResult, error)
 	ListVideos(context.Context, string, string) ([]dto.VideoResult, error)
@@ -58,6 +64,7 @@ type Handler struct {
 	videos           VideoService
 	videoCollections VideoCollectionService
 	playbackService  PlaybackService
+	userMemories     UserMemoryService
 }
 
 func New(
@@ -67,6 +74,7 @@ func New(
 	videos VideoService,
 	videoCollections VideoCollectionService,
 	playbackService PlaybackService,
+	userMemories UserMemoryService,
 ) *Handler {
 	return &Handler{
 		cfg:              cfg,
@@ -75,6 +83,7 @@ func New(
 		videos:           videos,
 		videoCollections: videoCollections,
 		playbackService:  playbackService,
+		userMemories:     userMemories,
 	}
 }
 

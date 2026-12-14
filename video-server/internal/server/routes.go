@@ -18,6 +18,7 @@ func newHandler(cfg *config.Config, metadataStore store.StorageBackend) (*handle
 	videos := service.NewVideoService(videoCollectionRepo)
 	users := service.NewUserService(dao.GetUserRepository())
 	videoViewHistory := service.NewVideoViewHistoryService(videoViewHistoryRepo, videoCollectionRepo, videos)
+	userMemories := service.NewUserMemoryService(dao.GetUserMemoryRepository())
 	playbackService, err := servicePlayback.NewPlaybackService(
 		videoCollectionRepo,
 		dao.GetMediaInfoRepository(),
@@ -28,7 +29,7 @@ func newHandler(cfg *config.Config, metadataStore store.StorageBackend) (*handle
 	if err != nil {
 		return nil, err
 	}
-	return handler.New(cfg, users, videoViewHistory, videos, videoCollections, playbackService), nil
+	return handler.New(cfg, users, videoViewHistory, videos, videoCollections, playbackService, userMemories), nil
 }
 
 func NewRouter(cfg *config.Config, h *handler.Handler) *gin.Engine {
@@ -75,6 +76,7 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 		protected.POST("/settings/videos/collections", h.CreateVideoCollection)
 		protected.PUT("/settings/videos/collections/:id", h.UpdateVideoCollection)
 		protected.DELETE("/settings/videos/collections/:id", h.DeleteVideoCollection)
+		protected.GET("/settings/memories", h.GetSettingsMemories)
 	}
 
 	// 内部接口，需要 agent token，供agent调用
@@ -84,5 +86,8 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 		internal.POST("/auth/verify", mid.RequireToken(cfg.Auth.JWTSecret), h.VerifyAuth)
 		internal.GET("/agent/videos/search", h.SearchVideos)
 		internal.GET("/agent/video_view_history", h.GetVideoViewHistory)
+		internal.GET("/agent/memories", h.ListUserMemories)
+		internal.POST("/agent/memories", h.SaveUserMemory)
+		internal.DELETE("/agent/memories", h.DeleteUserMemory)
 	}
 }

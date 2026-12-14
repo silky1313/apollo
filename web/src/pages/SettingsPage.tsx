@@ -2,10 +2,11 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import {
   createVideoCollection,
   deleteVideoCollection,
+  fetchUserMemories,
   fetchVideoCollectionDetails,
   updateVideoCollection,
 } from '../api'
-import type { VideoCollectionDetails } from '../types'
+import type { UserMemory, VideoCollectionDetails } from '../types'
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
@@ -24,6 +25,9 @@ export function SettingsPage() {
   const [pendingDelete, setPendingDelete] = useState<VideoCollectionDetails | null>(null)
   const [deleteError, setDeleteError] = useState('')
   const [deleting, setDeleting] = useState(false)
+  const [memories, setMemories] = useState<UserMemory[]>([])
+  const [memoriesLoading, setMemoriesLoading] = useState(true)
+  const [memoriesError, setMemoriesError] = useState('')
 
   const editorOpen = creating || editingId !== null
   const busy = saving || deleting
@@ -40,9 +44,25 @@ export function SettingsPage() {
     }
   }, [])
 
+  const loadMemories = useCallback(async () => {
+    setMemoriesLoading(true)
+    setMemoriesError('')
+    try {
+      setMemories(await fetchUserMemories())
+    } catch (err) {
+      setMemoriesError(errorMessage(err, '加载观影偏好失败'))
+    } finally {
+      setMemoriesLoading(false)
+    }
+  }, [])
+
   useEffect(() => {
     void load()
   }, [load])
+
+  useEffect(() => {
+    void loadMemories()
+  }, [loadMemories])
 
   const closeEditor = () => {
     setCreating(false)
@@ -243,6 +263,47 @@ export function SettingsPage() {
           ))}
         </ul>
       )}
+
+      <section className="mt-8">
+        <h2 className="text-lg font-semibold">观影偏好</h2>
+        <p className="mt-1 text-sm text-[var(--text-secondary)]">长期偏好记忆，只读展示。</p>
+
+        {memoriesLoading && (
+          <div className="flex items-center gap-2 py-12 text-[var(--text-secondary)]">
+            <div className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+            加载中...
+          </div>
+        )}
+
+        {!memoriesLoading && memoriesError && (
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+            <span>{memoriesError}</span>
+            <button type="button" onClick={() => void loadMemories()} className="shrink-0 font-medium hover:underline">
+              重试
+            </button>
+          </div>
+        )}
+
+        {!memoriesLoading && !memoriesError && memories.length === 0 && (
+          <div className="mt-4 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] py-16 text-center text-[var(--text-secondary)]">
+            <div className="text-sm">暂无观影偏好</div>
+          </div>
+        )}
+
+        {!memoriesLoading && !memoriesError && memories.length > 0 && (
+          <ul className="mt-4 space-y-3">
+            {memories.map((item) => (
+              <li
+                key={item.topic}
+                className="rounded-2xl border border-black/5 bg-[var(--bg-secondary)] px-4 py-3 shadow-sm sm:px-5"
+              >
+                <div className="font-mono text-xs text-[var(--text-secondary)]">{item.topic}</div>
+                <div className="mt-1 text-sm leading-relaxed">{item.content}</div>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
 
       {pendingDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !deleting && setPendingDelete(null)}>

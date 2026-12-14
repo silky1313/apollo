@@ -8,6 +8,7 @@ import type {
   ChatSummary,
   ChatTurnResult,
   User,
+  UserMemory,
   VideoViewHistory,
   ProgressReport,
   MediaInfo,
@@ -83,6 +84,13 @@ export async function fetchVideoCollections(): Promise<VideoCollection[]> {
 export async function fetchVideoCollectionDetails(): Promise<VideoCollectionDetails[]> {
   const res = await request('/api/settings/videos/collections')
   if (!res.ok) throw await errorFrom(res, '加载 Video Collection 失败')
+  const data = await res.json()
+  return data ?? []
+}
+
+export async function fetchUserMemories(): Promise<UserMemory[]> {
+  const res = await request('/api/settings/memories')
+  if (!res.ok) throw await errorFrom(res, '加载观影偏好失败')
   const data = await res.json()
   return data ?? []
 }
