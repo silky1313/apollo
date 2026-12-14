@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/pkg/cmap"
@@ -92,6 +93,113 @@ func TestVideoSegmentFiles(t *testing.T) {
 		t.Fatal(err)
 	}
 	assertFragment(t, transcodedInit, transcoded, "h264", 426, 240)
+}
+
+func TestGetSegmentRebuildsKilledHead(t *testing.T) {
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Skip("ffmpeg not found")
+	}
+	if _, err := exec.LookPath("ffprobe"); err != nil {
+		t.Skip("ffprobe not found")
+	}
+	if !ffmpegSupportsHLSTimes(t) {
+		t.Skip("ffmpeg is missing hls_times")
+	}
+
+	dir := t.TempDir()
+	source := filepath.Join(dir, "clip.mp4")
+	generateSegmentClip(t, source)
+	kf := &dto.Keyframe{Info: &dto.KeyframeInfo{}}
+	kf.Info.Ready.Add(1)
+	if err := getVideoKeyframes(context.Background(), source, 0, kf); err != nil {
+		t.Fatal(err)
+	}
+	fs := &FileStream{
+		service: &PlaybackService{keyframeLock: runlock.NewRunLock[keyframeKey, *dto.Keyframe]()},
+		Info: &dto.MediaInfoResult{
+			SHA:        "clip",
+			SourcePath: source,
+			Duration:   probeDuration(t, source),
+			Videos: []dto.MediaVideoResult{{
+				Index:     0,
+				Width:     640,
+				Height:    360,
+				Keyframes: kf,
+			}},
+		},
+		out:    filepath.Join(dir, "out"),
+		videos: cmap.New[VideoKey, *VideoStream](),
+	}
+	ctx := context.Background()
+	stream, err := fs.getVideoStream(ctx, 0, videoOriginal)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cmd := exec.Command("sleep", "60")
+	if err := cmd.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if cmd.Process == nil {
+			return
+		}
+		_ = cmd.Process.Kill()
+		_, _ = cmd.Process.Wait()
+	})
+	stream.lock.Lock()
+	stream.heads = []Head{{segment: 0, end: 100, command: cmd}}
+	stream.lock.Unlock()
+
+	previous := testSegmentWaitStarted
+	t.Cleanup(func() { testSegmentWaitStarted = previous })
+	entered := make(chan struct{})
+	testSegmentWaitStarted = func() {
+		stream.lock.Lock()
+		stream.killHead(0)
+		if stream.heads[0] != DeletedHead {
+			t.Errorf("head was not deleted")
+		}
+		stream.lock.Unlock()
+		close(entered)
+	}
+
+	type segmentResult struct {
+		path string
+		err  error
+	}
+	done := make(chan segmentResult, 1)
+	go func() {
+		segmentPath, segmentErr := stream.GetSegment(ctx, 0)
+		done <- segmentResult{path: segmentPath, err: segmentErr}
+	}()
+	select {
+	case <-entered:
+	case <-time.After(5 * time.Second):
+		t.Fatal("segment wait did not start")
+	}
+	exited := make(chan struct{})
+	go func() {
+		_ = cmd.Wait()
+		close(exited)
+	}()
+	select {
+	case <-exited:
+	case <-time.After(2 * time.Second):
+		t.Fatal("killed head is still running")
+	}
+	select {
+	case got := <-done:
+		if got.err != nil {
+			t.Fatal(got.err)
+		}
+		init, err := stream.GetInit(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		assertFragment(t, init, got.path, "h264", 640, 360)
+	case <-time.After(30 * time.Second):
+		t.Fatal("segment was not rebuilt")
+	}
 }
 
 func ffmpegSupportsHLSTimes(t *testing.T) bool {

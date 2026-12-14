@@ -33,8 +33,11 @@ type PlaybackService struct {
 	videoMetadata    *videoMetadata
 	// streams 按 sha 缓存正在播放的文件。sha 变化后是另一条缓存。
 	streams cmap.CMap[string, *FileStream]
-	// transcodeDir 是分片缓存根目录。每个文件再用 sha 隔开。
+	// transcodeDir 是分片缓存根目录。每个 FileStream 再用自己的子目录。
 	transcodeDir string
+	// clientChan 缓冲播放上报。满了就丢，避免请求被 tracker 拖住。
+	clientChan chan ClientInfo
+	tracker    *Tracker
 	// keyframeLock 保证同一个 sha 的同一条视频轨或音轨只有一次提取。
 	keyframeLock runlock.RunLock[keyframeKey, *dto.Keyframe]
 	hwAccel      hwAccel
@@ -46,18 +49,34 @@ func NewPlaybackService(
 	metadataStore store.StorageBackend,
 	transcodeDir string,
 	hw config.PlaybackHwAccelConfig,
-) *PlaybackService {
+) (*PlaybackService, error) {
+	if err := os.MkdirAll(transcodeDir, 0o755); err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(transcodeDir)
+	if err != nil {
+		return nil, err
+	}
+	for _, entry := range entries {
+		if err := os.RemoveAll(filePath.Join(transcodeDir, entry.Name())); err != nil {
+			return nil, err
+		}
+	}
+
 	accel := newHwAccel(hw)
 	logrus.WithField("hwaccel", accel.name).Info("playback hardware acceleration")
-	return &PlaybackService{
+	service := &PlaybackService{
 		videoCollections: videoCollections,
 		mediaInfos:       mediaInfos,
 		videoMetadata:    newVideoMetadata(metadataStore),
 		streams:          cmap.New[string, *FileStream](),
 		keyframeLock:     runlock.NewRunLock[keyframeKey, *dto.Keyframe](),
 		transcodeDir:     transcodeDir,
+		clientChan:       make(chan ClientInfo, trackerClientChanBuffer),
 		hwAccel:          accel,
 	}
+	service.tracker = NewTracker(service)
+	return service, nil
 }
 
 func (s *PlaybackService) GetMediaInfo(

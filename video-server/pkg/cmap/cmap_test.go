@@ -35,3 +35,44 @@ func TestGetOrCreateRunsOnce(t *testing.T) {
 		}
 	}
 }
+
+func TestValuesSnapshot(t *testing.T) {
+	values := New[string, int]()
+	values.Set("a", 1)
+	values.Set("b", 2)
+	got := values.Values()
+	if len(got) != 2 {
+		t.Fatalf("len = %d", len(got))
+	}
+	got[0] = 99
+	values.Set("c", 3)
+	if len(got) != 2 {
+		t.Fatal("snapshot changed length")
+	}
+	again := map[int]int{}
+	for _, value := range values.Values() {
+		again[value]++
+	}
+	if again[1] != 1 || again[2] != 1 || again[3] != 1 || again[99] != 0 {
+		t.Fatalf("map = %v", again)
+	}
+}
+
+func TestValuesConcurrentWithSet(t *testing.T) {
+	values := New[int, int]()
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			values.Set(i, i)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		for i := 0; i < 100; i++ {
+			_ = values.Values()
+		}
+	}()
+	wg.Wait()
+}

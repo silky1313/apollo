@@ -5,9 +5,11 @@ import (
 	"errors"
 	"net/url"
 	"os"
+	"path"
 
 	"github.com/silky1313/apollo/video-server/internal/dto"
 	"github.com/silky1313/apollo/video-server/internal/http/apperr"
+	"github.com/sirupsen/logrus"
 )
 
 func (s *PlaybackService) GetMaster(ctx context.Context, params dto.GetMasterParams) (string, error) {
@@ -20,6 +22,13 @@ func (s *PlaybackService) GetMaster(ctx context.Context, params dto.GetMasterPar
 	if err != nil {
 		return "", err
 	}
+	s.track(ClientInfo{
+		client: params.ClientID,
+		sha:    source.SHA,
+		path:   path.Join(params.VideoCollection, source.RelativePath),
+		vhead:  -1,
+		ahead:  -1,
+	})
 	return stream.GetMaster(playbackStreamQuery(params.GetPlaybackBaseParams)), nil
 }
 
@@ -33,6 +42,14 @@ func (s *PlaybackService) GetVideoIndex(ctx context.Context, params dto.GetVideo
 	if err != nil {
 		return "", err
 	}
+	s.track(ClientInfo{
+		client: params.ClientID,
+		sha:    source.SHA,
+		path:   path.Join(params.VideoCollection, source.RelativePath),
+		video:  &VideoKey{idx: params.Video, quality: videoQuality(params.Quality)},
+		vhead:  -1,
+		ahead:  -1,
+	})
 	return stream.GetVideoIndex(ctx, params.Video, videoQuality(params.Quality), playbackStreamQuery(params.GetPlaybackBaseParams))
 }
 
@@ -46,6 +63,14 @@ func (s *PlaybackService) GetAudioIndex(ctx context.Context, params dto.GetAudio
 	if err != nil {
 		return "", err
 	}
+	s.track(ClientInfo{
+		client: params.ClientID,
+		sha:    source.SHA,
+		path:   path.Join(params.VideoCollection, source.RelativePath),
+		audio:  &AudioKey{idx: params.Audio, quality: audioQuality(params.Quality)},
+		vhead:  -1,
+		ahead:  -1,
+	})
 	return stream.GetAudioIndex(ctx, params.Audio, audioQuality(params.Quality), playbackStreamQuery(params.GetPlaybackBaseParams))
 }
 
@@ -63,6 +88,14 @@ func (s *PlaybackService) GetVideoSegment(ctx context.Context, params dto.GetVid
 	if params.Init {
 		segmentPath, err = stream.GetVideoInit(ctx, params.Video, videoQuality(params.Quality))
 	} else {
+		s.track(ClientInfo{
+			client: params.ClientID,
+			sha:    source.SHA,
+			path:   path.Join(params.VideoCollection, source.RelativePath),
+			video:  &VideoKey{idx: params.Video, quality: videoQuality(params.Quality)},
+			vhead:  params.Segment,
+			ahead:  -1,
+		})
 		segmentPath, err = stream.GetVideoSegment(ctx, params.Video, videoQuality(params.Quality), params.Segment)
 	}
 	if err != nil {
@@ -85,6 +118,14 @@ func (s *PlaybackService) GetAudioSegment(ctx context.Context, params dto.GetAud
 	if params.Init {
 		segmentPath, err = stream.GetAudioInit(ctx, params.Audio, audioQuality(params.Quality))
 	} else {
+		s.track(ClientInfo{
+			client: params.ClientID,
+			sha:    source.SHA,
+			path:   path.Join(params.VideoCollection, source.RelativePath),
+			audio:  &AudioKey{idx: params.Audio, quality: audioQuality(params.Quality)},
+			vhead:  -1,
+			ahead:  params.Segment,
+		})
 		segmentPath, err = stream.GetAudioSegment(ctx, params.Audio, audioQuality(params.Quality), params.Segment)
 	}
 	if err != nil {
@@ -128,6 +169,18 @@ func openPlaybackSegment(path string) (*dto.OpenedPlaybackSegmentResult, error) 
 		return nil, err
 	}
 	return &dto.OpenedPlaybackSegmentResult{Reader: file, Info: info}, nil
+}
+
+// track 非阻塞上报观众位置。channel 满了就丢弃，下一次请求会再报。
+func (s *PlaybackService) track(info ClientInfo) {
+	select {
+	case s.clientChan <- info:
+	default:
+		logrus.WithFields(logrus.Fields{
+			"client": info.client,
+			"sha":    info.sha,
+		}).Warn("client tracking channel full, dropping update")
+	}
 }
 
 func playbackStreamQuery(params dto.GetPlaybackBaseParams) string {

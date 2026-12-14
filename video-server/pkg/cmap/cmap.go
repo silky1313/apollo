@@ -64,3 +64,14 @@ func (m *CMap[K, V]) GetAndRemove(key K) (V, bool) {
 	delete(m.data, key)
 	return value, ok
 }
+
+// Values 返回当前值的快照。调用方改返回的切片不会影响 map。
+func (m *CMap[K, V]) Values() []V {
+	m.lock.RLock()
+	defer m.lock.RUnlock()
+	values := make([]V, 0, len(m.data))
+	for _, value := range m.data {
+		values = append(values, value)
+	}
+	return values
+}

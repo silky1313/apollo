@@ -11,21 +11,24 @@ import (
 	"github.com/silky1313/apollo/video-server/internal/store"
 )
 
-func newHandler(cfg *config.Config, metadataStore store.StorageBackend) *handler.Handler {
+func newHandler(cfg *config.Config, metadataStore store.StorageBackend) (*handler.Handler, error) {
 	videoCollectionRepo := dao.GetVideoCollectionRepository()
 	videoViewHistoryRepo := dao.GetVideoViewHistoryRepository()
 	videoCollections := service.NewVideoCollectionService(videoCollectionRepo, videoViewHistoryRepo)
 	videos := service.NewVideoService(videoCollectionRepo)
 	users := service.NewUserService(dao.GetUserRepository())
 	videoViewHistory := service.NewVideoViewHistoryService(videoViewHistoryRepo, videoCollectionRepo, videos)
-	playbackService := servicePlayback.NewPlaybackService(
+	playbackService, err := servicePlayback.NewPlaybackService(
 		videoCollectionRepo,
 		dao.GetMediaInfoRepository(),
 		metadataStore,
 		cfg.Playback.Storage.TranscodeDir,
 		cfg.Playback.HwAccel,
 	)
-	return handler.New(cfg, users, videoViewHistory, videos, videoCollections, playbackService)
+	if err != nil {
+		return nil, err
+	}
+	return handler.New(cfg, users, videoViewHistory, videos, videoCollections, playbackService), nil
 }
 
 func NewRouter(cfg *config.Config, h *handler.Handler) *gin.Engine {

@@ -4,9 +4,12 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	filePath "path/filepath"
 
@@ -28,7 +31,7 @@ type FileStream struct {
 	ready   sync.WaitGroup
 	err     error
 	Info    *dto.MediaInfoResult
-	// out 是这个文件的分片目录，按 sha 分在转码缓存下。
+	// out 是这个实例自己的分片目录。同一 sha 再次创建时用新目录，异步删除不会扫到新分片。
 	out    string
 	videos cmap.CMap[VideoKey, *VideoStream]
 	audios cmap.CMap[AudioKey, *AudioStream]
@@ -47,7 +50,7 @@ type AudioKey struct {
 func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, relPath, sha string) *FileStream {
 	stream := &FileStream{
 		service: s,
-		out:     filePath.Join(s.transcodeDir, sha),
+		out:     filePath.Join(s.transcodeDir, sha+"-"+strconv.FormatInt(time.Now().UnixNano(), 36)),
 		videos:  cmap.New[VideoKey, *VideoStream](),
 		audios:  cmap.New[AudioKey, *AudioStream](),
 	}
@@ -75,6 +78,34 @@ func (s *PlaybackService) newFileStream(ctx context.Context, collectionName, rel
 		}
 	}()
 	return stream
+}
+
+// Kill 停掉这个文件下所有音视频 head。先快照子流，避免拿着 map 锁再去拿 head 锁。
+func (fs *FileStream) Kill() {
+	videos := fs.videos.Values()
+	audios := fs.audios.Values()
+	for _, stream := range videos {
+		if stream != nil {
+			stream.Kill()
+		}
+	}
+	for _, stream := range audios {
+		if stream != nil {
+			stream.Kill()
+		}
+	}
+}
+
+// Destroy 停掉转码并删除这个实例的分片目录。
+func (fs *FileStream) Destroy(ctx context.Context) {
+	ctx = context.WithoutCancel(ctx)
+	source := ""
+	if fs.Info != nil {
+		source = fs.Info.SourcePath
+	}
+	logrus.WithContext(ctx).WithField("path", source).Info("removing all transcode cache files")
+	fs.Kill()
+	_ = os.RemoveAll(fs.out)
 }
 
 func (fs *FileStream) getVideoStream(ctx context.Context, idx uint32, quality videoQuality) (*VideoStream, error) {

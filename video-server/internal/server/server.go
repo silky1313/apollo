@@ -64,9 +64,13 @@ func Run(ctx context.Context, configPath string) error {
 			logrus.WithError(err).Error("close playback metadata storage")
 		}
 	}()
+	h, err := newHandler(cfg, metadataStore)
+	if err != nil {
+		return fmt.Errorf("create handler: %w", err)
+	}
 	httpServer := &http.Server{
 		Addr:              fmt.Sprintf(":%d", cfg.VideoServer.Port),
-		Handler:           NewRouter(cfg, newHandler(cfg, metadataStore)),
+		Handler:           NewRouter(cfg, h),
 		ReadHeaderTimeout: 10 * time.Second,
 	}
 	errCh := make(chan error, 1)

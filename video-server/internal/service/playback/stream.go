@@ -33,6 +33,9 @@ var ErrSegmentOutOfRange = errors.New("segment out of range")
 // errSegmentTimeout 表示等到超时，分片仍没有被某个 head 写出来。
 var errSegmentTimeout = errors.New("could not retrieve the selected segment")
 
+// testSegmentWaitStarted 在决定等待已有 head 之后调用，测试借此在进入等待前杀掉该 head。
+var testSegmentWaitStarted func()
+
 // StreamHandle 提供这一路流的 ffmpeg 参数和分片路径。
 type StreamHandle interface {
 	getTranscodeArgs(segments string) []string
@@ -210,6 +213,9 @@ func (ts *Stream) GetSegment(ctx context.Context, segment int32) (string, error)
 				"segment":  segment,
 				"distance": distance,
 			}).Info("waiting for segment")
+			if testSegmentWaitStarted != nil {
+				testSegmentWaitStarted()
+			}
 		}
 
 		timeout := time.After(60 * time.Second)
