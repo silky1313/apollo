@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { fetchFiles, fetchVideoCollections } from '../api'
 import { FileList } from '../components/FileList'
+import { LibrarySearch } from '../components/LibrarySearch'
 import { VideoCollectionGrid } from '../components/VideoCollectionGrid'
 import { Breadcrumb } from '../components/Breadcrumb'
 import type { FileItem, VideoCollection } from '../types'
@@ -61,14 +62,19 @@ export function VideoPage() {
 
   return (
     <div className="p-6">
-      {videoCollection ? (
-        <button type="button" onClick={handleTitle} className="mb-4 text-left text-2xl font-bold">
-          {videoCollection}
-        </button>
-      ) : (
-        <h1 className="mb-4 text-2xl font-bold">电影</h1>
-      )}
-      {videoCollection && <Breadcrumb path={path} onNavigate={(rel) => navigate(videosPath(videoCollection, rel))} />}
+      <div className="mb-4 flex items-start justify-between gap-4">
+        <div className="min-w-0">
+          {videoCollection ? (
+            <button type="button" onClick={handleTitle} className="text-left text-2xl font-bold">
+              {videoCollection}
+            </button>
+          ) : (
+            <h1 className="text-2xl font-bold">电影</h1>
+          )}
+          {videoCollection && <Breadcrumb path={path} onNavigate={(rel) => navigate(videosPath(videoCollection, rel))} />}
+        </div>
+        <LibrarySearch />
+      </div>
       {loading && <Loading />}
       {error && <ErrorMsg msg={error} />}
       {!loading &&

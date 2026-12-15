@@ -3,6 +3,7 @@ import type {
   VideoCollectionDetails,
   VideoCollectionInput,
   FileItem,
+  VideoSearchHit,
   ChatEvent,
   ChatMessage,
   ChatSummary,
@@ -118,6 +119,14 @@ export async function updateVideoCollection(id: number, input: VideoCollectionIn
 export async function deleteVideoCollection(id: number): Promise<void> {
   const res = await request(`/api/settings/videos/collections/${id}`, { method: 'DELETE' })
   if (!res.ok) throw await errorFrom(res, '删除 Video Collection 失败')
+}
+
+export async function searchVideos(query: string): Promise<VideoSearchHit[]> {
+  const params = new URLSearchParams({ query })
+  const res = await request(`/api/videos/search?${params}`)
+  if (!res.ok) throw new Error('搜索失败')
+  const data = await res.json()
+  return data ?? []
 }
 
 export async function fetchFiles(videoCollection: string, path = ''): Promise<FileItem[]> {

@@ -30,6 +30,14 @@ export interface FileItem {
   isDir?: boolean
 }
 
+export interface VideoSearchHit {
+  collectionName: string
+  path: string
+  name: string
+  size: number
+  isDir: boolean
+}
+
 export interface ChatMessage {
   id: string
   parentId: string | null
