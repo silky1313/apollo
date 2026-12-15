@@ -4,12 +4,13 @@
 - [x] 长期偏好记忆：按用户保存 Agent 写入的明确偏好，跨对话保留；推荐先读记忆，再用观看历史。改口时同主题更新 content，不保留旧版本，不从观看状态自动生成。设置页只读展示。
 - [x] 设置页当前功能太多，可以来个二级菜单栏选择具体设置项
 - [x] Web 端搜索框：片库页按文件名全库搜索，点击直接播放。复用现有搜索逻辑并新增 protected 端点；`/internal/agent/videos/search` 仍是 Agent 专用。
-- [ ] 播放与转码状态查看：后续提供类似 Kyoo `/streams` 的状态接口，在设置页面供用户查看当前播放会话、转码 head 与分片缓存状态；具体接口和页面方案待规划，不纳入本次回收实现。
+- [ ] 播放与转码状态查看：方案见 `docs/plan/playback-streams.md`。设置页查看当前播放会话、转码 head 与分片缓存。
 - [ ] 支持更多模型：当前仅支持 DeepSeek
 - [ ] 推荐直接开播：`search_videos` 命中在对话里变成播放卡片，点击走现有 collection + path 播放页；片库外推荐仍是文本。
 - [ ] TMDB 工具：Agent 用 TMDB 回答评分、演职员与简介，并推荐片库外的片子（保持文本，不出播放卡片）；API key 走 `.env.local`，不进仓库。豆瓣也可以，这个具体实现我还不太清楚
 - [ ] ASS/SSA 特效字幕原样渲染：播放页用 `JASSUB` 画布层渲染 `.ass` / `.ssa`，与 `PgsSubtitle` 并列并复用时间偏移；用 `MediaInfoResult.Fonts`（`GetAttachment`）还原内嵌字体、排版与特效，不再转 VTT。
 - [x] GPU 硬件加速转码：参照 Kyoo `hwaccel.go`，在 `config` 配置加速后端（默认 CPU，支持 `videotoolbox` / `nvenc` / `vaapi` / `qsv`）与编码预设，补齐 `video_stream.go` 的硬件编解码与缩放；解码回退时衔接像素格式转换与 GPU 缩放滤镜。
+- [ ] 历史记录功能可以考虑做
 
 # 不紧急不重要（按照先后顺序排序）
 
