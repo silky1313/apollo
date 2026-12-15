@@ -6,7 +6,7 @@ import type { VideoServerClient } from "../../client/video-server.js";
 const searchVideosParameters = Type.Object({
 	query: Type.String({
 		minLength: 1,
-		description: "Case-insensitive filename substring; must contain at least one character",
+		description: "Case-insensitive substring of a filename or folder name; must contain at least one character",
 	}),
 	limit: Type.Optional(
 		Type.Integer({
@@ -21,7 +21,8 @@ export function createSearchVideosTool(videoServer: VideoServerClient): AgentToo
 	return {
 		name: "search_videos",
 		label: "Search Library",
-		description: "Search the video library by filename. Returns an empty array when no matches are found.",
+		description:
+			"Search the video library by filename or folder name. A matching folder is returned once and its contents are not searched. Each result includes isDir. Returns an empty array when nothing matches.",
 		parameters: searchVideosParameters,
 		execute: async (_toolCallId, params, signal) => ({
 			content: [
