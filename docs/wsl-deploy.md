@@ -4,10 +4,10 @@
 
 当前这台机器：
 
-- SSH：`ssh -p 2222 silky@192.168.0.106`
+- SSH：`ssh -p 2222 silky@192.168.0.115`
 - Docker context 名字：`wsl`
 - 片库：`/mnt/g/dufs/dufs/vedio`，挂进容器后是 `/media`
-- 页面：`http://192.168.0.106:5173`
+- 页面：`http://192.168.0.115:5173`
 - 显卡：RTX 4060，转码后端 `nvenc`
 
 `make up` 仍然走本机引擎。`make up-wsl` 才连这台 WSL。
@@ -17,7 +17,7 @@
 在本机创建 context，不要把它设成默认：
 
 ```bash
-docker context create wsl --docker "host=ssh://silky@192.168.0.106:2222"
+docker context create wsl --docker "host=ssh://silky@192.168.0.115:2222"
 docker --context wsl info
 ```
 
@@ -37,7 +37,7 @@ WSL 上需要：
 ```text
 COMPOSE_FILE=docker-compose.yml:docker-compose.infra.yml:docker-compose.gpu.yml
 MEDIA_ROOT=/mnt/g/dufs/dufs/vedio
-VIDEO_SERVER_CORS_ALLOWED_ORIGINS=http://localhost:5173,http://192.168.0.106:5173
+VIDEO_SERVER_CORS_ALLOWED_ORIGINS=http://localhost:5173,http://192.168.0.115:5173
 ```
 
 `COMPOSE_FILE` 末尾的 `docker-compose.gpu.yml` 把 GPU 交给 video-server，并把 `PLAYBACK_HWACCEL_NAME` 设为 `nvenc`。
@@ -69,4 +69,4 @@ HTTPS_PROXY=http://127.0.0.1:7897 HTTP_PROXY=http://127.0.0.1:7897 make up-wsl
 
 页面用 HTTP 打开。播放器不能调用 `crypto.randomUUID()`，那个接口只在 HTTPS 或 localhost 上可用。现在的客户端 ID 用 `crypto.getRandomValues()` 生成。
 
-端口发布在 WSL 里。Windows 把 `5173` 转到局域网之后，其他电脑才能打开 `http://192.168.0.106:5173`。只在 Windows 本机打开时用 `http://localhost:5173`，这个来源也要留在 CORS 列表里。
+端口发布在 WSL 里。Windows 把 `5173` 转到局域网之后，其他电脑才能打开 `http://192.168.0.115:5173`。只在 Windows 本机打开时用 `http://localhost:5173`，这个来源也要留在 CORS 列表里。
