@@ -56,6 +56,7 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 		protected.GET("/auth/me", h.Me)
 		protected.GET("/videos/collections", h.ListVideoCollections)
 		protected.GET("/videos", h.ListVideos)
+		protected.GET("/videos/search", h.SearchVideos)
 		protected.GET("/videos/stream", h.StreamVideo)
 		protected.GET("/videos/subtitle", h.GetSubtitle)
 

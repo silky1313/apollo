@@ -24,7 +24,7 @@ func newMediaFixtures() mediaFixtures {
 		{VideoCollection: "科幻电影", Path: "经典/未来/银翼杀手2049.2017.mp4"},
 		{VideoCollection: "科幻电影", Path: "经典/未来/太空/沙丘.2021.mp4", PositionSec: 20, DurationSec: 9360},
 		{VideoCollection: "科幻电影", Path: "经典/未来/太空/外星文明/降临.2016.mp4"},
-		{VideoCollection: "科幻电影", Path: "经典/黑客帝国.1999.mp4", PositionSec: 8160, DurationSec: 8160, Ended: true},
+		{VideoCollection: "科幻电影", Path: "黑客帝国/黑客帝国.mp4", PositionSec: 8160, DurationSec: 8160, Ended: true},
 		{VideoCollection: "历史影视", Path: "历史/奥本海默.2023.mp4", PositionSec: 10800, DurationSec: 10800, Ended: true},
 		{VideoCollection: "历史影视", Path: "1917.2019.mp4"},
 		{VideoCollection: "历史影视", Path: "历史/近现代/战争/敦刻尔克.2017.mp4"},

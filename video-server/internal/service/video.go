@@ -114,6 +114,7 @@ func (s *VideoService) SearchVideos(ctx context.Context, query string, limit int
 				Path:                hit.Path,
 				Name:                hit.Name,
 				Size:                hit.Size,
+				IsDir:               hit.IsDir,
 			})
 		}
 		if len(hits) >= limit {
@@ -216,9 +217,10 @@ const (
 )
 
 type videoHit struct {
-	Path string
-	Name string
-	Size int64
+	Path  string
+	Name  string
+	Size  int64
+	IsDir bool
 }
 
 func listFiles(baseDir, subPath string, fileType fileKind) ([]dto.VideoResult, error) {
@@ -288,14 +290,28 @@ func findVideos(root, needle string, limit int) ([]videoHit, error) {
 		}
 
 		name := entry.Name()
-		// .隐藏路径跳过
-		if entry.IsDir() {
-			if path != "." && strings.HasPrefix(name, ".") {
+		if path == "." {
+			return nil
+		}
+		// 隐藏路径跳过。
+		if strings.HasPrefix(name, ".") {
+			if entry.IsDir() {
 				return fs.SkipDir
 			}
 			return nil
 		}
-		if strings.HasPrefix(name, ".") || !isVideoFile(name) || !strings.Contains(strings.ToLower(name), needle) {
+		if entry.IsDir() {
+			if strings.Contains(strings.ToLower(name), needle) {
+				hits = append(hits, videoHit{
+					Path:  path + "/",
+					Name:  name + "/",
+					IsDir: true,
+				})
+				return fs.SkipDir
+			}
+			return nil
+		}
+		if !isVideoFile(name) || !strings.Contains(strings.ToLower(name), needle) {
 			return nil
 		}
 

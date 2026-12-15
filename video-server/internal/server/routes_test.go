@@ -41,6 +41,7 @@ func TestRoutePaths(t *testing.T) {
 		"POST /api/auth/login",
 		"GET /api/auth/me",
 		"GET /api/videos",
+		"GET /api/videos/search",
 		"GET /api/videos/collections",
 		"GET /api/videos/stream",
 		"GET /api/videos/playback/info",
@@ -127,6 +128,52 @@ func TestInternalAgentRoutes(t *testing.T) {
 	t.Run("history requires user", func(t *testing.T) {
 		expectInternal(t, r, "/internal/agent/video_view_history", "secret", http.StatusBadRequest, "common.invalid_params")
 	})
+}
+
+func TestProtectedVideoSearch(t *testing.T) {
+	gin.SetMode(gin.TestMode)
+	const secret = "jwt-secret"
+	token, err := mid.Generate(secret, time.Hour, 42)
+	if err != nil {
+		t.Fatal(err)
+	}
+	videos := stubVideoService{search: func(_ context.Context, query string, _ int) ([]dto.VideoSearchResult, error) {
+		if query != "动物城" {
+			t.Fatalf("query = %q", query)
+		}
+		return []dto.VideoSearchResult{
+			{VideoCollectionName: "电影", Path: "keep.mp4", Name: "keep.mp4", Size: 3},
+			{VideoCollectionName: "电影", Path: "疯狂动物城/", Name: "疯狂动物城/", IsDir: true},
+		}, nil
+	}}
+	cfg := &config.Config{Auth: config.AuthConfig{JWTSecret: secret}}
+	r := NewRouter(cfg, handler.New(cfg, nil, nil, videos, nil, nil, nil))
+
+	denied := doVideoCollectionRequest(r, http.MethodGet, "/api/videos/search?query="+url.QueryEscape("动物城"), "", "")
+	if denied.Code != http.StatusUnauthorized {
+		t.Fatalf("status = %d body = %s", denied.Code, denied.Body.Bytes())
+	}
+	var body struct {
+		Code string `json:"code"`
+	}
+	if err := json.Unmarshal(denied.Body.Bytes(), &body); err != nil {
+		t.Fatal(err)
+	}
+	if body.Code != "auth.unauthorized" {
+		t.Fatalf("code = %q", body.Code)
+	}
+
+	w := doVideoCollectionRequest(r, http.MethodGet, "/api/videos/search?query="+url.QueryEscape("动物城"), "", token)
+	if w.Code != http.StatusOK {
+		t.Fatalf("status = %d body = %s", w.Code, w.Body.Bytes())
+	}
+	var hits []dto.VideoSearchResult
+	if err := json.Unmarshal(w.Body.Bytes(), &hits); err != nil {
+		t.Fatal(err)
+	}
+	if len(hits) != 2 || hits[0].Name != "keep.mp4" || hits[0].IsDir || hits[1].Name != "疯狂动物城/" || !hits[1].IsDir || hits[1].Path != "疯狂动物城/" {
+		t.Fatalf("hits = %+v", hits)
+	}
 }
 
 type stubVideoService struct {

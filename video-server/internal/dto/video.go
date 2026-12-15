@@ -28,6 +28,7 @@ type VideoSearchResult struct {
 	Path                string `json:"path"`
 	Name                string `json:"name"`
 	Size                int64  `json:"size"`
+	IsDir               bool   `json:"isDir"`
 }
 
 type SubtitleResult struct {

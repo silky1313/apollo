@@ -379,6 +379,27 @@ func TestDevFeatures(t *testing.T) {
 		}
 	})
 
+	t.Run("library search", func(t *testing.T) {
+		response := client.get("/api/videos/search?query=" + query("星际穿越"))
+		expectStatus(t, response, http.StatusOK)
+		var hits []struct {
+			CollectionName string `json:"collectionName"`
+			Path           string `json:"path"`
+			Name           string `json:"name"`
+			IsDir          bool   `json:"isDir"`
+		}
+		response.decode(t, &hits)
+		found := false
+		for _, hit := range hits {
+			if hit.CollectionName == "科幻电影" && hit.Path == "星际穿越.2014.mp4" && hit.Name == "星际穿越.2014.mp4" && !hit.IsDir {
+				found = true
+			}
+		}
+		if !found {
+			t.Fatalf("library search hits=%s", response.body)
+		}
+	})
+
 	t.Run("memories", func(t *testing.T) {
 		internal := newAPIClient(t, devConfig.videoServerURL)
 		authHeader := []string{"Authorization", "Bearer " + devConfig.agentToken}
