@@ -4,24 +4,33 @@
 
 ## 1. 页面
 
-设置子项「播放状态」，路由 `/settings/streams`。内容区单列，版式对齐观影偏好页。挂载后每 5 秒拉一次，离开页面停止。
+设置子项「播放状态」，路由 `/settings/streams`。页头对齐观影偏好页。卡片按窗口宽度排列，与 Kyoo 相同：小于 768px 一行 1 张，768px 起一行 2 张，1280px 起一行 3 张。挂载后每 5 秒拉一次，离开页面停止。
 
 每张卡片一个还在内存里的文件：
 
 | 区域 | 内容 |
 | --- | --- |
-| 标题 | 文件名，`path.Base(相对路径)`，比下面的字段明显一号 |
+| 标题 | 左侧播放按钮，进入 `/play/{collection}/{相对路径}`，与 `playPath` 相同。右侧文件名，`path.Base(相对路径)`，比下面的字段明显一号 |
 | 位置 | `collection：` 集合名、`path：` 相对路径，各一行 |
 | 观众 | 一个 `clientId` 一行：用户名、`视频画质 / 音频画质`、`当前时间/总时长`。没有头像 |
 | 视频转码 | `#轨号 画质`，下面一条按片长比例的进度条。绿色是已缓存分片，琥珀色是正在转的窗口。有进度的观众用用户名标在对应位置 |
 | 音频转码 | 与视频相同 |
 | 图例 | 已缓存、正在转 |
+| 分隔 | 文件信息和观众之间、观众和转码之间各一条横线。视频转码和音频转码之间不加 |
 
-卡片版式如下，片名和进度是示例。
+对照 Kyoo 的一张卡片。它有海报、播放按钮和头像。片名和进度是示例。
 
-![播放状态卡片](../images/playback-streams.png)
+![Kyoo 播放状态卡片](../images/kyoo-streams-card.png)
 
-同一用户两个标签页是两行，用户名相同，进度条上各标一次。还没拉到分片时保留观众行和已有画质，不显示时间，进度条上不标名字。没有观众时写「没有正在观看的人」。没有转码轨时写「无」。没有任何播放时写「当前没有正在播放的文件」。
+Apollo 卡片内容如下。宽屏并排，窄屏才上下叠。片名和进度是示例。
+
+![播放状态卡片](../images/playback-streams-card.png)
+
+- 同一用户两个标签页是两行，用户名相同，进度条上各标一次。
+- 还没拉到分片时保留观众行和已有画质，不显示时间，进度条上不标名字。
+- 没有观众时写「没有正在观看的人」。
+- 没有转码轨时写「无」。
+- 没有任何播放时写「当前没有正在播放的文件」。
 
 ## 2. 接口
 
@@ -31,25 +40,54 @@
 
 ```go
 type PlaybackStreamStatusResult struct {
-	Name       string
-	Collection string
-	Path       string
-	Duration   float64
-	Videos     []PlaybackTranscodeStatusResult
-	Audios     []PlaybackTranscodeStatusResult
-	Viewers    []PlaybackViewerStatusResult
+	Name       string                           `json:"name"`
+	Collection string                           `json:"collection"`
+	Path       string                           `json:"path"`
+	Duration   float64                          `json:"duration"`
+	Videos     []PlaybackTranscodeStatusResult  `json:"videos"`
+	Audios     []PlaybackTranscodeStatusResult  `json:"audios"`
+	Viewers    []PlaybackViewerStatusResult     `json:"viewers"`
+}
+
+type PlaybackTranscodeStatusResult struct {
+	Index   uint32                     `json:"index"`
+	Quality string                     `json:"quality"`
+	Heads   []PlaybackHeadRangeResult  `json:"heads"`
+}
+
+type PlaybackHeadRangeResult struct {
+	Start     float64 `json:"start"` // 秒
+	End       float64 `json:"end"`
+	StartHead int32   `json:"startHead"`
+	EndHead   int32   `json:"endHead"`
+	IsRunning bool    `json:"isRunning"`
+}
+
+type PlaybackViewerStatusResult struct {
+	ClientID string                      `json:"clientId"` // 只做列表 key，页面不展示
+	UserID   uint64                      `json:"-"`
+	Username string                      `json:"username"`
+	Progress *float64                    `json:"progress"` // 秒，没有分片时为 null
+	Video    *PlaybackViewerTrackResult  `json:"video"`
+	Audio    *PlaybackViewerTrackResult  `json:"audio"`
+}
+
+type PlaybackViewerTrackResult struct {
+	Index   uint32 `json:"index"`
+	Quality string `json:"quality"`
+	Head    int32  `json:"head"`
 }
 ```
 
-`PlaybackTranscodeStatusResult`：`Index`、`Quality`、`Heads []PlaybackHeadRangeResult`。
+标题、集合、相对路径、排序和当前时间：
 
-`PlaybackHeadRangeResult`：`Start`、`End`（秒）、`StartHead`、`EndHead`、`IsRunning`。
-
-`PlaybackViewerStatusResult`：`ClientID`（只做列表 key，页面不展示）、`UserID`（`json:"-"`）、`Username`、`Progress`（秒，没有分片时为 null）、`Video`、`Audio`。后两者是 `*PlaybackViewerTrackResult`：`Index`、`Quality`、`Head`。
-
-标题、集合、相对路径取 `FileStream.Info`。音视频都没有、也没有观众的 `FileStream` 不返回。按集合名、相对路径排序。观众按用户名、`clientId` 排序。轨按 index、画质排序。
-
-当前时间取视频分片对应的关键帧秒数；没有视频分片时用音频分片。不读 `video_view_history`。
+- 标题、集合、相对路径取 `FileStream.Info`。
+- 音视频都没有、也没有观众的 `FileStream` 不返回。
+- 按集合名、相对路径排序。
+- 观众按用户名、`clientId` 排序。
+- 轨按 index、画质排序。
+- 当前时间取视频分片对应的关键帧秒数；没有视频分片时用音频分片。
+- 不读 `video_view_history`。
 
 ## 3. 和用户挂钩
 
@@ -72,8 +110,10 @@ type PlaybackStreamStatusResult struct {
 
 ## 5. 测试
 
-- tracker：同文件后续上报 `userID` 为 0 时保留原用户；快照能返回当前观众。
-- 列表：文件名、集合、相对路径、观众画质和进度秒数、正在转与已缓存两段区间。
-- `routes_test.go`：未登录 401；登录后能返回上述字段。
+- `GET /api/settings/streams` 必须有端到端接口测试，放在 `test/e2e`，用 `make e2e` 跑，不放进 `video-server`。
+- 未登录为 401。
+- 登录并开始播放后，响应包含文件名、集合、相对路径、观众用户名、画质、进度秒数，以及正在转和已缓存两段区间。
+- tracker 单测：同文件后续上报 `userID` 为 0 时保留原用户；快照能返回当前观众。
+- 页面必须在浏览器里核对：播放按钮进入对应播放页，三段分隔线，观众和转码条，窄屏一行一张、宽屏并排。
 
-不做海报、播放按钮、从头像、停转码，也不把观看历史的进度画到条上。
+不做海报、从头像、停转码，也不把观看历史的进度画到条上。只有播放按钮能进播放页。

@@ -101,3 +101,41 @@ export interface MediaInfo {
   duration: number
   subtitles: MediaSubtitle[] | null
 }
+
+export interface PlaybackHeadRange {
+  start: number
+  end: number
+  startHead: number
+  endHead: number
+  isRunning: boolean
+}
+
+export interface PlaybackTranscodeStatus {
+  index: number
+  quality: string
+  heads: PlaybackHeadRange[]
+}
+
+export interface PlaybackViewerTrack {
+  index: number
+  quality: string
+  head: number
+}
+
+export interface PlaybackViewerStatus {
+  clientId: string
+  username: string
+  progress: number | null
+  video: PlaybackViewerTrack | null
+  audio: PlaybackViewerTrack | null
+}
+
+export interface PlaybackStreamStatus {
+  name: string
+  collection: string
+  path: string
+  duration: number
+  videos: PlaybackTranscodeStatus[]
+  audios: PlaybackTranscodeStatus[]
+  viewers: PlaybackViewerStatus[]
+}

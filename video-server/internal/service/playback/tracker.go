@@ -18,9 +18,10 @@ const (
 	trackerClientChanBuffer = 2048
 )
 
-// ClientInfo 是一次播放请求上报的观众状态。nil / -1 表示这次请求没带对应信息。
+// ClientInfo 是一次播放请求上报的观众状态。nil、-1 和 userID 0 表示这次请求没带对应信息。
 type ClientInfo struct {
 	client string
+	userID uint64
 	sha    string
 	path   string // 只用于日志：collection + 相对路径
 	video  *VideoKey
@@ -36,6 +37,7 @@ type Tracker struct {
 	lastUsage     map[string]time.Time  // key: sha
 	service       *PlaybackService
 	deletedStream chan string
+	snapshotReq   chan chan map[string]ClientInfo
 	inactiveTime  time.Duration
 	retention     time.Duration
 	// testAfterDestroy 在 DestroyStreamIfOld 返回前于事件循环里调用，测试用来观察 map。
@@ -49,6 +51,7 @@ func NewTracker(service *PlaybackService) *Tracker {
 		lastUsage:     make(map[string]time.Time),
 		service:       service,
 		deletedStream: make(chan string),
+		snapshotReq:   make(chan chan map[string]ClientInfo),
 		inactiveTime:  trackerInactiveTime,
 		retention:     trackerRetention,
 	}
@@ -71,6 +74,14 @@ func (t *Tracker) start() {
 	timer := time.NewTimer(t.inactiveTime)
 	defer timer.Stop()
 	for {
+		// 先排空快照，避免分片上报把状态查询堵住。
+		select {
+		case reply := <-t.snapshotReq:
+			reply <- t.cloneClients()
+			continue
+		default:
+		}
+
 		select {
 		case info, ok := <-t.service.clientChan:
 			if !ok {
@@ -80,6 +91,9 @@ func (t *Tracker) start() {
 			old, ok := t.clients[info.client]
 			// 同一个人还在看同一个文件时，这次没带的字段沿用上次。
 			if ok && old.sha == info.sha {
+				if info.userID == 0 {
+					info.userID = old.userID
+				}
 				if info.video == nil {
 					info.video = old.video
 				}
@@ -137,8 +151,26 @@ func (t *Tracker) start() {
 			}
 		case sha := <-t.deletedStream:
 			t.DestroyStreamIfOld(sha)
+		case reply := <-t.snapshotReq:
+			reply <- t.cloneClients()
 		}
 	}
+}
+
+// SnapshotClients 返回当前所有观众的快照
+func (t *Tracker) SnapshotClients() map[string]ClientInfo {
+	reply := make(chan map[string]ClientInfo)
+	t.snapshotReq <- reply
+	return <-reply
+}
+
+// 返回副本，避免调用方改到 tracker 内部的 map。
+func (t *Tracker) cloneClients() map[string]ClientInfo {
+	out := make(map[string]ClientInfo, len(t.clients))
+	for clientID, info := range t.clients {
+		out[clientID] = info
+	}
+	return out
 }
 
 func (t *Tracker) KillStreamIfDead(sha string, path string) bool {

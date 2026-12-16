@@ -10,6 +10,7 @@ import type {
   ChatTurnResult,
   User,
   UserMemory,
+  PlaybackStreamStatus,
   VideoViewHistory,
   ProgressReport,
   MediaInfo,
@@ -92,6 +93,13 @@ export async function fetchVideoCollectionDetails(): Promise<VideoCollectionDeta
 export async function fetchUserMemories(): Promise<UserMemory[]> {
   const res = await request('/api/settings/memories')
   if (!res.ok) throw await errorFrom(res, '加载观影偏好失败')
+  const data = await res.json()
+  return data ?? []
+}
+
+export async function fetchPlaybackStreams(): Promise<PlaybackStreamStatus[]> {
+  const res = await request('/api/settings/streams')
+  if (!res.ok) throw await errorFrom(res, '加载播放状态失败')
   const data = await res.json()
   return data ?? []
 }

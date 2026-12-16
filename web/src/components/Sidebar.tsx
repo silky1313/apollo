@@ -11,6 +11,7 @@ const NAV_ITEMS = [
 const SETTINGS_ITEMS = [
   { to: '/settings/collections', label: '媒体目录', icon: '📁' },
   { to: '/settings/memories', label: '观影偏好', icon: '💭' },
+  { to: '/settings/streams', label: '播放状态', icon: '▶️' },
 ]
 
 function Chevron({ open }: { open: boolean }) {

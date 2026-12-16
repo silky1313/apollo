@@ -22,6 +22,18 @@ func (kf *Keyframe) Get(idx int32) float64 {
 	return kf.Keyframes[idx]
 }
 
+// At 在下标越界时返回 false。Get 直接按下标读取。
+func (kf *Keyframe) At(idx int32) (float64, bool) {
+	if kf == nil || idx < 0 {
+		return 0, false
+	}
+	length, _ := kf.Length()
+	if idx >= length {
+		return 0, false
+	}
+	return kf.Get(idx), true
+}
+
 // Slice 返回 [start, end) 的关键帧时间。分析还没结束时返回副本，避免调用方读到后续追加。
 func (kf *Keyframe) Slice(start int32, end int32) []float64 {
 	if end <= start {

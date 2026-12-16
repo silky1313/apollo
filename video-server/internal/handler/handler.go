@@ -16,6 +16,7 @@ type UserService interface {
 	Register(context.Context, string, string) (*dto.UserResult, error)
 	Login(context.Context, string, string) (*dto.UserResult, error)
 	Get(context.Context, uint64) (*dto.UserResult, error)
+	ListUsernames(context.Context, []uint64) (map[uint64]string, error)
 }
 
 type VideoViewHistoryService interface {
@@ -55,6 +56,7 @@ type PlaybackService interface {
 	GetAudioIndex(context.Context, dto.GetAudioIndexParams) (string, error)
 	GetVideoSegment(context.Context, dto.GetVideoSegmentParams) (*dto.OpenedPlaybackSegmentResult, error)
 	GetAudioSegment(context.Context, dto.GetAudioSegmentParams) (*dto.OpenedPlaybackSegmentResult, error)
+	ListRunningStreams() []dto.PlaybackStreamStatusResult
 }
 
 type Handler struct {

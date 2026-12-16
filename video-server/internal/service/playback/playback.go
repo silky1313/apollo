@@ -9,6 +9,7 @@ import (
 	"os"
 	"path"
 	filePath "path/filepath"
+	"sort"
 	"strings"
 
 	"github.com/silky1313/apollo/video-server/internal/config"
@@ -466,4 +467,218 @@ func mediaResourceLink(resource, name, collection, relativePath string) string {
 		"path":       {relativePath},
 	}
 	return path.Join("/api/videos/playback", resource, url.PathEscape(name)) + "?" + query.Encode()
+}
+
+func (s *PlaybackService) ListRunningStreams() []dto.PlaybackStreamStatusResult {
+	bySHA := make(map[string][]ClientInfo)
+	for _, info := range s.tracker.SnapshotClients() {
+		bySHA[info.sha] = append(bySHA[info.sha], info)
+	}
+
+	streams := s.streams.Values()
+	ret := make([]dto.PlaybackStreamStatusResult, 0, len(streams))
+	for _, stream := range streams {
+		if stream == nil || stream.Info == nil {
+			continue
+		}
+		status := dto.PlaybackStreamStatusResult{
+			Name:       path.Base(stream.Info.Path),
+			Collection: stream.Info.Collection,
+			Path:       stream.Info.Path,
+			Duration:   stream.Info.Duration,
+			Videos:     listVideoStatuses(stream),
+			Audios:     listAudioStatuses(stream),
+			Viewers:    listViewerStatuses(stream, bySHA[stream.Info.SHA]),
+		}
+		if len(status.Videos) == 0 && len(status.Audios) == 0 && len(status.Viewers) == 0 {
+			continue
+		}
+		ret = append(ret, status)
+	}
+	sort.Slice(ret, func(i, j int) bool {
+		if ret[i].Collection == ret[j].Collection {
+			return ret[i].Path < ret[j].Path
+		}
+		return ret[i].Collection < ret[j].Collection
+	})
+	return ret
+}
+
+func listVideoStatuses(file *FileStream) []dto.PlaybackTranscodeStatusResult {
+	videos := file.videos.Values()
+	ret := make([]dto.PlaybackTranscodeStatusResult, 0, len(videos))
+	for _, video := range videos {
+		if video == nil || video.video == nil {
+			continue
+		}
+		ret = append(ret, dto.PlaybackTranscodeStatusResult{
+			Index:   video.video.Index,
+			Quality: string(video.quality),
+			Heads:   listHeadRanges(&video.Stream),
+		})
+	}
+	sortTranscodeStatuses(ret)
+	return ret
+}
+
+func listAudioStatuses(file *FileStream) []dto.PlaybackTranscodeStatusResult {
+	audios := file.audios.Values()
+	ret := make([]dto.PlaybackTranscodeStatusResult, 0, len(audios))
+	for _, audio := range audios {
+		if audio == nil || audio.audio == nil {
+			continue
+		}
+		ret = append(ret, dto.PlaybackTranscodeStatusResult{
+			Index:   audio.audio.Index,
+			Quality: string(audio.quality),
+			Heads:   listHeadRanges(&audio.Stream),
+		})
+	}
+	sortTranscodeStatuses(ret)
+	return ret
+}
+
+func sortTranscodeStatuses(items []dto.PlaybackTranscodeStatusResult) {
+	sort.Slice(items, func(i, j int) bool {
+		if items[i].Index == items[j].Index {
+			return items[i].Quality < items[j].Quality
+		}
+		return items[i].Index < items[j].Index
+	})
+}
+
+func listViewerStatuses(file *FileStream, clients []ClientInfo) []dto.PlaybackViewerStatusResult {
+	ret := make([]dto.PlaybackViewerStatusResult, 0, len(clients))
+	for _, info := range clients {
+		var video *dto.PlaybackViewerTrackResult
+		if info.video != nil {
+			video = &dto.PlaybackViewerTrackResult{
+				Index:   info.video.idx,
+				Quality: string(info.video.quality),
+				Head:    info.vhead,
+			}
+		}
+		var audio *dto.PlaybackViewerTrackResult
+		if info.audio != nil {
+			audio = &dto.PlaybackViewerTrackResult{
+				Index:   info.audio.idx,
+				Quality: string(info.audio.quality),
+				Head:    info.ahead,
+			}
+		}
+		ret = append(ret, dto.PlaybackViewerStatusResult{
+			ClientID: info.client,
+			UserID:   info.userID,
+			Progress: viewerProgress(file, info),
+			Video:    video,
+			Audio:    audio,
+		})
+	}
+	sort.Slice(ret, func(i, j int) bool {
+		if ret[i].UserID == ret[j].UserID {
+			return ret[i].ClientID < ret[j].ClientID
+		}
+		return ret[i].UserID < ret[j].UserID
+	})
+	return ret
+}
+
+// 进度只看已经请求的分片，视频分片优先于音频。
+func viewerProgress(file *FileStream, info ClientInfo) *float64 {
+	if info.vhead >= 0 {
+		seconds, ok := videoKeyframeAt(file, info.video, info.vhead)
+		if !ok {
+			return nil
+		}
+		return &seconds
+	}
+	if info.ahead < 0 {
+		return nil
+	}
+	seconds, ok := audioKeyframeAt(file, info.audio, info.ahead)
+	if !ok {
+		return nil
+	}
+	return &seconds
+}
+
+func videoKeyframeAt(file *FileStream, key *VideoKey, head int32) (float64, bool) {
+	if key == nil {
+		return 0, false
+	}
+	for _, stream := range file.videos.Values() {
+		if stream == nil || stream.video == nil || stream.video.Index != key.idx || stream.quality != key.quality {
+			continue
+		}
+		return stream.keyframes.At(head)
+	}
+	return 0, false
+}
+
+func audioKeyframeAt(file *FileStream, key *AudioKey, head int32) (float64, bool) {
+	if key == nil {
+		return 0, false
+	}
+	for _, stream := range file.audios.Values() {
+		if stream == nil || stream.audio == nil || stream.audio.Index != key.idx || stream.quality != key.quality {
+			continue
+		}
+		return stream.keyframes.At(head)
+	}
+	return 0, false
+}
+
+// 读 head 和 isSegmentReady 都要持有 stream.lock。
+func listHeadRanges(stream *Stream) []dto.PlaybackHeadRangeResult {
+	stream.lock.RLock()
+	defer stream.lock.RUnlock()
+
+	ret := make([]dto.PlaybackHeadRangeResult, 0, len(stream.heads))
+	for _, head := range stream.heads {
+		if head == DeletedHead {
+			continue
+		}
+		end := stream.file.Info.Duration
+
+		// 防止特殊情况出现，比如head.end - 1落到了length外面，这个时候长度是比end大的
+		length, _ := stream.keyframes.Length()
+		if head.end-1 < length {
+			end = stream.keyframes.Get(head.end - 1)
+		}
+
+		ret = append(ret, dto.PlaybackHeadRangeResult{
+			Start:     stream.keyframes.Get(head.segment),
+			End:       end,
+			StartHead: head.segment,
+			EndHead:   head.end,
+			IsRunning: head.command != nil && head.command.ProcessState == nil,
+		})
+	}
+
+	for i := int32(0); i < int32(len(stream.segments)); i++ {
+		if !stream.isSegmentReady(i) {
+			continue
+		}
+		start := i
+		for i < int32(len(stream.segments)) && stream.isSegmentReady(i) {
+			i++
+		}
+		end := i
+		ret = append(ret, dto.PlaybackHeadRangeResult{
+			Start:     stream.keyframes.Get(start),
+			End:       stream.keyframes.Get(end - 1),
+			StartHead: start,
+			EndHead:   end,
+			IsRunning: false,
+		})
+		i--
+	}
+
+	sort.Slice(ret, func(i, j int) bool {
+		if ret[i].StartHead == ret[j].StartHead {
+			return ret[i].EndHead < ret[j].EndHead
+		}
+		return ret[i].StartHead < ret[j].StartHead
+	})
+	return ret
 }

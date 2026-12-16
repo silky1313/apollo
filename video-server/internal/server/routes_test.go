@@ -59,6 +59,7 @@ func TestRoutePaths(t *testing.T) {
 		"PUT /api/settings/videos/collections/:id",
 		"DELETE /api/settings/videos/collections/:id",
 		"GET /api/settings/memories",
+		"GET /api/settings/streams",
 		"GET /internal/agent/videos/search",
 		"GET /internal/agent/video_view_history",
 		"GET /internal/agent/memories",
@@ -369,6 +370,10 @@ func (s stubUsers) Login(context.Context, string, string) (*dto.UserResult, erro
 
 func (s stubUsers) Get(ctx context.Context, id uint64) (*dto.UserResult, error) {
 	return s.get(ctx, id)
+}
+
+func (stubUsers) ListUsernames(context.Context, []uint64) (map[uint64]string, error) {
+	panic("unexpected ListUsernames call")
 }
 
 func TestInternalAuthVerify(t *testing.T) {
@@ -871,6 +876,10 @@ func (s stubPlaybackService) GetAudioSegment(
 		panic("unexpected GetAudioSegment call")
 	}
 	return s.audioSegment(ctx, params)
+}
+
+func (stubPlaybackService) ListRunningStreams() []dto.PlaybackStreamStatusResult {
+	return nil
 }
 
 func expectInternal(t *testing.T, r http.Handler, path, token string, status int, code string) {

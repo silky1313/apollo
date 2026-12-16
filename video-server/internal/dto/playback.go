@@ -142,11 +142,12 @@ type PlaybackQuery struct {
 	ClientID        string `form:"clientId"`
 }
 
-func (q PlaybackQuery) BaseParams() GetPlaybackBaseParams {
+func (q PlaybackQuery) BaseParams(userID uint64) GetPlaybackBaseParams {
 	return GetPlaybackBaseParams{
 		VideoCollection: q.VideoCollection,
 		Path:            q.Path,
 		ClientID:        q.ClientID,
+		UserID:          userID,
 	}
 }
 
@@ -154,6 +155,7 @@ type GetPlaybackBaseParams struct {
 	VideoCollection string
 	Path            string
 	ClientID        string
+	UserID          uint64
 }
 
 type GetMasterParams struct {
@@ -186,4 +188,43 @@ type GetAudioSegmentParams struct {
 	Quality string
 	Init    bool
 	Segment int32
+}
+
+type PlaybackStreamStatusResult struct {
+	Name       string                          `json:"name"`
+	Collection string                          `json:"collection"`
+	Path       string                          `json:"path"`
+	Duration   float64                         `json:"duration"`
+	Videos     []PlaybackTranscodeStatusResult `json:"videos"`
+	Audios     []PlaybackTranscodeStatusResult `json:"audios"`
+	Viewers    []PlaybackViewerStatusResult    `json:"viewers"`
+}
+
+type PlaybackTranscodeStatusResult struct {
+	Index   uint32                    `json:"index"`
+	Quality string                    `json:"quality"`
+	Heads   []PlaybackHeadRangeResult `json:"heads"`
+}
+
+type PlaybackHeadRangeResult struct {
+	Start     float64 `json:"start"` // 秒
+	End       float64 `json:"end"`
+	StartHead int32   `json:"startHead"`
+	EndHead   int32   `json:"endHead"`
+	IsRunning bool    `json:"isRunning"`
+}
+
+type PlaybackViewerStatusResult struct {
+	ClientID string                     `json:"clientId"` // 只做列表 key，页面不展示
+	UserID   uint64                     `json:"-"`
+	Username string                     `json:"username"`
+	Progress *float64                   `json:"progress"` // 秒，没有分片时为 null
+	Video    *PlaybackViewerTrackResult `json:"video"`
+	Audio    *PlaybackViewerTrackResult `json:"audio"`
+}
+
+type PlaybackViewerTrackResult struct {
+	Index   uint32 `json:"index"`
+	Quality string `json:"quality"`
+	Head    int32  `json:"head"`
 }

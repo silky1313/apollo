@@ -1,0 +1,17 @@
+---
+description: Apollo 方案和文档里的具体细节分点写
+alwaysApply: true
+---
+
+# 文档
+
+方案、文档里的具体细节分点写，一条一个决定或一种情况，不再并进一段话。
+
+```
+❌ 标题取 FileStream.Info。没有观众的 FileStream 不返回。按集合名、相对路径排序。
+
+✅
+- 标题取 FileStream.Info。
+- 没有观众的 FileStream 不返回。
+- 按集合名、相对路径排序。
+```

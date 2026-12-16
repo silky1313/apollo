@@ -24,6 +24,7 @@ func (s *PlaybackService) GetMaster(ctx context.Context, params dto.GetMasterPar
 	}
 	s.track(ClientInfo{
 		client: params.ClientID,
+		userID: params.UserID,
 		sha:    source.SHA,
 		path:   path.Join(params.VideoCollection, source.RelativePath),
 		vhead:  -1,
@@ -44,6 +45,7 @@ func (s *PlaybackService) GetVideoIndex(ctx context.Context, params dto.GetVideo
 	}
 	s.track(ClientInfo{
 		client: params.ClientID,
+		userID: params.UserID,
 		sha:    source.SHA,
 		path:   path.Join(params.VideoCollection, source.RelativePath),
 		video:  &VideoKey{idx: params.Video, quality: videoQuality(params.Quality)},
@@ -65,6 +67,7 @@ func (s *PlaybackService) GetAudioIndex(ctx context.Context, params dto.GetAudio
 	}
 	s.track(ClientInfo{
 		client: params.ClientID,
+		userID: params.UserID,
 		sha:    source.SHA,
 		path:   path.Join(params.VideoCollection, source.RelativePath),
 		audio:  &AudioKey{idx: params.Audio, quality: audioQuality(params.Quality)},
@@ -90,6 +93,7 @@ func (s *PlaybackService) GetVideoSegment(ctx context.Context, params dto.GetVid
 	} else {
 		s.track(ClientInfo{
 			client: params.ClientID,
+			userID: params.UserID,
 			sha:    source.SHA,
 			path:   path.Join(params.VideoCollection, source.RelativePath),
 			video:  &VideoKey{idx: params.Video, quality: videoQuality(params.Quality)},
@@ -120,6 +124,7 @@ func (s *PlaybackService) GetAudioSegment(ctx context.Context, params dto.GetAud
 	} else {
 		s.track(ClientInfo{
 			client: params.ClientID,
+			userID: params.UserID,
 			sha:    source.SHA,
 			path:   path.Join(params.VideoCollection, source.RelativePath),
 			audio:  &AudioKey{idx: params.Audio, quality: audioQuality(params.Quality)},
@@ -183,6 +188,7 @@ func (s *PlaybackService) track(info ClientInfo) {
 	}
 }
 
+// userID 留在观众状态里，m3u8 query 不带它。
 func playbackStreamQuery(params dto.GetPlaybackBaseParams) string {
 	query := url.Values{}
 	query.Set("collection", params.VideoCollection)

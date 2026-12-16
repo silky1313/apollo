@@ -78,6 +78,7 @@ func registerRoutes(r *gin.Engine, cfg *config.Config, h *handler.Handler) {
 		protected.PUT("/settings/videos/collections/:id", h.UpdateVideoCollection)
 		protected.DELETE("/settings/videos/collections/:id", h.DeleteVideoCollection)
 		protected.GET("/settings/memories", h.GetSettingsMemories)
+		protected.GET("/settings/streams", h.ListSettingsStreams)
 	}
 
 	// 内部接口，需要 agent token，供agent调用

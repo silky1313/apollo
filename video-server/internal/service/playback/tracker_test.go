@@ -79,6 +79,7 @@ func testTracker(service *PlaybackService) *Tracker {
 		lastUsage:     make(map[string]time.Time),
 		service:       service,
 		deletedStream: make(chan string),
+		snapshotReq:   make(chan chan map[string]ClientInfo),
 		inactiveTime:  time.Hour,
 		retention:     time.Hour,
 	}
@@ -550,5 +551,39 @@ func TestNewFileStreamIsolatesOutputDirectory(t *testing.T) {
 		if !strings.HasPrefix(filepath.Base(out), "abc-") {
 			t.Fatalf("out = %s", out)
 		}
+	}
+}
+
+func TestTrackerLaterReportKeepsUserID(t *testing.T) {
+	service := testService()
+	tracker := testTracker(service)
+	go tracker.start()
+	key := VideoKey{idx: 0, quality: video1080p}
+	first := viewer("c", "sha", &key, nil, 10, -1)
+	first.userID = 7
+	other := viewer("d", "sha", &key, nil, 4, -1)
+	other.userID = 3
+	tracker.service.clientChan <- first
+	tracker.service.clientChan <- other
+	tracker.service.clientChan <- viewer("c", "sha", &key, nil, 20, -1)
+
+	deadline := time.Now().Add(2 * time.Second)
+	var snap map[string]ClientInfo
+	for {
+		snap = tracker.SnapshotClients()
+		info := snap["c"]
+		if info.userID == 7 && info.vhead == 20 && snap["d"].userID == 3 && len(snap) == 2 {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("clients = %+v", snap)
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	info := snap["c"]
+	info.userID = 0
+	snap["c"] = info
+	if tracker.SnapshotClients()["c"].userID != 7 {
+		t.Fatal("snapshot shares the tracker map")
 	}
 }

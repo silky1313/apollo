@@ -34,6 +34,18 @@ func (r *UserRepository) GetByID(ctx context.Context, id uint64) (*User, error) 
 	return r.first(ctx, "id = ?", id)
 }
 
+// 空 id 不查库，IN () 在 MySQL 里非法。
+func (r *UserRepository) ListByIDs(ctx context.Context, ids []uint64) ([]User, error) {
+	if len(ids) == 0 {
+		return []User{}, nil
+	}
+	var out []User
+	if err := r.client.DB(ctx).Where("id IN ?", ids).Find(&out).Error; err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (r *UserRepository) first(ctx context.Context, query string, args ...any) (*User, error) {
 	var u User
 	if err := r.client.DB(ctx).Where(query, args...).Take(&u).Error; err != nil {

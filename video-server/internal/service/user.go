@@ -69,6 +69,18 @@ func (s *UserService) Get(ctx context.Context, id uint64) (*dto.UserResult, erro
 	return userFromDAO(u), nil
 }
 
+func (s *UserService) ListUsernames(ctx context.Context, ids []uint64) (map[uint64]string, error) {
+	users, err := s.repo.ListByIDs(ctx, ids)
+	if err != nil {
+		return nil, err
+	}
+	out := make(map[uint64]string, len(users))
+	for _, u := range users {
+		out[u.ID] = u.Username
+	}
+	return out, nil
+}
+
 func userFromDAO(u *dao.User) *dto.UserResult {
 	return &dto.UserResult{ID: u.ID, Username: u.Username}
 }
