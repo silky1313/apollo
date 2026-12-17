@@ -28,6 +28,22 @@ export function isPlayableSubtitle(subtitle: MediaSubtitle): subtitle is Playabl
   return Boolean(subtitle.link) && (TEXT_SUBTITLE_EXTENSIONS.has(extension) || BITMAP_SUBTITLE_EXTENSIONS.has(extension))
 }
 
+// 关掉后记住当前轨；再打开时先用这条，没有再落到默认轨，最后才用第一条。
+export function toggleSubtitle(
+  subtitles: readonly PlayableSubtitle[],
+  shown: PlayableSubtitle | null,
+  remembered: PlayableSubtitle | null,
+): { shown: PlayableSubtitle | null; remembered: PlayableSubtitle | null } {
+  if (shown) return { shown: null, remembered: shown }
+  const next =
+    (remembered && subtitles.includes(remembered) ? remembered : null) ??
+    subtitles.find((item) => item.isDefault) ??
+    subtitles[0] ??
+    null
+  if (!next) return { shown: null, remembered }
+  return { shown: next, remembered: next }
+}
+
 export function subtitleLabel(subtitle: MediaSubtitle): string {
   const parts = [subtitle.title, subtitle.language].filter((part): part is string => Boolean(part))
   if (subtitle.isHearingImpaired) parts.push('听障')

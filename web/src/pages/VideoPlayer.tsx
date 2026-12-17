@@ -13,6 +13,7 @@ import {
   playbackMasterUrl,
   subtitleLabel,
   subtitleVttUrl,
+  toggleSubtitle,
   type PlayableSubtitle,
 } from '../utils/playback'
 import { watchPlayback } from '../utils/playback-session'
@@ -40,6 +41,7 @@ function tabClientId(): string {
 }
 
 const RESUME_NOTICE_MS = 6000
+const SUBTITLE_NOTICE_MS = 1500
 // 局域网片库先按最高兼容档起播，避免窗口尺寸把片源压成需要转码的低分辨率。
 const INITIAL_BANDWIDTH = 50_000_000
 
@@ -51,6 +53,7 @@ interface PlaybackSession {
   duration: number
   subtitles: PlayableSubtitle[]
   shown: PlayableSubtitle | null
+  remembered: PlayableSubtitle | null
   subtitlesReady: boolean
   offset: number
   picker: Picker
@@ -63,6 +66,7 @@ function emptySession(key: string): PlaybackSession {
     duration: 0,
     subtitles: [],
     shown: null,
+    remembered: null,
     subtitlesReady: false,
     offset: 0,
     picker: null,
@@ -81,6 +85,10 @@ export function VideoPlayer() {
   const active = session.key === mediaKey ? session : emptySession(mediaKey)
 
   const [resumedAt, setResumedAt] = useState<number | null>(null)
+  const [subtitleNotice, setSubtitleNotice] = useState<{ id: number; text: string } | null>(null)
+  const sessionRef = useRef(active)
+  sessionRef.current = active
+  const noticeSeq = useRef(0)
 
   const handleBack = () => {
     if (window.history.length > 1) {
@@ -119,10 +127,12 @@ export function VideoPlayer() {
       .then((info) => {
         if (disposed) return
         const playable = (info.subtitles ?? []).filter(isPlayableSubtitle)
+        const initial = playable.find((item) => item.isDefault) ?? null
         patch({
           duration: info.duration,
           subtitles: playable,
-          shown: playable.find((item) => item.isDefault) ?? null,
+          shown: initial,
+          remembered: initial,
           subtitlesReady: true,
         })
       })
@@ -144,6 +154,69 @@ export function VideoPlayer() {
     return () => clearTimeout(timer)
   }, [resumedAt])
 
+  useEffect(() => {
+    setSubtitleNotice(null)
+  }, [mediaKey])
+
+  useEffect(() => {
+    if (!subtitleNotice) return
+    const timer = setTimeout(() => setSubtitleNotice(null), SUBTITLE_NOTICE_MS)
+    return () => clearTimeout(timer)
+  }, [subtitleNotice])
+
+  const selectSubtitle = useCallback(
+    (shown: PlayableSubtitle | null) => {
+      setSession((current) => {
+        if (current.key !== mediaKey) return current
+        return {
+          ...current,
+          shown,
+          remembered: shown ?? current.shown ?? current.remembered,
+          offset: 0,
+          picker: null,
+        }
+      })
+    },
+    [mediaKey],
+  )
+
+  // V 只开关同一条字幕，不重置时间偏移。
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'v' || event.metaKey || event.ctrlKey || event.altKey || event.repeat || event.isComposing) {
+        return
+      }
+      const target = event.target
+      if (target instanceof HTMLElement) {
+        const tag = target.tagName
+        if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable) return
+      }
+      const current = sessionRef.current
+      if (current.key !== mediaKey || !current.subtitlesReady) return
+      const next = toggleSubtitle(current.subtitles, current.shown, current.remembered)
+      const unchanged = next.shown === current.shown && next.remembered === current.remembered
+      event.preventDefault()
+      if (unchanged) {
+        if (current.subtitles.length === 0) {
+          setSubtitleNotice({ id: ++noticeSeq.current, text: '未找到字幕' })
+        }
+        return
+      }
+      setSession((latest) => {
+        if (latest.key !== mediaKey) return latest
+        const applied = toggleSubtitle(latest.subtitles, latest.shown, latest.remembered)
+        if (applied.shown === latest.shown && applied.remembered === latest.remembered) return latest
+        return { ...latest, ...applied, picker: null }
+      })
+      setSubtitleNotice({
+        id: ++noticeSeq.current,
+        text: next.shown ? subtitleLabel(next.shown) : '字幕已关闭',
+      })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [mediaKey])
+
   return (
     <VjsPlayer>
       <PlayerScreen
@@ -158,9 +231,10 @@ export function VideoPlayer() {
         offset={active.offset}
         picker={active.picker}
         resumedAt={resumedAt}
+        subtitleNotice={subtitleNotice?.text ?? null}
         onBack={handleBack}
         onOffset={(offset) => patch({ offset })}
-        onShown={(shown) => patch({ shown, offset: 0, picker: null })}
+        onShown={selectSubtitle}
         onPicker={(picker) => patch({ picker })}
         onRestart={() => setResumedAt(null)}
       />
@@ -180,6 +254,7 @@ function PlayerScreen({
   offset,
   picker,
   resumedAt,
+  subtitleNotice,
   onBack,
   onOffset,
   onShown,
@@ -197,6 +272,7 @@ function PlayerScreen({
   offset: number
   picker: Picker
   resumedAt: number | null
+  subtitleNotice: string | null
   onBack: () => void
   onOffset: (offset: number) => void
   onShown: (subtitle: PlayableSubtitle | null) => void
@@ -367,6 +443,7 @@ function PlayerScreen({
           </button>
           <button
             onClick={() => onPicker('subtitle')}
+            title="按 V 开关字幕"
             className="rounded bg-[var(--accent)] px-2 py-1 text-xs text-white hover:bg-[var(--accent-hover)]"
           >
             字幕
@@ -411,6 +488,12 @@ function PlayerScreen({
         </button>
         <span className="truncate text-sm text-white/60">{path.split('/').pop()}</span>
       </div>
+
+      {subtitleNotice && (
+        <div className="pointer-events-none absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-lg bg-black/70 px-3 py-2 text-xs text-white/90 backdrop-blur-sm">
+          {subtitleNotice}
+        </div>
+      )}
 
       {resumedAt !== null && (
         <div className="absolute bottom-20 left-4 z-10 flex items-center gap-3 rounded-lg bg-black/70 px-3 py-2 text-xs text-white/90 backdrop-blur-sm">

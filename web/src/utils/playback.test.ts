@@ -10,8 +10,16 @@ import {
   seekTarget,
   subtitleLabel,
   subtitleVttUrl,
+  toggleSubtitle,
   writeCueOffset,
+  type PlayableSubtitle,
 } from './playback'
+
+const track = (patch: Partial<MediaSubtitle> = {}): PlayableSubtitle => {
+  const item = subtitle(patch)
+  if (!item.link) throw new Error('subtitle link')
+  return { ...item, link: item.link }
+}
 
 const subtitle = (patch: Partial<MediaSubtitle>): MediaSubtitle => ({
   title: null,
@@ -52,6 +60,26 @@ test('playable subtitles are text tracks or pgs bitmaps with a link', () => {
   assert.equal(isPlayableSubtitle(subtitle({ link: null })), false)
   assert.equal(isBitmapSubtitle(subtitle({ extension: 'sup', codec: 'hdmv_pgs_subtitle' })), true)
   assert.equal(isBitmapSubtitle(subtitle({})), false)
+})
+
+test('v toggles the current subtitle and restores it', () => {
+  const chinese = track({ title: '中文', language: 'zh', isDefault: true })
+  const english = track({ title: 'English', language: 'en', link: '/api/videos/playback/subtitle/en.srt?path=a' })
+  const closed = toggleSubtitle([chinese, english], chinese, null)
+  assert.equal(closed.shown, null)
+  assert.equal(closed.remembered, chinese)
+  const reopened = toggleSubtitle([chinese, english], null, closed.remembered)
+  assert.equal(reopened.shown, chinese)
+  assert.equal(reopened.remembered, chinese)
+})
+
+test('opening subtitles falls back to the default, then the first track', () => {
+  const chinese = track({ title: '中文', isDefault: true })
+  const english = track({ title: 'English', link: '/api/videos/playback/subtitle/en.srt?path=a' })
+  assert.equal(toggleSubtitle([english, chinese], null, null).shown, chinese)
+  assert.equal(toggleSubtitle([english], null, null).shown, english)
+  assert.equal(toggleSubtitle([], null, null).shown, null)
+  assert.equal(toggleSubtitle([english], null, chinese).shown, english)
 })
 
 test('subtitle label prefers title and language', () => {
