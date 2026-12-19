@@ -16,6 +16,10 @@ services:
       AI_API_KEY: ${AI_API_KEY}
       AI_BASE_URL: ${AI_BASE_URL}
       AI_MODEL: ${AI_MODEL}
+      NODE_USE_ENV_PROXY: ${AGENT_NODE_USE_ENV_PROXY:-0}
+      HTTP_PROXY: ${AGENT_HTTP_PROXY:-}
+      HTTPS_PROXY: ${AGENT_HTTPS_PROXY:-}
+      NO_PROXY: ${AGENT_NO_PROXY:-localhost,127.0.0.1,video-server,mysql}
 
   video-server:
     build:
