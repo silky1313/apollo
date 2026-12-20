@@ -6,6 +6,7 @@
 
 - [x] 播放与转码状态查看：方案见 `docs/plan/playback-streams.md`。设置页查看当前播放会话、转码 head 与分片缓存。
 - [ ] 增加服务端的性能监控，cpu，内存，gpu啥的
+- [ ] 查询log太麻烦了，来个轻量级的trace log方案
 
 ## 其他
 
