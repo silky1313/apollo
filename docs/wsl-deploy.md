@@ -28,6 +28,41 @@ WSL 上需要：
 - 用户能直接跑 `docker`，已加入 `docker` 组
 - NVIDIA 容器运行时。`docker run --gpus all` 能看到显卡还不够，还要能加载 `libnvcuvid.so.1` 和 `libnvidia-encode.so.1`。`docker-compose.gpu.yml` 里设置了 `NVIDIA_DRIVER_CAPABILITIES=all`，否则只有 `nvidia-smi`，没有 CUDA 解码和 NVENC
 
+## SSH 端口转发
+
+`ssh -p 2222 silky@192.168.0.115` 和上面的 docker context 走的是 Windows portproxy：本机 `0.0.0.0:2222` 转发到 WSL 的 `192.168.100.2:22`（WSL 里的 sshd 只监听 22）。监听器由 IP Helper 服务（`iphlpsvc`）托管，规则持久化在注册表 `HKLM\SYSTEM\CurrentControlSet\Services\PortProxy\v4tov4`。防火墙有入站放行规则 `WSL SSH 2222`。
+
+连不上时依次查：
+
+- `netsh interface portproxy show all`：规则是否还在、后端端口是不是 22
+- `netstat -ano | findstr :2222`：`0.0.0.0:2222` 是否 LISTENING
+- `netsh int ipv4 show excludedportrange protocol=tcp`：2222 是否被 WinNAT 圈占
+
+第三个坑在这台机器上实际发生过：动态端口范围被改宽成 1024–15377（Windows 默认 49152–65535），WinNAT 圈占段落到了低端口并盖住 2222，监听器永远起不来。管理员修复（也封装在 `fix-wsl-ssh.ps1`）：
+
+```powershell
+net stop winnat
+net stop iphlpsvc
+net start iphlpsvc
+net start winnat
+```
+
+重启电脑后 WinNAT 会重新圈占，可能复发；根治办法是把动态端口范围恢复默认（改完重启生效）：
+
+```powershell
+netsh int ipv4 set dynamicport tcp start=49152 num=16384
+```
+
+另外 WSL 的 IP 重启后可能变，先 `wsl hostname -I` 确认，再更新 portproxy 规则的 `connectaddress`。这台机器的 `wsl-static-ip.sh` 在发行版启动时会给 eth0 固定加 `192.168.100.2/24`，转发目标就是这个固定地址，不随 DHCP 变。
+
+重启后 WSL 虚拟机默认不运行，sshd 随之消失。用计划任务在用户登录时拉起并保活（`wsl-autostart.ps1`：常驻 WSL、等 sshd 就绪、幂等重建转发规则）：
+
+```powershell
+schtasks /create /tn "WSL Autostart" /tr "powershell.exe -NoProfile -ExecutionPolicy Bypass -File c:\work\code\wsl-autostart.ps1" /sc onlogon /rl highest /f
+```
+
+`ssh.service` 已 enable，发行版一起动 sshd 就上线，无需额外处理。
+
 ## 配置文件
 
 远程部署只用 `.env.wsl.local`。这个文件在 `.gitignore` 里，不提交。

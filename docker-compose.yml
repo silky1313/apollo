@@ -1,5 +1,6 @@
 services:
   agent-server:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: agent-server/Dockerfile
@@ -22,6 +23,7 @@ services:
       NO_PROXY: ${AGENT_NO_PROXY:-localhost,127.0.0.1,video-server,mysql}
 
   video-server:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: video-server/Dockerfile
@@ -48,6 +50,7 @@ services:
       - ${PLAYBACK_STORAGE}:/data/workspace/video-server/data/playback
 
   nginx:
+    restart: unless-stopped
     build:
       context: .
       dockerfile: web/Dockerfile
