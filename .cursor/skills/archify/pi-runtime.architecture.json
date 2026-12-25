@@ -1,0 +1,33 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "PI AgentSessionRuntime 架构",
+    "locale": "zh-CN",
+    "quality_profile": "showcase"
+  },
+  "components": [
+    { "id": "caller", "type": "external", "label": "Agent / 调用方", "sublabel": "持有 runtime 引用", "pos": [40, 320], "size": [160, 66] },
+    { "id": "runtime", "type": "backend", "label": "AgentSessionRuntime", "sublabel": "长生命周期持有者", "tag": "switch / new / fork / import", "pos": [280, 300], "size": [200, 104] },
+    { "id": "factory", "type": "backend", "label": "createRuntime 工厂", "sublabel": "重建 session 与 services", "pos": [590, 120], "size": [190, 74] },
+    { "id": "session", "type": "backend", "label": "AgentSession", "sublabel": "当前会话", "pos": [600, 300], "size": [170, 66] },
+    { "id": "services", "type": "backend", "label": "AgentSessionServices", "sublabel": "cwd 绑定服务", "tag": "model / settings / resource", "pos": [590, 440], "size": [200, 74] },
+    { "id": "sessionMgr", "type": "database", "label": "SessionManager", "sublabel": "会话文件 / 树形分支", "pos": [880, 300], "size": [180, 66] },
+    { "id": "extensions", "type": "external", "label": "ExtensionRunner", "sublabel": "插件事件", "pos": [300, 500], "size": [180, 66] },
+    { "id": "hooks", "type": "external", "label": "外部钩子", "sublabel": "rebind / withSession / beforeInvalidate", "pos": [40, 500], "size": [210, 66] }
+  ],
+  "connections": [
+    { "id": "caller-runtime", "from": "caller", "to": "runtime", "label": "switchSession / newSession / fork / import", "variant": "emphasis", "fromSide": "right", "toSide": "left", "labelDy": -46 },
+    { "id": "runtime-factory", "from": "runtime", "to": "factory", "label": "createRuntime() → apply()", "fromSide": "top", "toSide": "left" },
+    { "id": "runtime-session", "from": "runtime", "to": "session", "label": "持有 / abort / dispose", "fromSide": "right", "toSide": "left" },
+    { "id": "runtime-services", "from": "runtime", "to": "services", "label": "绑定 cwd 服务", "fromSide": "bottom", "toSide": "left" },
+    { "id": "session-mgr", "from": "session", "to": "sessionMgr", "label": "open / create / branch / 持久化", "fromSide": "right", "toSide": "left", "labelDy": -30 },
+    { "id": "runtime-extensions", "from": "runtime", "to": "extensions", "label": "emit before / shutdown 事件", "variant": "dashed", "fromSide": "bottom", "toSide": "top" },
+    { "id": "runtime-hooks", "from": "runtime", "to": "hooks", "label": "finishSessionReplacement", "variant": "dashed", "fromSide": "left", "toSide": "right" }
+  ],
+  "cards": [
+    { "dot": "emerald", "title": "核心组成", "items": ["runtime 持有 AgentSession 与 AgentSessionServices", "createRuntime 工厂负责整体重建", "apply() 把新结果重新赋值回持有者"] },
+    { "dot": "cyan", "title": "四个入口", "items": ["switchSession / newSession / fork / importFromJsonl", "共用 emit → teardown → createRuntime → apply → finish", "fork 支持树形会话的分叉与持久化"] },
+    { "dot": "rose", "title": "扩展与钩子", "items": ["切换前后向插件发事件, 可被取消", "teardown 时发 session_shutdown", "rebindSession / withSession / beforeInvalidate 暴露时机"] }
+  ]
+}
