@@ -9,7 +9,7 @@ export function traceRequests(): RequestHandler {
 		const extracted = extractTrace(req.headers);
 		const parent = ensureTraceContext(extracted);
 		const path = requestPath(req);
-		const exportSpan = path !== "/health";
+		const exportSpan = path !== "/health" && path !== "/metrics" && !path.startsWith("/debug/");
 		const span = exportSpan ? tracer().startSpan(`${req.method} ${path}`, undefined, parent) : undefined;
 		const active = span ? trace.setSpan(parent, span) : parent;
 		const traceId = trace.getSpanContext(active)?.traceId ?? "";

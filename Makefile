@@ -1,7 +1,7 @@
 .PHONY: help image-prepare up down up-wsl down-wsl logs-video-server logs-nginx logs-agent-server test e2e
 
 COMPOSE := docker compose --env-file .env --env-file .env.local
-WSL_COMPOSE_FILE := docker-compose.yml:docker-compose.infra.yml:docker-compose.observability.yml:docker-compose.gpu.yml
+WSL_COMPOSE_FILE := docker-compose.yml:docker-compose.infra.yml:docker-compose.observability.yml:docker-compose.observability.host.yml:docker-compose.gpu.yml
 WSL_COMPOSE := COMPOSE_FILE="$(WSL_COMPOSE_FILE)" docker --context wsl compose --env-file .env.wsl.local
 E2E_DEV_MEDIA_ROOT := $(CURDIR)/test/testdata/media
 E2E_SCRATCH := $(CURDIR)/test/e2e/scratch

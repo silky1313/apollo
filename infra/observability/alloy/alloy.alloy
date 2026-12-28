@@ -59,3 +59,202 @@ loki.write "default" {
     url = "http://loki:3100/loki/api/v1/push"
   }
 }
+
+discovery.relabel "pyroscope_containers" {
+  targets = discovery.relabel.containers.output
+
+  rule {
+    source_labels = ["__meta_docker_container_label_profiles_grafana_com_port"]
+    regex         = "\\d+"
+    action        = "keep"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "service_name"
+  }
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service", "__meta_docker_container_label_profiles_grafana_com_port"]
+    separator     = ";"
+    regex         = "(.+);(\\d+)"
+    replacement   = "$1:$2"
+    target_label  = "__address__"
+  }
+
+  rule {
+    source_labels = ["__address__"]
+    target_label  = "instance"
+  }
+}
+
+discovery.relabel "pyroscope_memory" {
+  targets = discovery.relabel.pyroscope_containers.output
+
+  rule {
+    source_labels = ["__meta_docker_container_label_profiles_grafana_com_memory_scrape"]
+    regex         = "true"
+    action        = "keep"
+  }
+}
+
+discovery.relabel "pyroscope_cpu" {
+  targets = discovery.relabel.pyroscope_containers.output
+
+  rule {
+    source_labels = ["__meta_docker_container_label_profiles_grafana_com_cpu_scrape"]
+    regex         = "true"
+    action        = "keep"
+  }
+}
+
+discovery.relabel "pyroscope_goroutine" {
+  targets = discovery.relabel.pyroscope_containers.output
+
+  rule {
+    source_labels = ["__meta_docker_container_label_profiles_grafana_com_goroutine_scrape"]
+    regex         = "true"
+    action        = "keep"
+  }
+}
+
+discovery.relabel "pyroscope_block" {
+  targets = discovery.relabel.pyroscope_containers.output
+
+  rule {
+    source_labels = ["__meta_docker_container_label_profiles_grafana_com_block_scrape"]
+    regex         = "true"
+    action        = "keep"
+  }
+}
+
+discovery.relabel "pyroscope_mutex" {
+  targets = discovery.relabel.pyroscope_containers.output
+
+  rule {
+    source_labels = ["__meta_docker_container_label_profiles_grafana_com_mutex_scrape"]
+    regex         = "true"
+    action        = "keep"
+  }
+}
+
+pyroscope.scrape "memory" {
+  targets    = discovery.relabel.pyroscope_memory.output
+  forward_to = [pyroscope.write.default.receiver]
+
+  profiling_config {
+    profile.memory {
+      enabled = true
+    }
+    profile.process_cpu {
+      enabled = false
+    }
+    profile.goroutine {
+      enabled = false
+    }
+    profile.block {
+      enabled = false
+    }
+    profile.mutex {
+      enabled = false
+    }
+  }
+}
+
+pyroscope.scrape "cpu" {
+  targets    = discovery.relabel.pyroscope_cpu.output
+  forward_to = [pyroscope.write.default.receiver]
+
+  profiling_config {
+    profile.memory {
+      enabled = false
+    }
+    profile.process_cpu {
+      enabled = true
+    }
+    profile.goroutine {
+      enabled = false
+    }
+    profile.block {
+      enabled = false
+    }
+    profile.mutex {
+      enabled = false
+    }
+  }
+}
+
+pyroscope.scrape "goroutine" {
+  targets    = discovery.relabel.pyroscope_goroutine.output
+  forward_to = [pyroscope.write.default.receiver]
+
+  profiling_config {
+    profile.memory {
+      enabled = false
+    }
+    profile.process_cpu {
+      enabled = false
+    }
+    profile.goroutine {
+      enabled = true
+    }
+    profile.block {
+      enabled = false
+    }
+    profile.mutex {
+      enabled = false
+    }
+  }
+}
+
+pyroscope.scrape "block" {
+  targets    = discovery.relabel.pyroscope_block.output
+  forward_to = [pyroscope.write.default.receiver]
+
+  profiling_config {
+    profile.memory {
+      enabled = false
+    }
+    profile.process_cpu {
+      enabled = false
+    }
+    profile.goroutine {
+      enabled = false
+    }
+    profile.block {
+      enabled = true
+    }
+    profile.mutex {
+      enabled = false
+    }
+  }
+}
+
+pyroscope.scrape "mutex" {
+  targets    = discovery.relabel.pyroscope_mutex.output
+  forward_to = [pyroscope.write.default.receiver]
+
+  profiling_config {
+    profile.memory {
+      enabled = false
+    }
+    profile.process_cpu {
+      enabled = false
+    }
+    profile.goroutine {
+      enabled = false
+    }
+    profile.block {
+      enabled = false
+    }
+    profile.mutex {
+      enabled = true
+    }
+  }
+}
+
+pyroscope.write "default" {
+  endpoint {
+    url = "http://pyroscope:4040"
+  }
+}

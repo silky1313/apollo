@@ -3,7 +3,7 @@
 对应 `docs/todo.md` 监控里未完成的两条。分三步：先做 Log 和 Trace，再做 Profile，Metrics 最后。
 
 - 查询走 Grafana。Loki 查日志，Tempo 查 Trace。
-- Alloy 采集。第一步上 Loki / Tempo，第二步再上 Prometheus。
+- Alloy 采集。第一步上 Loki / Tempo，第二步再上 Prometheus 和 Pyroscope。
 - 本地卷保留 7 天。
 - 不给 Apollo 的 `agent-server` 加观测查询工具。
 
@@ -18,6 +18,7 @@
 - Alloy 是唯一采集入口。
 - Trace 推到 Alloy `4317`。
 - 日志由 Alloy 读 Docker stdout。
+- Profile 由 Alloy 刮 pprof，写入 Pyroscope。
 - 宿主机只映射 Grafana `3000` 和 Alloy `4317`。
 - `/metrics` 挂在现有 HTTP 端口，第三步再加。
 - `/metrics` 只给 Compose 内 Alloy 抓。
@@ -87,7 +88,7 @@
 - 第一步只起 Alloy、Loki、Tempo、Grafana。
 - `.env` 的 `COMPOSE_FILE` 默认追加该文件。
 - e2e 不加观测栈。
-- Loki、Tempo 用 filesystem。
+- Loki、Tempo、Pyroscope 用 filesystem。
 - 配置放 `infra/observability/`。
 
 ## 2. Profile
@@ -106,16 +107,23 @@
 - `video-server` runtime：goroutine、内存、GC。
 - `agent-server` runtime：事件循环延迟、堆内存。
 
-按需剖析：
+持续剖析：
 
-- `video-server` 在现有端口挂 `/debug/pprof`。
-- `agent-server` 提供 CPU profile 和 heap profile。
+- Pyroscope 存 profile，本地卷保留 7 天。
+- Alloy 按容器 label 刮 pprof，写入 Pyroscope。
+- 刮哪些由 `profiles.grafana.com/<type>.scrape: "true"` 决定。
+- 刮取地址用 Compose 服务名和 `profiles.grafana.com/port`。
+- `video-server` 刮 memory、cpu、goroutine、block、mutex。
+- `agent-server` 刮 memory、cpu。
+- `video-server` 挂 `/debug/pprof/profile`、`/debug/pprof/allocs`、`/debug/pprof/goroutine`、`/debug/pprof/block`、`/debug/pprof/mutex`。
+- `agent-server` 挂 `/debug/pprof/profile`、`/debug/pprof/allocs`。
 - 这两个入口只在 Compose 网络内开放。
 - `/debug/pprof` 只建上下文、写日志、不导出 Trace。
 
 查询：
 
-- Grafana 查看主机、容器、GPU 和进程 profile。
+- Grafana 查看主机、容器、GPU 和进程指标。
+- Grafana Profiles Drilldown 查 Pyroscope 火焰图。
 - 主机、容器、GPU 的持续采集走 Prometheus，这一步把 Prometheus 加进观测栈。
 - 业务 `/metrics` 仍留到第三步。
 

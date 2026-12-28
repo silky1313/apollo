@@ -11,21 +11,23 @@ import (
 
 func TestExportHTTP(t *testing.T) {
 	cases := map[string]bool{
-		"/api/auth/login":                                 true,
-		"/api/videos":                                     true,
-		"/api/videos/search":                              true,
-		"/api/videos/playback/info":                       true,
-		"/api/videos/playback/master.m3u8":                true,
-		"/api/videos/playback/0/720p/index.m3u8":          true,
-		"/api/videos/playback/audio/1/128k/index.m3u8":    true,
-		"/api/settings/streams":                           true,
-		"/internal/agent/videos/search":                   true,
-		"/api/videos/playback/0/720p/init.mp4":            false,
-		"/api/videos/playback/0/720p/3.m4s":               false,
-		"/api/videos/playback/audio/1/128k/init.mp4":      false,
-		"/api/videos/playback/subtitle/foo.vtt":           false,
-		"/api/videos/playback/attachment/font.ttf":        false,
-		"/health":                                         false,
+		"/api/auth/login":                              true,
+		"/api/videos":                                  true,
+		"/api/videos/search":                           true,
+		"/api/videos/playback/info":                    true,
+		"/api/videos/playback/master.m3u8":             true,
+		"/api/videos/playback/0/720p/index.m3u8":       true,
+		"/api/videos/playback/audio/1/128k/index.m3u8": true,
+		"/api/settings/streams":                        true,
+		"/internal/agent/videos/search":                true,
+		"/api/videos/playback/0/720p/init.mp4":         false,
+		"/api/videos/playback/0/720p/3.m4s":            false,
+		"/api/videos/playback/audio/1/128k/init.mp4":   false,
+		"/api/videos/playback/subtitle/foo.vtt":        false,
+		"/api/videos/playback/attachment/font.ttf":     false,
+		"/health":           false,
+		"/metrics":          false,
+		"/debug/pprof/allocs": false,
 	}
 	for path, want := range cases {
 		if got := ExportHTTP(path); got != want {

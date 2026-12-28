@@ -1,0 +1,12 @@
+# Linux / WSL 上让 node-exporter 看宿主机网络和进程。
+services:
+    node-exporter:
+        network_mode: host
+        pid: host
+
+    prometheus:
+        extra_hosts:
+            - host.docker.internal:host-gateway
+        volumes:
+            - ./infra/observability/prometheus/prometheus.wsl.yml:/etc/prometheus/prometheus.yml:ro
+            - prometheus-data:/prometheus

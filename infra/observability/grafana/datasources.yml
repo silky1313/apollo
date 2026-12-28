@@ -24,3 +24,14 @@ datasources:
         spanEndTimeShift: "1m"
         filterByTraceID: true
         filterBySpanID: false
+  - name: Prometheus
+    type: prometheus
+    uid: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+  - name: Pyroscope
+    type: grafana-pyroscope-datasource
+    uid: pyroscope
+    access: proxy
+    url: http://pyroscope:4040

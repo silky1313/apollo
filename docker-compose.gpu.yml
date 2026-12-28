@@ -7,3 +7,9 @@ services:
     environment:
       NVIDIA_DRIVER_CAPABILITIES: all
       PLAYBACK_HWACCEL_NAME: nvenc
+
+  nvidia-gpu-exporter:
+    image: utkuozdemir/nvidia_gpu_exporter:2.2.0
+    gpus: all
+    environment:
+      NVIDIA_DRIVER_CAPABILITIES: utility

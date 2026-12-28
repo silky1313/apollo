@@ -11,10 +11,13 @@ import { DefaultAgentFactory } from "../harness/agent-factory.js";
 import { AgentJobManager } from "../harness/agent-job-manager.js";
 import { ChatHandler } from "../handler/chat.js";
 import { errorHandler, notFoundHandler } from "../handler/errors.js";
+import { composeOnly } from "../http/internal.js";
 import { traceRequests } from "../http/mid/trace.js";
 import { AuthService } from "../service/auth.js";
 import { ChatService } from "../service/chat.js";
 import { logger } from "./log.js";
+import { runtimeMetrics, runtimeMetricsType } from "./metrics.js";
+import { cpuProfile, heapProfile } from "./profile.js";
 import { chatRouter } from "./router.js";
 import { stopTelemetry } from "./telemetry.js";
 
@@ -42,6 +45,32 @@ function createApp(handler: ChatHandler, auth: AuthService): express.Express {
 	app.use(express.json({ limit: bodyLimit }));
 	app.get("/health", (_req, res) => {
 		res.json({ ok: true });
+	});
+	const internal = composeOnly("agent-server");
+	app.get("/metrics", internal, async (_req, res, next) => {
+		try {
+			res.setHeader("Content-Type", runtimeMetricsType());
+			res.send(await runtimeMetrics());
+		} catch (error) {
+			next(error);
+		}
+	});
+	app.get("/debug/pprof/profile", internal, async (req, res, next) => {
+		try {
+			const seconds = Number(req.query.seconds ?? 5);
+			res.setHeader("Content-Type", "application/octet-stream");
+			res.send(await cpuProfile(Number.isFinite(seconds) ? seconds : 5));
+		} catch (error) {
+			next(error);
+		}
+	});
+	app.get("/debug/pprof/allocs", internal, async (_req, res, next) => {
+		try {
+			res.setHeader("Content-Type", "application/octet-stream");
+			res.send(await heapProfile());
+		} catch (error) {
+			next(error);
+		}
 	});
 	app.use("/api/agent/chats", chatRouter(handler, auth));
 	app.use(notFoundHandler);
