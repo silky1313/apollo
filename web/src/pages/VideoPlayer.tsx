@@ -42,6 +42,7 @@ function tabClientId(): string {
 
 const RESUME_NOTICE_MS = 6000
 const SUBTITLE_NOTICE_MS = 1500
+const CONTROLS_IDLE_MS = 3000
 // 局域网片库先按最高兼容档起播，避免窗口尺寸把片源压成需要转码的低分辨率。
 const INITIAL_BANDWIDTH = 50_000_000
 
@@ -292,7 +293,11 @@ function PlayerScreen({
   const offsetRef = useRef(offset)
   offsetRef.current = offset
   const [showControls, setShowControls] = useState(true)
+  const [paused, setPaused] = useState(true)
+  const [chromeIdle, setChromeIdle] = useState(false)
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
+  const pickerRef = useRef(picker)
+  pickerRef.current = picker
 
   const masterUrl = playbackMasterUrl(collection, path, clientId)
   const source = useMemo(() => {
@@ -375,11 +380,46 @@ function PlayerScreen({
     applySubtitleOffset(video, offset)
   }, [offset, videoEl])
 
-  const handleMouseMove = useCallback(() => {
+  const bumpControls = useCallback(() => {
     setShowControls(true)
+    setChromeIdle(false)
     if (controlsTimer.current) clearTimeout(controlsTimer.current)
-    controlsTimer.current = setTimeout(() => setShowControls(false), 3000)
+    controlsTimer.current = setTimeout(() => {
+      if (pickerRef.current) return
+      setShowControls(false)
+      setChromeIdle(true)
+    }, CONTROLS_IDLE_MS)
   }, [])
+
+  useEffect(() => {
+    const video = videoRef.current
+    if (!video) return
+    const syncPaused = () => setPaused(video.paused)
+    const onPause = () => {
+      setPaused(true)
+      bumpControls()
+    }
+    const onPlay = () => {
+      setPaused(false)
+      bumpControls()
+    }
+    video.addEventListener('pause', onPause)
+    video.addEventListener('play', onPlay)
+    syncPaused()
+    bumpControls()
+    return () => {
+      video.removeEventListener('pause', onPause)
+      video.removeEventListener('play', onPlay)
+      if (controlsTimer.current) clearTimeout(controlsTimer.current)
+    }
+  }, [videoEl, bumpControls])
+
+  useEffect(() => {
+    if (!picker) return
+    setShowControls(true)
+    setChromeIdle(false)
+    if (controlsTimer.current) clearTimeout(controlsTimer.current)
+  }, [picker])
 
   const restartFromBeginning = () => {
     releaseResumeRef.current()
@@ -390,7 +430,10 @@ function PlayerScreen({
   const bitmap = shown !== null && isBitmapSubtitle(shown)
 
   return (
-    <div className="absolute inset-0 bg-black" onMouseMove={handleMouseMove}>
+    <div
+      className={`absolute inset-0 bg-black ${paused && chromeIdle && !picker ? 'player-chrome-idle' : ''}`}
+      onMouseMove={bumpControls}
+    >
       <VideoSkin className="player-stage" style={{ width: '100%', height: '100%' }}>
         {source && (
           <HlsJsVideo
