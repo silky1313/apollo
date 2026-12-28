@@ -1,4 +1,5 @@
 import type { VideoServerConfig } from "../config/config.js";
+import { injectTrace } from "../server/telemetry.js";
 
 export interface VideoServerClient {
 	searchVideos(query: string, limit: number | undefined, signal?: AbortSignal): Promise<string>;
@@ -42,7 +43,7 @@ export class HTTPVideoServerClient implements VideoServerClient {
 		const url = this.endpoint(path);
 		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 		const response = await this.request(url, {
-			headers: { Authorization: `Bearer ${this.config.token}` },
+			headers: injectTrace({ Authorization: `Bearer ${this.config.token}` }),
 			signal,
 		});
 		return this.read(path, response);
@@ -53,7 +54,7 @@ export class HTTPVideoServerClient implements VideoServerClient {
 		for (const [key, value] of Object.entries(query)) url.searchParams.set(key, value);
 		const response = await this.request(url, {
 			method: "DELETE",
-			headers: { Authorization: `Bearer ${this.config.token}` },
+			headers: injectTrace({ Authorization: `Bearer ${this.config.token}` }),
 			signal,
 		});
 		return this.read(path, response);
@@ -62,10 +63,10 @@ export class HTTPVideoServerClient implements VideoServerClient {
 	private async post(path: string, payload: unknown, signal?: AbortSignal): Promise<string> {
 		const response = await this.request(this.endpoint(path), {
 			method: "POST",
-			headers: {
+			headers: injectTrace({
 				Authorization: `Bearer ${this.config.token}`,
 				"Content-Type": "application/json",
-			},
+			}),
 			body: JSON.stringify(payload),
 			signal,
 		});

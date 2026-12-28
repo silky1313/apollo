@@ -13,7 +13,7 @@ func AccessLog() gin.HandlerFunc {
 		c.Next()
 
 		status := c.Writer.Status()
-		entry := logrus.WithFields(logrus.Fields{
+		entry := logrus.WithContext(c.Request.Context()).WithFields(logrus.Fields{
 			"status":  status,
 			"method":  c.Request.Method,
 			"path":    c.Request.URL.Path,

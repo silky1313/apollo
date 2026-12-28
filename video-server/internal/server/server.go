@@ -5,13 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"time"
 
 	"github.com/silky1313/apollo/video-server/internal/config"
 	"github.com/silky1313/apollo/video-server/internal/dao"
 	"github.com/silky1313/apollo/video-server/internal/http/i18n"
 	"github.com/silky1313/apollo/video-server/internal/store"
+	"github.com/silky1313/apollo/video-server/internal/telemetry"
 	"github.com/silky1313/apollo/video-server/internal/validate"
 	"github.com/sirupsen/logrus"
 )
@@ -21,13 +21,17 @@ const (
 	shutdownTimeout = 30 * time.Second
 )
 
-func setupLogging() {
-	logrus.SetOutput(os.Stdout)
-	logrus.SetFormatter(&logrus.TextFormatter{FullTimestamp: true, TimestampFormat: time.DateTime})
-}
-
 func Run(ctx context.Context, configPath string) error {
-	setupLogging()
+	telemetry.SetupLogging()
+	shutdownTrace, err := telemetry.Start(ctx)
+	if err != nil {
+		return fmt.Errorf("start telemetry: %w", err)
+	}
+	defer func() {
+		shutdownCtx, cancel := context.WithTimeout(context.Background(), telemetry.ShutdownTimeout)
+		defer cancel()
+		_ = shutdownTrace(shutdownCtx)
+	}()
 
 	cfg, err := config.Load(configPath)
 	if err != nil {

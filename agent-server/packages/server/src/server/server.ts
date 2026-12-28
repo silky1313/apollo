@@ -1,3 +1,5 @@
+import "./telemetry.js";
+
 import express from "express";
 
 import { HTTPVideoServerClient } from "../client/video-server.js";
@@ -9,9 +11,12 @@ import { DefaultAgentFactory } from "../harness/agent-factory.js";
 import { AgentJobManager } from "../harness/agent-job-manager.js";
 import { ChatHandler } from "../handler/chat.js";
 import { errorHandler, notFoundHandler } from "../handler/errors.js";
+import { traceRequests } from "../http/mid/trace.js";
 import { AuthService } from "../service/auth.js";
 import { ChatService } from "../service/chat.js";
+import { logger } from "./log.js";
 import { chatRouter } from "./router.js";
+import { stopTelemetry } from "./telemetry.js";
 
 const bodyLimit = 1 << 20;
 
@@ -25,7 +30,7 @@ const auth = new AuthService(cfg.videoServer);
 const app = createApp(new ChatHandler(new ChatService(chats, messages, jobManager)), auth);
 
 const httpServer = app.listen(cfg.port, "0.0.0.0", () => {
-	console.log(`agent-server listening on :${cfg.port}`);
+	logger.info(`agent-server listening on :${cfg.port}`);
 });
 
 process.once("SIGINT", () => void shutdown("SIGINT"));
@@ -33,6 +38,7 @@ process.once("SIGTERM", () => void shutdown("SIGTERM"));
 
 function createApp(handler: ChatHandler, auth: AuthService): express.Express {
 	const app = express();
+	app.use(traceRequests());
 	app.use(express.json({ limit: bodyLimit }));
 	app.get("/health", (_req, res) => {
 		res.json({ ok: true });
@@ -47,7 +53,7 @@ let shuttingDown = false;
 async function shutdown(signal: NodeJS.Signals): Promise<void> {
 	if (shuttingDown) return;
 	shuttingDown = true;
-	console.log(`received ${signal}, shutting down`);
+	logger.info(`received ${signal}, shutting down`);
 	const httpClosed = new Promise<void>((resolve, reject) => {
 		httpServer.close((error) => (error ? reject(error) : resolve()));
 	});
@@ -57,13 +63,14 @@ async function shutdown(signal: NodeJS.Signals): Promise<void> {
 		await httpClosed;
 	} catch (error) {
 		process.exitCode = 1;
-		console.error("failed to shut down agent or http server", error);
+		logger.error({ error: String(error) }, "failed to shut down agent or http server");
 	} finally {
 		try {
 			await db.destroy();
 		} catch (error) {
 			process.exitCode = 1;
-			console.error("failed to close database", error);
+			logger.error({ error: String(error) }, "failed to close database");
 		}
+		await stopTelemetry();
 	}
 }

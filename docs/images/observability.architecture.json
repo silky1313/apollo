@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "Apollo 可观测性",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "observability.html"
+  },
+  "layout": {
+    "mode": "grid",
+    "origin": [48, 80],
+    "cols": 5,
+    "gapX": 88,
+    "gapY": 64,
+    "cellW": 156,
+    "cellH": 76
+  },
+  "components": [
+    { "id": "nginx", "type": "frontend", "label": "nginx", "sublabel": "Web / 反代", "row": 0, "col": 0 },
+    { "id": "agent", "type": "backend", "label": "agent-server", "sublabel": "对话 /metrics", "row": 0, "col": 1 },
+    { "id": "video", "type": "backend", "label": "video-server", "sublabel": "播放 /metrics", "row": 1, "col": 1 },
+    { "id": "exporters", "type": "backend", "label": "Exporters", "sublabel": "主机 / 容器 / GPU", "row": 2, "col": 0 },
+    { "id": "alloy", "type": "backend", "label": "Alloy", "sublabel": "OTLP / 日志 / scrape", "row": 1, "col": 2 },
+    { "id": "prometheus", "type": "database", "label": "Prometheus", "sublabel": "指标 7 天", "brand": "prometheus", "row": 0, "col": 3 },
+    { "id": "loki", "type": "database", "label": "Loki", "sublabel": "日志 7 天", "row": 1, "col": 3 },
+    { "id": "tempo", "type": "database", "label": "Tempo", "sublabel": "Trace 7 天", "row": 2, "col": 3 },
+    { "id": "grafana", "type": "frontend", "label": "Grafana", "sublabel": "查询 :3000", "brand": "grafana", "row": 1, "col": 4 }
+  ],
+  "boundaries": [
+    { "kind": "region", "label": "业务 Compose", "wraps": ["nginx", "agent", "video"] },
+    { "kind": "region", "label": "观测栈", "wraps": ["exporters", "alloy", "prometheus", "loki", "tempo", "grafana"] }
+  ],
+  "connections": [
+    { "id": "nginx-to-agent", "from": "nginx", "to": "agent", "label": "/api/agent", "variant": "emphasis" },
+    { "id": "nginx-to-video", "from": "nginx", "to": "video", "label": "/api", "variant": "emphasis" },
+    { "id": "agent-to-video", "from": "agent", "to": "video", "label": "traceparent", "labelAt": [336, 154] },
+    { "id": "agent-to-alloy", "from": "agent", "to": "alloy", "label": "OTLP", "fromSide": "right", "toSide": "top" },
+    { "id": "video-to-alloy", "from": "video", "to": "alloy", "label": "OTLP", "fromSide": "right", "toSide": "left" },
+    { "id": "exporters-to-alloy", "from": "exporters", "to": "alloy", "label": "scrape", "fromSide": "right", "toSide": "bottom" },
+    { "id": "alloy-to-prometheus", "from": "alloy", "to": "prometheus", "label": "metrics", "variant": "emphasis", "fromSide": "top", "toSide": "left" },
+    { "id": "alloy-to-loki", "from": "alloy", "to": "loki", "label": "logs", "variant": "emphasis", "fromSide": "right", "toSide": "left" },
+    { "id": "alloy-to-tempo", "from": "alloy", "to": "tempo", "label": "traces", "variant": "emphasis", "fromSide": "bottom", "toSide": "left" },
+    { "id": "grafana-prometheus", "from": "grafana", "to": "prometheus", "label": "PromQL", "fromSide": "top", "toSide": "right" },
+    { "id": "grafana-loki", "from": "grafana", "to": "loki", "label": "LogQL", "fromSide": "left", "toSide": "right" },
+    { "id": "grafana-tempo", "from": "grafana", "to": "tempo", "label": "TraceQL", "fromSide": "bottom", "toSide": "right" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "业务", "items": ["nginx 反代 video-server 与 agent-server", "Agent 调片库时传递 traceparent", "两个服务在现有端口暴露 /metrics"] },
+    { "dot": "emerald", "title": "采集", "items": ["Alloy 收 OTLP、Docker stdout 和 exporter 指标", "HLS 分片只记日志，不写入 Tempo"] },
+    { "dot": "amber", "title": "查询", "items": ["Grafana 是唯一查询入口", "用 Trace ID 在 Loki 和 Tempo 之间跳转"] }
+  ]
+}

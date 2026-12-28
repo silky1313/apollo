@@ -44,7 +44,9 @@ async function request(input: string, init?: RequestInit): Promise<Response> {
 
 async function errorFrom(res: Response, fallback: string): Promise<ApiError> {
   const body = await res.json().catch(() => null)
-  return new ApiError(res.status, body?.error || fallback)
+  const message = body?.error || fallback
+  const traceId = res.headers.get('apollo-trace-id')
+  return new ApiError(res.status, traceId ? `${message} TraceId: ${traceId}` : message)
 }
 
 async function postAuth(path: string, username: string, password: string): Promise<User> {

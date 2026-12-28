@@ -70,7 +70,7 @@ schtasks /create /tn "WSL Autostart" /tr "powershell.exe -NoProfile -ExecutionPo
 以 `.env` 为底，把 `.env.local` 里的密钥抄进去，再改这几项：
 
 ```text
-COMPOSE_FILE=docker-compose.yml:docker-compose.infra.yml:docker-compose.gpu.yml
+COMPOSE_FILE=docker-compose.yml:docker-compose.infra.yml:docker-compose.observability.yml:docker-compose.gpu.yml
 MEDIA_ROOT=/mnt/g/dufs/dufs/vedio
 VIDEO_SERVER_CORS_ALLOWED_ORIGINS=http://localhost:5173,http://192.168.0.115:5173
 ```

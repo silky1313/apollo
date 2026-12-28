@@ -35,7 +35,7 @@ func newHandler(cfg *config.Config, metadataStore store.StorageBackend) (*handle
 func NewRouter(cfg *config.Config, h *handler.Handler) *gin.Engine {
 	r := gin.New()
 	r.HandleMethodNotAllowed = true
-	r.Use(mid.AccessLog(), gin.Recovery(), mid.I18n(), mid.Errors(), mid.CORS(cfg.VideoServer.CORS.AllowedOrigins))
+	r.Use(mid.Trace(), mid.AccessLog(), gin.Recovery(), mid.I18n(), mid.Errors(), mid.CORS(cfg.VideoServer.CORS.AllowedOrigins))
 	registerRoutes(r, cfg, h)
 	return r
 }

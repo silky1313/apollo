@@ -2,6 +2,7 @@ import { parse } from "cookie";
 
 import type { VideoServerConfig } from "../config/config.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
+import { injectTrace } from "../server/telemetry.js";
 
 export class AuthService {
 	constructor(private readonly config: VideoServerConfig) {}
@@ -14,10 +15,10 @@ export class AuthService {
 		try {
 			response = await fetch(`${this.config.url}/internal/auth/verify`, {
 				method: "POST",
-				headers: {
+				headers: injectTrace({
 					Authorization: `Bearer ${this.config.token}`,
 					Cookie: `apollo_token=${token}`,
-				},
+				}),
 			});
 		} catch {
 			throw new ApplicationError("agent.unavailable");

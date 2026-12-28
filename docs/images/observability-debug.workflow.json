@@ -1,0 +1,37 @@
+{
+  "schema_version": 2,
+  "diagram_type": "workflow",
+  "meta": {
+    "title": "用 Trace ID 查一次请求",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "observability-debug.html"
+  },
+  "lanes": [
+    { "id": "user", "label": "页面" },
+    { "id": "grafana", "label": "Grafana" }
+  ],
+  "phases": [
+    { "id": "take-id", "label": "拿到 ID", "fromCol": 0, "toCol": 1 },
+    { "id": "jump", "label": "互跳", "fromCol": 2, "toCol": 4, "variant": "emphasis" }
+  ],
+  "mainPath": ["error", "copy", "loki", "tempo", "logs"],
+  "nodes": [
+    { "id": "error", "lane": "user", "col": 0, "type": "frontend", "label": "接口报错", "sublabel": "文案带 TraceId", "width": 140 },
+    { "id": "copy", "lane": "user", "col": 1, "type": "external", "label": "复制 ID", "sublabel": "或看响应头", "width": 140 },
+    { "id": "loki", "lane": "grafana", "col": 2, "type": "database", "label": "Loki", "sublabel": "按 trace_id 搜", "width": 140 },
+    { "id": "tempo", "lane": "grafana", "col": 3, "type": "database", "label": "Tempo", "sublabel": "看卡在哪一段", "width": 140 },
+    { "id": "logs", "lane": "grafana", "col": 4, "type": "database", "label": "同时段日志", "sublabel": "含 ffmpeg", "width": 140 }
+  ],
+  "edges": [
+    { "id": "see-error", "from": "error", "to": "copy", "variant": "emphasis" },
+    { "id": "open-loki", "from": "copy", "to": "loki", "label": "Explore", "variant": "emphasis" },
+    { "id": "jump-tempo", "from": "loki", "to": "tempo", "label": "点 Trace", "variant": "emphasis" },
+    { "id": "jump-logs", "from": "tempo", "to": "logs", "label": "回查日志", "variant": "emphasis" }
+  ],
+  "cards": [
+    { "dot": "cyan", "title": "入口", "items": ["页面报错或浏览器响应头", "Grafana 密码在 .env.local"] },
+    { "dot": "emerald", "title": "互跳", "items": ["Loki 的 trace_id 跳到 Tempo", "Tempo 按时间窗口回查 Loki"] },
+    { "dot": "amber", "title": "转码失败", "items": ["同一 encoderId 的后续日志", "分片请求本身不在 Tempo 里"] }
+  ]
+}

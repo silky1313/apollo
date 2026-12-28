@@ -1,0 +1,71 @@
+services:
+    # loki存储log
+    loki:
+        image: grafana/loki:3.7.11
+        command: ["-config.file=/etc/loki/loki.yml"]
+        volumes:
+            - ./infra/observability/loki/loki.yml:/etc/loki/loki.yml:ro
+            - loki-data:/loki
+
+    # tempo存储trace
+    tempo:
+        image: grafana/tempo:3.1.2
+        command: ["-target=all", "-config.file=/etc/tempo/tempo.yml"]
+        volumes:
+            - ./infra/observability/tempo/tempo.yml:/etc/tempo/tempo.yml:ro
+            - tempo-data:/var/tempo
+
+    alloy:
+        image: grafana/alloy:v1.23.0
+        command:
+            - run
+            - /etc/alloy/config.alloy
+            - --storage.path=/var/lib/alloy/data
+        ports:
+            - "4317:4317"
+        volumes:
+            - ./infra/observability/alloy/alloy.alloy:/etc/alloy/config.alloy:ro
+            - /var/run/docker.sock:/var/run/docker.sock
+            - alloy-data:/var/lib/alloy/data
+        depends_on:
+            - loki
+            - tempo
+
+    grafana:
+        image: grafana/grafana:13.4.1
+        ports:
+            - "3000:3000"
+        environment:
+            GF_SECURITY_ADMIN_USER: admin
+            GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
+            GF_USERS_ALLOW_SIGN_UP: "false"
+        volumes:
+            - ./infra/observability/grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml:ro
+            - grafana-data:/var/lib/grafana
+        depends_on:
+            - loki
+            - tempo
+
+    video-server:
+        environment:
+            OTEL_SDK_DISABLED: "false"
+            OTEL_SERVICE_NAME: video-server
+            OTEL_EXPORTER_OTLP_ENDPOINT: alloy:4317
+            OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+        depends_on:
+            - alloy
+
+    agent-server:
+        environment:
+            OTEL_SDK_DISABLED: "false"
+            OTEL_SERVICE_NAME: agent-server
+            OTEL_EXPORTER_OTLP_ENDPOINT: alloy:4317
+            OTEL_EXPORTER_OTLP_PROTOCOL: grpc
+        depends_on:
+            - alloy
+
+volumes:
+    loki-data:
+    tempo-data:
+    alloy-data:
+    grafana-data:

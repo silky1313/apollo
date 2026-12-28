@@ -2,6 +2,7 @@ import type { ErrorRequestHandler, Request, RequestHandler } from "express";
 
 import { ApplicationError, type ErrorCode } from "../http/apperr/apperr.js";
 import { message } from "../http/i18n/i18n.js";
+import { logger } from "../server/log.js";
 
 type Language = "en" | "zh";
 
@@ -26,7 +27,7 @@ export const errorHandler: ErrorRequestHandler = (error, req, res, next) => {
 		return;
 	}
 	if (!(error instanceof ApplicationError)) {
-		console.error(`${req.method} ${req.path} failed`, error);
+		logger.error({ error: String(error) }, `${req.method} ${req.originalUrl.split("?")[0]} failed`);
 	}
 	const normalized = normalizeError(error);
 	res.status(statuses[normalized.code]).json({

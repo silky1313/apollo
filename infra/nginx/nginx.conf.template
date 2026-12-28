@@ -1,13 +1,18 @@
+log_format apollo '$remote_addr $request $status trace_id=$upstream_http_apollo_trace_id';
+
 server {
     listen 80;
     root /usr/share/nginx/html;
     index index.html;
+    access_log /dev/stdout apollo;
 
     location /api/agent/ {
         proxy_pass http://agent-server:${AGENT_SERVER_PORT};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header traceparent $http_traceparent;
+        proxy_set_header tracestate $http_tracestate;
         proxy_buffering off;
         proxy_cache off;
         proxy_read_timeout 3600s;
@@ -20,6 +25,8 @@ server {
         proxy_set_header X-Real-IP $remote_addr;
         proxy_set_header Range $http_range;
         proxy_set_header If-Range $http_if_range;
+        proxy_set_header traceparent $http_traceparent;
+        proxy_set_header tracestate $http_tracestate;
         proxy_buffering off;
         proxy_cache off;
         proxy_read_timeout 3600s;

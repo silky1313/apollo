@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "指标、日志、Trace 怎么走",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "observability-pipeline.html",
+    "viewBox": [940, 520]
+  },
+  "stages": [
+    { "label": "产生" },
+    { "label": "采集" },
+    { "label": "存储" },
+    { "label": "查询" }
+  ],
+  "nodes": [
+    { "id": "services", "type": "backend", "label": "业务服务", "sublabel": "/metrics + OTLP", "stage": 0, "row": 0, "height": 48 },
+    { "id": "stdout", "type": "frontend", "label": "容器 stdout", "sublabel": "JSON 日志", "stage": 0, "row": 1, "height": 48 },
+    { "id": "exporters", "type": "backend", "label": "Exporters", "sublabel": "主机 / 容器 / GPU", "stage": 0, "row": 2, "height": 48 },
+    { "id": "alloy", "type": "backend", "label": "Alloy", "sublabel": "唯一采集入口", "stage": 1, "row": 1, "height": 48 },
+    { "id": "prometheus", "type": "database", "label": "Prometheus", "sublabel": "指标 7 天", "brand": "prometheus", "stage": 2, "row": 0, "height": 48 },
+    { "id": "loki", "type": "database", "label": "Loki", "sublabel": "日志 7 天", "stage": 2, "row": 1, "height": 48 },
+    { "id": "tempo", "type": "database", "label": "Tempo", "sublabel": "Trace 7 天", "stage": 2, "row": 2, "height": 48 },
+    { "id": "grafana", "type": "frontend", "label": "Grafana", "sublabel": "查询 :3000", "brand": "grafana", "stage": 3, "row": 1, "height": 48 }
+  ],
+  "flows": [
+    { "id": "services-alloy", "from": "services", "to": "alloy", "label": "OTLP", "variant": "emphasis", "route": "vertical-channel" },
+    { "id": "stdout-logs", "from": "stdout", "to": "alloy", "label": "日志", "route": "straight", "labelAt": [160, 238] },
+    { "id": "exporter-scrape", "from": "exporters", "to": "alloy", "label": "scrape", "route": "vertical-channel" },
+    { "id": "alloy-metrics", "from": "alloy", "to": "prometheus", "label": "metrics", "variant": "emphasis", "route": "vertical-channel" },
+    { "id": "alloy-logs", "from": "alloy", "to": "loki", "label": "logs", "variant": "emphasis", "route": "straight", "labelAt": [463, 238] },
+    { "id": "alloy-traces", "from": "alloy", "to": "tempo", "label": "traces", "variant": "emphasis", "route": "vertical-channel" },
+    { "id": "grafana-prom", "from": "prometheus", "to": "grafana", "label": "PromQL", "route": "vertical-channel" },
+    { "id": "grafana-loki", "from": "loki", "to": "grafana", "label": "LogQL", "route": "straight", "labelAt": [674, 238] },
+    { "id": "grafana-tempo", "from": "tempo", "to": "grafana", "label": "TraceQL", "route": "vertical-channel" }
+  ]
+}

@@ -68,6 +68,7 @@ func Open(ctx context.Context, cfg config.MySQLConfig) (Client, error) {
 		_ = sqlDB.Close()
 		return nil, fmt.Errorf("ping mysql: %w", err)
 	}
+	registerTrace(gdb)
 	return &client{db: gdb}, nil
 }
 

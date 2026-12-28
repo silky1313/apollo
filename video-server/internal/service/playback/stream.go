@@ -15,7 +15,9 @@ import (
 	"time"
 
 	"github.com/silky1313/apollo/video-server/internal/dto"
+	"github.com/silky1313/apollo/video-server/internal/telemetry"
 	"github.com/sirupsen/logrus"
+	"go.opentelemetry.io/otel/codes"
 )
 
 type Flags int32
@@ -203,7 +205,7 @@ func (ts *Stream) GetSegment(ctx context.Context, segment int32) (string, error)
 		if distance > 60 || !scheduled {
 			logrus.WithContext(ctx).WithFields(logrus.Fields{
 				"segment":  segment,
-				"distance": distance,
+				"distance": jsonDistance(distance),
 			}).Info("creating new head")
 			if err := ts.run(ctx, segment); err != nil {
 				return "", err
@@ -211,7 +213,7 @@ func (ts *Stream) GetSegment(ctx context.Context, segment int32) (string, error)
 		} else {
 			logrus.WithContext(ctx).WithFields(logrus.Fields{
 				"segment":  segment,
-				"distance": distance,
+				"distance": jsonDistance(distance),
 			}).Info("waiting for segment")
 			if testSegmentWaitStarted != nil {
 				testSegmentWaitStarted()
@@ -276,6 +278,14 @@ func (ts *Stream) prepareNextSegments(ctx context.Context, segment int32) {
 		}(i)
 		return
 	}
+}
+
+// jsonDistance 把 Inf 收成字符串，避免 JSON 日志丢掉整行。
+func jsonDistance(distance float64) any {
+	if math.IsInf(distance, 0) || math.IsNaN(distance) {
+		return fmt.Sprint(distance)
+	}
+	return distance
 }
 
 func (ts *Stream) getMinEncoderDistance(segment int32) float64 {
@@ -447,16 +457,23 @@ func (ts *Stream) run(ctx context.Context, start int32) error {
 		"pipe:1",
 	)
 
+	ctx, span := telemetry.StartSpan(ctx, "ffmpeg")
 	cmd := exec.CommandContext(ctx, "ffmpeg", args...)
 	logrus.WithContext(ctx).WithField("args", strings.Join(cmd.Args, " ")).Info("running ffmpeg")
 	stdout, err := cmd.StdoutPipe()
 	if err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		span.End()
 		ts.dropHead(encoderID)
 		return err
 	}
 	var stderr strings.Builder
 	cmd.Stderr = &stderr
 	if err := cmd.Start(); err != nil {
+		span.RecordError(err)
+		span.SetStatus(codes.Error, err.Error())
+		span.End()
 		ts.dropHead(encoderID)
 		return err
 	}
@@ -531,11 +548,14 @@ func (ts *Stream) run(ctx context.Context, start int32) error {
 	}(ctx)
 
 	go func(ctx context.Context) {
+		defer span.End()
 		err := cmd.Wait()
 		var exitErr *exec.ExitError
 		if errors.As(err, &exitErr) && exitErr.ExitCode() == 255 {
 			logrus.WithContext(ctx).WithField("encoderId", encoderID).Info("ffmpeg was killed by us")
 		} else if err != nil {
+			span.RecordError(err)
+			span.SetStatus(codes.Error, err.Error())
 			logrus.WithContext(ctx).WithFields(logrus.Fields{
 				"encoderId": encoderID,
 				"err":       err,

@@ -14,6 +14,7 @@ import type { ChatMessage, ChatMessageRepository } from "../dao/chat-message.js"
 import type { ChatMessagePayload } from "../dao/database.js";
 import type { ChatRepository } from "../dao/chat.js";
 import { ApplicationError } from "../http/apperr/apperr.js";
+import { logger } from "../server/log.js";
 import type { AgentFactory } from "./agent-factory.js";
 import { buildModelProjection } from "./chat-context.js";
 import {
@@ -103,7 +104,7 @@ export class AgentJob {
 			try {
 				await this.chats.touch(request.userId, request.chatId);
 			} catch (error) {
-				console.error(`failed to touch chat ${request.userId}/${request.chatId}`, error);
+				logger.error({ error: String(error) }, `failed to touch chat ${request.userId}/${request.chatId}`);
 			}
 			request.emit(agentEnd);
 			return { status: "completed" };
@@ -188,7 +189,7 @@ export class AgentJob {
 			checkpoint = await generateCompaction(agent, preparation, this.compaction, request.signal);
 		} catch (error) {
 			if (request.signal.aborted) return;
-			console.warn("failed to compact context after overflow", error);
+			logger.warn({ error: String(error) }, "failed to compact context after overflow");
 			return;
 		}
 
@@ -224,7 +225,7 @@ export class AgentJob {
 			checkpoint = await generateCompaction(agent, preparation, this.compaction, signal);
 		} catch (error) {
 			if (signal?.aborted) throw error;
-			console.warn("failed to compact context", error);
+			logger.warn({ error: String(error) }, "failed to compact context");
 			return undefined;
 		}
 		signal?.throwIfAborted();

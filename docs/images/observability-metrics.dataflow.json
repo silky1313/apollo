@@ -1,0 +1,32 @@
+{
+  "schema_version": 1,
+  "diagram_type": "dataflow",
+  "meta": {
+    "title": "指标从哪来",
+    "locale": "zh-CN",
+    "quality_profile": "showcase",
+    "output": "observability-metrics.html",
+    "viewBox": [940, 520]
+  },
+  "stages": [
+    { "label": "来源" },
+    { "label": "采集" },
+    { "label": "存储" },
+    { "label": "查询" }
+  ],
+  "nodes": [
+    { "id": "node", "type": "backend", "label": "node-exporter", "sublabel": "CPU / 内存 / 磁盘", "stage": 0, "row": 0, "height": 48 },
+    { "id": "cadvisor", "type": "backend", "label": "cAdvisor", "sublabel": "容器 CPU / 内存", "stage": 0, "row": 1, "height": 48 },
+    { "id": "gpu", "type": "backend", "label": "GPU exporter", "sublabel": "NVIDIA", "stage": 0, "row": 2, "height": 48 },
+    { "id": "alloy", "type": "backend", "label": "Alloy", "sublabel": "含业务 /metrics", "stage": 1, "row": 1, "height": 48 },
+    { "id": "prometheus", "type": "database", "label": "Prometheus", "sublabel": "指标 7 天", "brand": "prometheus", "stage": 2, "row": 1, "height": 48 },
+    { "id": "grafana", "type": "frontend", "label": "Grafana", "sublabel": "两块面板", "brand": "grafana", "stage": 3, "row": 1, "height": 48 }
+  ],
+  "flows": [
+    { "id": "node-alloy", "from": "node", "to": "alloy", "label": "主机", "route": "vertical-channel" },
+    { "id": "cadvisor-alloy", "from": "cadvisor", "to": "alloy", "label": "容器", "variant": "emphasis", "route": "straight", "labelAt": [160, 238] },
+    { "id": "gpu-alloy", "from": "gpu", "to": "alloy", "label": "GPU", "route": "vertical-channel" },
+    { "id": "alloy-prom", "from": "alloy", "to": "prometheus", "label": "metrics", "variant": "emphasis", "route": "straight", "labelAt": [463, 238] },
+    { "id": "prom-grafana", "from": "prometheus", "to": "grafana", "label": "PromQL", "route": "straight", "labelAt": [674, 238] }
+  ]
+}
