@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
 import { AgentMessage, ToolExecutionLine } from '../components/AgentMessage'
+import { SearchHitCards } from '../components/SearchHitCards'
 import { useChatStore } from '../store'
 import type { AgentMessage as AgentMessageType, ChatMessage, ChatSummary } from '../types'
+import { searchHitsFromMessages } from '../utils/search-hits'
 
 function chatTitle(chat: ChatSummary): string {
   return chat.title || '新对话'
@@ -330,14 +332,19 @@ export function AgentPage() {
               <p className="text-[var(--text-secondary)]">告诉我你的心情或偏好，我来推荐电影</p>
             </div>
           )}
-          {groups.map((group, index) => (
-            <div key={group.user?.id ?? group.items[0]?.id ?? `pending-${index}`} className="space-y-4">
-              {group.user && <MessageView message={group.user.message} />}
-              {group.items.map((message) => (
-                <MessageView key={message.id} message={message.message} />
-              ))}
-            </div>
-          ))}
+          {groups.map((group, index) => {
+            const pending = streaming && index === groups.length - 1
+            const hits = pending ? [] : searchHitsFromMessages(group.items)
+            return (
+              <div key={group.user?.id ?? group.items[0]?.id ?? `pending-${index}`} className="space-y-4">
+                {group.user && <MessageView message={group.user.message} />}
+                {group.items.map((message) => (
+                  <MessageView key={message.id} message={message.message} />
+                ))}
+                <SearchHitCards hits={hits} />
+              </div>
+            )
+          })}
           {streamingMessage && streamingMessage.role !== 'system' && streamingMessage.role !== 'toolResult' && (
             <MessageView message={streamingMessage} generating={streamingMessage.role === 'assistant'} />
           )}
