@@ -336,6 +336,12 @@ function PlayerScreen({
 
   useEffect(() => {
     const video = videoRef.current
+    if (!video || duration <= 0) return
+    pinMediaDuration(video, duration)
+  }, [videoEl, duration])
+
+  useEffect(() => {
+    const video = videoRef.current
     if (!video || resumeSec === null) return
     const watch = watchPlayback(video, {
       resumeSec,
@@ -717,4 +723,22 @@ function PickerButton({
       {active && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-[#5c8ffa]" />}
     </button>
   )
+}
+
+// 关键帧扫完前播放列表没有全片时长，皮肤进度条读的是元素 duration。
+function pinMediaDuration(video: HTMLVideoElement, duration: number) {
+  if (!Number.isFinite(duration) || duration <= 0) return
+  if (video.dataset.pinnedDuration === String(duration)) return
+  const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration')
+  if (!native?.get) return
+  Object.defineProperty(video, 'duration', {
+    configurable: true,
+    get() {
+      const reported = native.get?.call(this) as number
+      if (!Number.isFinite(reported) || reported + 1 < duration) return duration
+      return reported
+    },
+  })
+  video.dataset.pinnedDuration = String(duration)
+  video.dispatchEvent(new Event('durationchange'))
 }
