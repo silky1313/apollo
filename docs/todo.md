@@ -22,6 +22,7 @@
 - [ ] ASS/SSA 特效字幕原样渲染：播放页用 `JASSUB` 画布层渲染 `.ass` / `.ssa`，与 `PgsSubtitle` 并列并复用时间偏移；用 `MediaInfoResult.Fonts`（`GetAttachment`）还原内嵌字体、排版与特效，不再转 VTT。
 - [x] GPU 硬件加速转码：参照 Kyoo `hwaccel.go`，在 `config` 配置加速后端（默认 CPU，支持 `videotoolbox` / `nvenc` / `vaapi` / `qsv`）与编码预设，补齐 `video_stream.go` 的硬件编解码与缩放；解码回退时衔接像素格式转换与 GPU 缩放滤镜。
 - [ ] 历史记录功能可以考虑做
+- [x] 左边增加可以折叠
 
 # 不紧急不重要（按照先后顺序排序）
 

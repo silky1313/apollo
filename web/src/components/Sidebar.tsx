@@ -14,6 +14,16 @@ const SETTINGS_ITEMS = [
   { to: '/settings/streams', label: '播放状态', icon: '▶️' },
 ]
 
+const SIDEBAR_COLLAPSED_KEY = 'apollo.sidebar.collapsed'
+
+function readCollapsed(): boolean {
+  return localStorage.getItem(SIDEBAR_COLLAPSED_KEY) === '1'
+}
+
+function writeCollapsed(collapsed: boolean) {
+  localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0')
+}
+
 function Chevron({ open }: { open: boolean }) {
   return (
     <svg
@@ -26,6 +36,17 @@ function Chevron({ open }: { open: boolean }) {
   )
 }
 
+function CollapseIcon({ collapsed }: { collapsed: boolean }) {
+  return (
+    <svg viewBox="0 0 20 20" aria-hidden className="h-4 w-4">
+      <path
+        fill="currentColor"
+        d={collapsed ? 'M7.5 4.5 13 10l-5.5 5.5-1.4-1.4L10.2 10 6.1 5.9 7.5 4.5z' : 'M12.5 4.5 7 10l5.5 5.5 1.4-1.4L9.8 10l4.1-4.1L12.5 4.5z'}
+      />
+    </svg>
+  )
+}
+
 export function Sidebar() {
   const user = useAuthStore((s) => s.user)
   const signedOut = useAuthStore((s) => s.signedOut)
@@ -33,6 +54,7 @@ export function Sidebar() {
   const navigate = useNavigate()
   const onSettings = location.pathname.startsWith('/settings')
   const [open, setOpen] = useState(onSettings)
+  const [collapsed, setCollapsed] = useState(readCollapsed)
 
   useEffect(() => {
     setOpen(onSettings)
@@ -46,7 +68,22 @@ export function Sidebar() {
     }
   }
 
+  const toggleCollapsed = () => {
+    setCollapsed((current) => {
+      const next = !current
+      writeCollapsed(next)
+      return next
+    })
+  }
+
   const toggleSettings = () => {
+    if (collapsed) {
+      setCollapsed(false)
+      writeCollapsed(false)
+      setOpen(true)
+      if (!onSettings) navigate('/settings/collections')
+      return
+    }
     if (open) {
       setOpen(false)
       return
@@ -56,20 +93,38 @@ export function Sidebar() {
   }
 
   return (
-    <aside className="flex w-56 shrink-0 flex-col border-r border-black/5 bg-[var(--bg-secondary)]">
-      <div className="flex items-center gap-2 px-5 py-5">
+    <aside
+      className={`flex shrink-0 flex-col border-r border-black/5 bg-[var(--bg-secondary)] transition-[width] ${
+        collapsed ? 'w-16' : 'w-56'
+      }`}
+    >
+      <div className={`flex items-center ${collapsed ? 'flex-col gap-2 px-2 py-4' : 'gap-2 px-5 py-5'}`}>
         <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#60a5fa] text-sm font-bold text-white">
           A
         </div>
-        <span className="text-lg font-semibold tracking-wide">Apollo</span>
+        {!collapsed && <span className="min-w-0 flex-1 text-lg font-semibold tracking-wide">Apollo</span>}
+        <button
+          type="button"
+          aria-expanded={!collapsed}
+          aria-controls="app-sidebar-nav"
+          aria-label={collapsed ? '展开导航' : '收起导航'}
+          onClick={toggleCollapsed}
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+        >
+          <CollapseIcon collapsed={collapsed} />
+        </button>
       </div>
-      <nav className="mt-2 flex flex-col gap-1 px-3">
+      <nav id="app-sidebar-nav" className={`mt-2 flex flex-col gap-1 ${collapsed ? 'px-2' : 'px-3'}`}>
         {NAV_ITEMS.map((item) => (
           <NavLink
             key={item.to}
             to={item.to}
+            title={collapsed ? item.label : undefined}
+            aria-label={item.label}
             className={({ isActive }) =>
-              `flex items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+              `flex items-center rounded-lg py-2.5 text-left text-sm transition-colors ${
+                collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              } ${
                 isActive
                   ? 'bg-[var(--bg-tertiary)] text-[var(--accent)]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
@@ -77,27 +132,31 @@ export function Sidebar() {
             }
           >
             <span className="text-base">{item.icon}</span>
-            {item.label}
+            {!collapsed && item.label}
           </NavLink>
         ))}
 
         <div>
           <button
             type="button"
-            aria-expanded={open}
+            title={collapsed ? '设置' : undefined}
+            aria-label="设置"
+            aria-expanded={collapsed ? false : open}
             aria-controls="settings-submenu"
             onClick={toggleSettings}
-            className={`flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left text-sm transition-colors ${
+            className={`flex w-full items-center rounded-lg py-2.5 text-left text-sm transition-colors ${
+              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+            } ${
               onSettings
                 ? 'bg-[#5c6778] text-white'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
             <span className="text-base">⚙️</span>
-            <span className="flex-1">设置</span>
-            <Chevron open={open} />
+            {!collapsed && <span className="flex-1">设置</span>}
+            {!collapsed && <Chevron open={open} />}
           </button>
-          {open && (
+          {!collapsed && open && (
             <div id="settings-submenu" className="relative ml-[1.15rem] mt-1">
               <span className="absolute bottom-3 left-0 top-1 w-px bg-[#a8b3c4]" aria-hidden />
               <div className="flex flex-col gap-0.5 py-0.5 pl-3">
@@ -122,16 +181,18 @@ export function Sidebar() {
           )}
         </div>
       </nav>
-      <div className="mt-auto border-t border-black/5 px-5 py-4">
-        <div className="mb-2 flex items-center justify-between gap-2 text-sm">
+      <div className={`mt-auto border-t border-black/5 ${collapsed ? 'px-2 py-3' : 'px-5 py-4'}`}>
+        <div className={`flex items-center text-sm ${collapsed ? 'justify-center' : 'mb-2 justify-between gap-2'}`}>
           <span className="truncate" title={user?.username}>
-            👤 {user?.username}
+            {collapsed ? '👤' : `👤 ${user?.username}`}
           </span>
-          <button onClick={handleLogout} className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]">
-            退出
-          </button>
+          {!collapsed && (
+            <button onClick={handleLogout} className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]">
+              退出
+            </button>
+          )}
         </div>
-        <div className="text-xs text-[var(--text-secondary)]">Apollo &middot; 个人电影库</div>
+        {!collapsed && <div className="text-xs text-[var(--text-secondary)]">Apollo &middot; 个人电影库</div>}
       </div>
     </aside>
   )
