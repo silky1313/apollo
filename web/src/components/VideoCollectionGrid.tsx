@@ -1,38 +1,45 @@
+import { m } from 'motion/react'
 import type { VideoCollection } from '../types'
+import { FolderIcon } from './Icons'
+import { EASE_OUT, TAP_CARD } from './Motion'
 
 interface VideoCollectionGridProps {
   items: VideoCollection[]
   onClick: (name: string) => void
 }
 
-const COLORS = [
-  'from-blue-500 to-indigo-500',
-  'from-sky-500 to-blue-500',
-  'from-indigo-500 to-purple-500',
-  'from-cyan-500 to-blue-500',
-  'from-blue-400 to-sky-500',
-]
-
 export function VideoCollectionGrid({ items, onClick }: VideoCollectionGridProps) {
   if (items.length === 0) {
-    return <div className="py-16 text-center text-[var(--text-secondary)]">暂无集合</div>
+    return (
+      <div className="flex flex-col items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-16 text-center">
+        <FolderIcon className="mb-3 h-6 w-6 text-[var(--text-tertiary)]" />
+        <p className="text-[14px] text-[var(--text-secondary)]">暂无集合</p>
+      </div>
+    )
   }
 
   return (
-    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
-      {items.map((item, idx) => (
-        <button
+    <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((item, index) => (
+        <m.button
           key={item.name}
+          type="button"
+          initial={{ opacity: 0, y: 6 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.18, delay: Math.min(index, 8) * 0.025, ease: EASE_OUT }}
+          whileHover={{ y: -1 }}
+          whileTap={TAP_CARD}
           onClick={() => onClick(item.name)}
-          className="group flex flex-col overflow-hidden rounded-2xl border border-black/5 bg-[var(--bg-secondary)] transition-all hover:shadow-lg hover:-translate-y-0.5"
+          className="group flex flex-col items-start rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-5 text-left transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)]"
         >
-          <div className={`flex h-28 items-center justify-center bg-gradient-to-br ${COLORS[idx % COLORS.length]}`}>
-            <span className="text-4xl opacity-90 transition-transform group-hover:scale-110">🎬</span>
-          </div>
-          <div className="px-4 py-3">
-            <span className="text-sm font-medium text-[var(--text-primary)]">{item.name}</span>
-          </div>
-        </button>
+          <FolderIcon className="h-[18px] w-[18px] text-[var(--text-secondary)] transition-colors group-hover:text-[var(--text-primary)]" />
+          <span
+            className="mt-3 w-full truncate text-[15px] font-medium tracking-[-0.01em] text-[var(--text-primary)]"
+            title={item.name}
+          >
+            {item.name}
+          </span>
+        </m.button>
       ))}
     </div>
   )

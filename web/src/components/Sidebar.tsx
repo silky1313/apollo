@@ -1,17 +1,31 @@
 import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { AnimatePresence, m } from 'motion/react'
 import { useAuthStore } from '../store'
 import { logout } from '../api'
+import {
+  ApolloLogoIcon,
+  ChevronIcon,
+  FilmIcon,
+  FolderIcon,
+  MemoryIcon,
+  SettingsIcon,
+  SidebarCollapseIcon,
+  SparkleIcon,
+  StreamIcon,
+  UserIcon,
+} from './Icons'
+import { EASE_OUT, SPRING_NAV, TAP_BUTTON } from './Motion'
 
 const NAV_ITEMS = [
-  { to: '/videos', label: '电影', icon: '🎬' },
-  { to: '/agent', label: 'AI 推荐', icon: '🤖' },
+  { to: '/videos', label: '电影', Icon: FilmIcon },
+  { to: '/agent', label: 'AI 推荐', Icon: SparkleIcon },
 ]
 
 const SETTINGS_ITEMS = [
-  { to: '/settings/collections', label: '媒体目录', icon: '📁' },
-  { to: '/settings/memories', label: '观影偏好', icon: '💭' },
-  { to: '/settings/streams', label: '播放状态', icon: '▶️' },
+  { to: '/settings/collections', label: '媒体目录', Icon: FolderIcon },
+  { to: '/settings/memories', label: '观影偏好', Icon: MemoryIcon },
+  { to: '/settings/streams', label: '播放状态', Icon: StreamIcon },
 ]
 
 const SIDEBAR_COLLAPSED_KEY = 'apollo.sidebar.collapsed'
@@ -22,29 +36,6 @@ function readCollapsed(): boolean {
 
 function writeCollapsed(collapsed: boolean) {
   localStorage.setItem(SIDEBAR_COLLAPSED_KEY, collapsed ? '1' : '0')
-}
-
-function Chevron({ open }: { open: boolean }) {
-  return (
-    <svg
-      viewBox="0 0 20 20"
-      aria-hidden
-      className={`h-4 w-4 shrink-0 transition-transform ${open ? '' : 'rotate-180'}`}
-    >
-      <path fill="currentColor" d="M10 6.5 4.5 12l1.4 1.4L10 9.3l4.1 4.1L15.5 12 10 6.5z" />
-    </svg>
-  )
-}
-
-function CollapseIcon({ collapsed }: { collapsed: boolean }) {
-  return (
-    <svg viewBox="0 0 20 20" aria-hidden className="h-4 w-4">
-      <path
-        fill="currentColor"
-        d={collapsed ? 'M7.5 4.5 13 10l-5.5 5.5-1.4-1.4L10.2 10 6.1 5.9 7.5 4.5z' : 'M12.5 4.5 7 10l5.5 5.5 1.4-1.4L9.8 10l4.1-4.1L12.5 4.5z'}
-      />
-    </svg>
-  )
 }
 
 export function Sidebar() {
@@ -94,105 +85,170 @@ export function Sidebar() {
 
   return (
     <aside
-      className={`flex shrink-0 flex-col border-r border-black/5 bg-[var(--bg-secondary)] transition-[width] ${
-        collapsed ? 'w-16' : 'w-56'
+      className={`flex shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-secondary)] transition-[width] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+        collapsed ? 'w-[60px]' : 'w-56'
       }`}
     >
-      <div className={`flex items-center ${collapsed ? 'flex-col gap-2 px-2 py-4' : 'gap-2 px-5 py-5'}`}>
-        <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#60a5fa] text-sm font-bold text-white">
-          A
+      <div className={`flex items-center ${collapsed ? 'flex-col gap-2.5 px-2 py-4' : 'justify-between gap-2 px-4 py-5'}`}>
+        <div className={`flex items-center ${collapsed ? 'justify-center' : 'gap-2.5 pl-1'}`}>
+          <ApolloLogoIcon className="h-[20px] w-[20px] shrink-0 text-[var(--text-primary)]" />
+          {!collapsed && (
+            <span className="text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)]">Apollo</span>
+          )}
         </div>
-        {!collapsed && <span className="min-w-0 flex-1 text-lg font-semibold tracking-wide">Apollo</span>}
-        <button
+        <m.button
           type="button"
+          whileTap={TAP_BUTTON}
           aria-expanded={!collapsed}
           aria-controls="app-sidebar-nav"
           aria-label={collapsed ? '展开导航' : '收起导航'}
           onClick={toggleCollapsed}
-          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
+          className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
-          <CollapseIcon collapsed={collapsed} />
-        </button>
+          <SidebarCollapseIcon className="h-4 w-4" />
+        </m.button>
       </div>
-      <nav id="app-sidebar-nav" className={`mt-2 flex flex-col gap-1 ${collapsed ? 'px-2' : 'px-3'}`}>
-        {NAV_ITEMS.map((item) => (
+
+      <nav id="app-sidebar-nav" className={`mt-1 flex flex-col gap-0.5 ${collapsed ? 'px-2' : 'px-3'}`}>
+        {NAV_ITEMS.map(({ to, label, Icon }) => (
           <NavLink
-            key={item.to}
-            to={item.to}
-            title={collapsed ? item.label : undefined}
-            aria-label={item.label}
+            key={to}
+            to={to}
+            title={collapsed ? label : undefined}
+            aria-label={label}
             className={({ isActive }) =>
-              `flex items-center rounded-lg py-2.5 text-left text-sm transition-colors ${
-                collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+              `relative flex h-9 items-center rounded-lg text-[14px] transition-colors ${
+                collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
               } ${
                 isActive
-                  ? 'bg-[var(--bg-tertiary)] text-[var(--accent)]'
+                  ? 'font-medium text-[var(--text-primary)]'
                   : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
               }`
             }
           >
-            <span className="text-base">{item.icon}</span>
-            {!collapsed && item.label}
+            {({ isActive }) => (
+              <>
+                {isActive && (
+                  <m.span
+                    layoutId="sidebar-nav-pill"
+                    transition={SPRING_NAV}
+                    className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--bg-active)]"
+                    aria-hidden
+                  />
+                )}
+                <Icon className="relative z-10 h-[17px] w-[17px] shrink-0" />
+                {!collapsed && <span className="relative z-10 truncate">{label}</span>}
+              </>
+            )}
           </NavLink>
         ))}
 
         <div>
-          <button
+          <m.button
             type="button"
+            whileTap={TAP_BUTTON}
             title={collapsed ? '设置' : undefined}
             aria-label="设置"
             aria-expanded={collapsed ? false : open}
             aria-controls="settings-submenu"
             onClick={toggleSettings}
-            className={`flex w-full items-center rounded-lg py-2.5 text-left text-sm transition-colors ${
-              collapsed ? 'justify-center px-0' : 'gap-3 px-3'
+            className={`relative flex h-9 w-full items-center rounded-lg text-left text-[14px] transition-colors ${
+              collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
             } ${
               onSettings
-                ? 'bg-[#5c6778] text-white'
+                ? 'font-medium text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
                 : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
             }`}
           >
-            <span className="text-base">⚙️</span>
-            {!collapsed && <span className="flex-1">设置</span>}
-            {!collapsed && <Chevron open={open} />}
-          </button>
-          {!collapsed && open && (
-            <div id="settings-submenu" className="relative ml-[1.15rem] mt-1">
-              <span className="absolute bottom-3 left-0 top-1 w-px bg-[#a8b3c4]" aria-hidden />
-              <div className="flex flex-col gap-0.5 py-0.5 pl-3">
-                {SETTINGS_ITEMS.map((item) => (
-                  <NavLink
-                    key={item.to}
-                    to={item.to}
-                    className={({ isActive }) =>
-                      `flex items-center gap-2.5 rounded-lg px-2 py-1.5 text-sm transition-colors ${
-                        isActive
-                          ? 'text-[var(--accent)]'
-                          : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
-                      }`
-                    }
-                  >
-                    <span className="text-base">{item.icon}</span>
-                    {item.label}
-                  </NavLink>
-                ))}
-              </div>
-            </div>
-          )}
+            {onSettings && collapsed && (
+              <m.span
+                layoutId="sidebar-nav-pill"
+                transition={SPRING_NAV}
+                className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--bg-active)]"
+                aria-hidden
+              />
+            )}
+            <SettingsIcon className="relative z-10 h-[17px] w-[17px] shrink-0" />
+            {!collapsed && <span className="relative z-10 flex-1 truncate">设置</span>}
+            {!collapsed && (
+              <ChevronIcon
+                className={`relative z-10 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
+                  open ? '' : 'rotate-180'
+                }`}
+              />
+            )}
+          </m.button>
+
+          <AnimatePresence initial={false}>
+            {!collapsed && open && (
+              <m.div
+                id="settings-submenu"
+                key="settings-submenu"
+                initial={{ opacity: 0, height: 0 }}
+                animate={{ opacity: 1, height: 'auto' }}
+                exit={{ opacity: 0, height: 0 }}
+                transition={{ duration: 0.18, ease: EASE_OUT }}
+                className="overflow-hidden"
+              >
+                <div className="relative ml-[18px] mt-1">
+                  <span className="absolute bottom-2 left-0 top-1 w-px bg-[var(--border-strong)]" aria-hidden />
+                  <div className="flex flex-col gap-0.5 pl-2.5">
+                    {SETTINGS_ITEMS.map(({ to, label, Icon }) => (
+                      <NavLink
+                        key={to}
+                        to={to}
+                        className={({ isActive }) =>
+                          `relative flex h-8 items-center gap-2 rounded-md px-2.5 text-[13px] transition-colors ${
+                            isActive
+                              ? 'font-medium text-[var(--text-primary)]'
+                              : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
+                          }`
+                        }
+                      >
+                        {({ isActive }) => (
+                          <>
+                            {isActive && (
+                              <m.span
+                                layoutId="sidebar-settings-pill"
+                                transition={SPRING_NAV}
+                                className="pointer-events-none absolute inset-0 rounded-md bg-[var(--bg-active)]"
+                                aria-hidden
+                              />
+                            )}
+                            <Icon className="relative z-10 h-[15px] w-[15px] shrink-0" />
+                            <span className="relative z-10 truncate">{label}</span>
+                          </>
+                        )}
+                      </NavLink>
+                    ))}
+                  </div>
+                </div>
+              </m.div>
+            )}
+          </AnimatePresence>
         </div>
       </nav>
-      <div className={`mt-auto border-t border-black/5 ${collapsed ? 'px-2 py-3' : 'px-5 py-4'}`}>
-        <div className={`flex items-center text-sm ${collapsed ? 'justify-center' : 'mb-2 justify-between gap-2'}`}>
-          <span className="truncate" title={user?.username}>
-            {collapsed ? '👤' : `👤 ${user?.username}`}
+
+      <div className={`mt-auto border-t border-[var(--border-hairline)] ${collapsed ? 'px-2 py-3' : 'px-4 py-3.5'}`}>
+        <div className={`flex items-center text-[13px] ${collapsed ? 'justify-center' : 'justify-between gap-2'}`}>
+          <span
+            className="flex min-w-0 items-center gap-2 text-[var(--text-primary)]"
+            title={user?.username}
+          >
+            <UserIcon className="h-4 w-4 shrink-0 text-[var(--text-secondary)]" />
+            {!collapsed && <span className="truncate font-medium">{user?.username}</span>}
           </span>
           {!collapsed && (
-            <button onClick={handleLogout} className="shrink-0 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]">
+            <m.button
+              type="button"
+              whileTap={TAP_BUTTON}
+              onClick={handleLogout}
+              className="shrink-0 text-[12px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
+            >
               退出
-            </button>
+            </m.button>
           )}
         </div>
-        {!collapsed && <div className="text-xs text-[var(--text-secondary)]">Apollo &middot; 个人电影库</div>}
       </div>
     </aside>
   )

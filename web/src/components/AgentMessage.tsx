@@ -1,6 +1,7 @@
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { AgentMessage as AgentMessageType, ToolExecutionEvent } from '../types'
+import { AlertIcon, CheckIcon } from './Icons'
 
 const toolLabels: Record<string, string> = {
   get_watch_history: '观影记录',
@@ -26,17 +27,21 @@ function ToolLine({ toolName, status, detail = '' }: { toolName: string; status:
   const text = detail ? `${summary}：${detail}` : summary
   return (
     <div
-      className={`flex w-fit items-center gap-1.5 rounded-md border px-2 py-1 text-xs ${
-        status === 'error' ? 'border-red-500/20 text-red-500' : 'border-black/10 text-[var(--text-secondary)]'
+      className={`inline-flex max-w-full items-center gap-1.5 rounded-md border bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[12px] ${
+        status === 'error'
+          ? 'border-[var(--status-danger)]/25 text-[var(--status-danger)]'
+          : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'
       }`}
       role="status"
     >
       {status === 'running' ? (
-        <span className="h-3 w-3 animate-spin rounded-full border border-current border-t-transparent" />
+        <span className="h-3 w-3 shrink-0 animate-spin rounded-full border-[1.5px] border-[var(--text-tertiary)] border-t-transparent" />
+      ) : status === 'success' ? (
+        <CheckIcon className="h-3.5 w-3.5 shrink-0 text-[var(--status-cached)]" />
       ) : (
-        <span aria-hidden="true">{status === 'success' ? '✓' : '!'}</span>
+        <AlertIcon className="h-3.5 w-3.5 shrink-0 text-[var(--status-danger)]" />
       )}
-      <span>{text}</span>
+      <span className="truncate">{text}</span>
     </div>
   )
 }
@@ -49,36 +54,67 @@ export function ToolExecutionLine({ event }: { event: ToolExecutionEvent }) {
 
 function AssistantMarkdown({ content }: { content: string }) {
   return (
-    <div className="min-w-0 overflow-x-auto">
+    <div className="min-w-0 overflow-x-auto text-[14.5px] leading-[1.7] text-[var(--text-primary)]">
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         components={{
-          h1: ({ children }) => <h1 className="mb-2 mt-4 text-xl font-bold first:mt-0">{children}</h1>,
-          h2: ({ children }) => <h2 className="mb-2 mt-4 text-lg font-bold first:mt-0">{children}</h2>,
-          h3: ({ children }) => <h3 className="mb-1.5 mt-3 font-semibold first:mt-0">{children}</h3>,
-          p: ({ children }) => <p className="mb-2 last:mb-0">{children}</p>,
-          ul: ({ children }) => <ul className="mb-2 list-disc space-y-1 pl-5 last:mb-0">{children}</ul>,
-          ol: ({ children }) => <ol className="mb-2 list-decimal space-y-1 pl-5 last:mb-0">{children}</ol>,
+          h1: ({ children }) => (
+            <h1 className="mb-3 mt-5 text-[18px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] first:mt-0">
+              {children}
+            </h1>
+          ),
+          h2: ({ children }) => (
+            <h2 className="mb-2.5 mt-4 text-[16px] font-semibold tracking-[-0.015em] text-[var(--text-primary)] first:mt-0">
+              {children}
+            </h2>
+          ),
+          h3: ({ children }) => (
+            <h3 className="mb-2 mt-3.5 text-[15px] font-semibold text-[var(--text-primary)] first:mt-0">{children}</h3>
+          ),
+          p: ({ children }) => <p className="mb-3 last:mb-0">{children}</p>,
+          ul: ({ children }) => <ul className="mb-3 list-disc space-y-1.5 pl-5 last:mb-0">{children}</ul>,
+          ol: ({ children }) => <ol className="mb-3 list-decimal space-y-1.5 pl-5 last:mb-0">{children}</ol>,
+          li: ({ children }) => <li className="pl-0.5">{children}</li>,
+          strong: ({ children }) => <strong className="font-semibold text-[var(--text-primary)]">{children}</strong>,
           blockquote: ({ children }) => (
-            <blockquote className="mb-2 border-l-2 border-[var(--accent)] pl-3 text-[var(--text-secondary)] last:mb-0">
+            <blockquote className="mb-3 border-l-2 border-[var(--border-strong)] pl-3.5 text-[var(--text-secondary)] last:mb-0">
               {children}
             </blockquote>
           ),
           a: ({ children, ...props }) => (
-            <a {...props} className="text-[var(--accent)] underline underline-offset-2" target="_blank" rel="noreferrer">
+            <a
+              {...props}
+              className="text-[var(--accent-blue)] underline decoration-[var(--accent-blue)]/40 underline-offset-2 transition-colors hover:text-[var(--accent-blue-hover)]"
+              target="_blank"
+              rel="noreferrer"
+            >
               {children}
             </a>
           ),
           pre: ({ children }) => (
-            <pre className="mb-2 overflow-x-auto rounded-lg bg-black/80 p-3 text-xs text-white last:mb-0">{children}</pre>
+            <pre className="mb-3 overflow-x-auto rounded-lg bg-[#171a1c] p-3.5 font-mono text-[12.5px] leading-relaxed text-[#f2f2f5] last:mb-0 [&_code]:border-0 [&_code]:bg-transparent [&_code]:p-0 [&_code]:text-inherit">
+              {children}
+            </pre>
           ),
           code: ({ children, className }) => (
-            <code className={`${className ?? ''} rounded bg-black/10 px-1 py-0.5 font-mono text-xs`}>{children}</code>
+            <code
+              className={`${className ?? ''} rounded border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-1.5 py-0.5 font-mono text-[12.5px] text-[var(--text-primary)]`}
+            >
+              {children}
+            </code>
           ),
-          table: ({ children }) => <table className="mb-2 min-w-full border-collapse text-left text-xs last:mb-0">{children}</table>,
-          th: ({ children }) => <th className="border border-black/10 bg-black/5 px-2 py-1.5">{children}</th>,
-          td: ({ children }) => <td className="border border-black/10 px-2 py-1.5">{children}</td>,
-          hr: () => <hr className="my-3 border-black/10" />,
+          table: ({ children }) => (
+            <table className="mb-3 min-w-full border-collapse text-left text-[13px] last:mb-0">{children}</table>
+          ),
+          th: ({ children }) => (
+            <th className="border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-2 font-medium text-[var(--text-secondary)]">
+              {children}
+            </th>
+          ),
+          td: ({ children }) => (
+            <td className="border border-[var(--border-hairline)] px-3 py-2 text-[var(--text-primary)]">{children}</td>
+          ),
+          hr: () => <hr className="my-4 border-0 border-t border-[var(--border-hairline)]" />,
         }}
       >
         {content}
@@ -114,10 +150,15 @@ export function AgentMessage({ message, generating = false }: { message: AgentMe
   const status = assistantStatus(message, content, generating)
   if (!content && !status) return null
   return (
-    <div className="space-y-2 text-sm leading-relaxed">
+    <div className="space-y-2.5">
       {content && <AssistantMarkdown content={content} />}
       {status && (
-        <p role="status" className="text-[var(--text-secondary)]">
+        <p
+          role="status"
+          className={`text-[13px] ${
+            message.stopReason === 'error' ? 'text-[var(--status-danger)]' : 'text-[var(--text-tertiary)]'
+          }`}
+        >
           {status}
         </p>
       )}

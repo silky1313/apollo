@@ -1,7 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { m } from 'motion/react'
 import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
 import { AgentMessage, ToolExecutionLine } from '../components/AgentMessage'
+import { AlertIcon, CloseIcon, PlusIcon, SendArrowIcon, SparkleIcon } from '../components/Icons'
+import { FAST_TRANSITION, SPRING_NAV, TAP_BUTTON } from '../components/Motion'
 import { SearchHitCards } from '../components/SearchHitCards'
 import { useChatStore } from '../store'
 import type { AgentMessage as AgentMessageType, ChatMessage, ChatSummary } from '../types'
@@ -80,7 +83,7 @@ function MessageView({ message, generating = false }: { message: AgentMessageTyp
   if (message.role === 'user') {
     return (
       <div className="flex justify-end">
-        <div className="max-w-[70%] rounded-2xl bg-[var(--accent)] px-4 py-2.5 text-sm leading-relaxed text-white">
+        <div className="max-w-[78%] rounded-xl bg-[var(--bg-hover)] px-4 py-2.5 text-[14px] leading-relaxed text-[var(--text-primary)]">
           <AgentMessage message={message} />
         </div>
       </div>
@@ -285,94 +288,169 @@ export function AgentPage() {
   const groups = groupConversation(messages)
   const visibleMessageCount = messages.filter((message) => message.message.role !== 'system').length
 
+  const isEmpty = !loading && visibleMessageCount === 0 && !streamingMessage && toolExecutions.size === 0
+
   return (
     <div className="flex h-full min-h-0">
-      <aside className="flex w-60 shrink-0 flex-col border-r border-black/5 bg-[var(--bg-secondary)]">
-        <div className="p-3">
-          <button
+      <aside className="flex w-[248px] shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
+        <div className="flex h-[54px] items-center justify-between border-b border-[var(--border-hairline)] px-4">
+          <h2 className="text-[14px] font-medium text-[var(--text-primary)]">对话</h2>
+          <m.button
+            type="button"
+            whileTap={TAP_BUTTON}
             onClick={startNew}
-            className="w-full rounded-lg bg-[var(--accent)] px-3 py-2 text-sm font-medium text-white hover:bg-[var(--accent-hover)]"
+            className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-primary)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
-            新对话
-          </button>
+            <PlusIcon className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
+            <span>新对话</span>
+          </m.button>
         </div>
-        <div className="flex-1 space-y-1 overflow-y-auto px-3 pb-3">
-          {chats.map((chat) => (
-            <div key={chat.id} className="flex items-center gap-1">
-              <button
-                onClick={() => openChat(chat.id)}
-                className={`min-w-0 flex-1 truncate rounded-lg px-3 py-2 text-left text-sm ${
-                  chat.id === currentId
-                    ? 'bg-[var(--bg-tertiary)] text-[var(--accent)]'
+        <div className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-2.5">
+          {chats.map((chat) => {
+            const active = chat.id === currentId
+            return (
+              <div
+                key={chat.id}
+                className={`group relative flex items-center gap-1 rounded-lg px-2.5 py-1.5 transition-colors ${
+                  active
+                    ? 'font-medium text-[var(--text-primary)]'
                     : 'text-[var(--text-secondary)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]'
                 }`}
               >
-                {chatTitle(chat)}
-              </button>
-              <button
-                onClick={() => removeChat(chat.id)}
-                disabled={streaming && chat.id === currentId}
-                aria-label="删除对话"
-                className="shrink-0 px-1 text-xs text-[var(--text-secondary)] hover:text-[var(--accent)] disabled:opacity-30"
-              >
-                ×
-              </button>
-            </div>
-          ))}
-        </div>
-      </aside>
-
-      <div className="flex min-w-0 flex-1 flex-col p-6">
-        <h1 className="mb-4 text-2xl font-bold">AI 电影推荐</h1>
-        {error && <p className="mb-3 text-sm text-red-500">{error}</p>}
-        <div className="flex-1 space-y-4 overflow-y-auto pb-4">
-          {loading && <p className="text-sm text-[var(--text-secondary)]">正在加载对话…</p>}
-          {!loading && visibleMessageCount === 0 && !streamingMessage && toolExecutions.size === 0 && (
-            <div className="flex h-full items-center justify-center">
-              <p className="text-[var(--text-secondary)]">告诉我你的心情或偏好，我来推荐电影</p>
-            </div>
-          )}
-          {groups.map((group, index) => {
-            const pending = streaming && index === groups.length - 1
-            const hits = pending ? [] : searchHitsFromMessages(group.items)
-            return (
-              <div key={group.user?.id ?? group.items[0]?.id ?? `pending-${index}`} className="space-y-4">
-                {group.user && <MessageView message={group.user.message} />}
-                {group.items.map((message) => (
-                  <MessageView key={message.id} message={message.message} />
-                ))}
-                <SearchHitCards hits={hits} />
+                {active && (
+                  <m.span
+                    layoutId="agent-chat-pill"
+                    transition={SPRING_NAV}
+                    className="pointer-events-none absolute inset-0 rounded-lg bg-[var(--bg-active)]"
+                    aria-hidden
+                  />
+                )}
+                <button
+                  type="button"
+                  onClick={() => openChat(chat.id)}
+                  className="relative z-10 min-w-0 flex-1 truncate py-0.5 text-left text-[13px]"
+                >
+                  {chatTitle(chat)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => removeChat(chat.id)}
+                  disabled={streaming && active}
+                  aria-label="删除对话"
+                  className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] opacity-0 transition-opacity hover:bg-[var(--bg-primary)]/70 hover:text-[var(--text-primary)] focus:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:group-hover:opacity-30"
+                >
+                  <CloseIcon className="h-3.5 w-3.5" />
+                </button>
               </div>
             )
           })}
-          {streamingMessage && streamingMessage.role !== 'system' && streamingMessage.role !== 'toolResult' && (
-            <MessageView message={streamingMessage} generating={streamingMessage.role === 'assistant'} />
-          )}
-          {[...toolExecutions.values()].map((event) => (
-            <ToolExecutionLine key={event.toolCallId} event={event} />
-          ))}
-          <div ref={endRef} />
         </div>
-        <div className="flex gap-3 border-t border-black/5 pt-4">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault()
-                handleSend()
-              }
-            }}
-            placeholder="想看什么类型的电影？"
-            className="flex-1 rounded-xl border border-black/10 bg-[var(--bg-tertiary)] px-4 py-3 text-sm outline-none transition-colors placeholder:text-[var(--text-secondary)] focus:border-[var(--accent)]"
-          />
-          <button
-            onClick={handleSend}
-            disabled={streaming || loading || !input.trim()}
-            className="rounded-xl bg-[var(--accent)] px-5 py-3 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-40"
-          >
-            {streaming ? '生成中…' : '发送'}
-          </button>
+      </aside>
+
+      <div className="flex min-w-0 flex-1 flex-col bg-[var(--bg-primary)]">
+        <div className="flex-1 overflow-y-auto px-6 pb-8 pt-8">
+          <div className="mx-auto flex min-h-full w-full max-w-[700px] flex-col">
+            {error && (
+              <m.div
+                initial={{ opacity: 0, y: -4 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={FAST_TRANSITION}
+                className="mb-5 flex items-center gap-2 rounded-lg border border-[var(--status-danger)]/20 bg-[var(--status-danger)]/[0.06] px-3.5 py-2.5 text-[13px] text-[var(--status-danger)]"
+              >
+                <AlertIcon className="h-4 w-4 shrink-0" />
+                <span>{error}</span>
+              </m.div>
+            )}
+            {loading && (
+              <div className="flex flex-1 items-center justify-center">
+                <p className="text-[13px] text-[var(--text-tertiary)]">正在加载对话…</p>
+              </div>
+            )}
+            {isEmpty && (
+              <m.div
+                key="agent-empty"
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={FAST_TRANSITION}
+                className="flex flex-1 flex-col items-center justify-center py-16 text-center"
+              >
+                <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)]">
+                  <SparkleIcon className="h-5 w-5" />
+                </div>
+                <h1 className="text-[16px] font-medium tracking-[-0.01em] text-[var(--text-primary)]">AI 电影推荐</h1>
+                <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
+                  告诉我你的心情或偏好，我来从片库里为你推荐电影
+                </p>
+              </m.div>
+            )}
+            {!loading && !isEmpty && (
+              <m.div
+                key={currentId ?? 'draft'}
+                initial={{ opacity: 0, y: 6 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={FAST_TRANSITION}
+                className="space-y-6"
+              >
+                {groups.map((group, index) => {
+                  const pending = streaming && index === groups.length - 1
+                  const hits = pending ? [] : searchHitsFromMessages(group.items)
+                  return (
+                    <div key={group.user?.id ?? group.items[0]?.id ?? `pending-${index}`} className="space-y-4">
+                      {group.user && <MessageView message={group.user.message} />}
+                      {group.items.map((message) => (
+                        <MessageView key={message.id} message={message.message} />
+                      ))}
+                      <SearchHitCards hits={hits} />
+                    </div>
+                  )
+                })}
+                {streamingMessage && streamingMessage.role !== 'system' && streamingMessage.role !== 'toolResult' && (
+                  <MessageView message={streamingMessage} generating={streamingMessage.role === 'assistant'} />
+                )}
+                {toolExecutions.size > 0 && (
+                  <div className="flex flex-col items-start gap-2">
+                    {[...toolExecutions.values()].map((event) => (
+                      <ToolExecutionLine key={event.toolCallId} event={event} />
+                    ))}
+                  </div>
+                )}
+              </m.div>
+            )}
+            <div ref={endRef} />
+          </div>
+        </div>
+
+        <div className="shrink-0 px-6 pb-6 pt-2">
+          <div className="mx-auto w-full max-w-[700px]">
+            <div className="flex items-center gap-2 rounded-xl border border-[var(--border-strong)] bg-[var(--bg-primary)] p-1.5 pl-4 shadow-[0_4px_16px_rgba(0,0,0,0.05)] transition-colors focus-within:border-[var(--accent-blue)]">
+              <input
+                value={input}
+                onChange={(e) => setInput(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' && !e.shiftKey) {
+                    e.preventDefault()
+                    handleSend()
+                  }
+                }}
+                placeholder="想看什么类型的电影？"
+                className="min-w-0 flex-1 bg-transparent py-2 text-[14px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)]"
+              />
+              <m.button
+                type="button"
+                whileTap={streaming || loading || !input.trim() ? undefined : TAP_BUTTON}
+                onClick={handleSend}
+                disabled={streaming || loading || !input.trim()}
+                aria-label={streaming ? '生成中' : '发送'}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-35"
+              >
+                {streaming ? (
+                  <span className="h-4 w-4 animate-spin rounded-full border-[1.5px] border-current border-t-transparent" />
+                ) : (
+                  <SendArrowIcon className="h-4 w-4" />
+                )}
+              </m.button>
+            </div>
+          </div>
         </div>
       </div>
     </div>

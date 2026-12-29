@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { fetchUserMemories } from '../api'
+import { MemoryIcon } from '../components/Icons'
 import type { UserMemory } from '../types'
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -28,19 +29,26 @@ export function MemorySettingsPage() {
   }, [load])
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">观影偏好</h1>
-      <p className="mt-1 text-sm text-[var(--text-secondary)]">长期偏好记忆，只读展示。</p>
+    <div className="mx-auto w-full max-w-[780px] px-6 py-8 sm:px-12 sm:py-10">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">观影偏好</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">长期偏好记忆，只读展示。</p>
+        </div>
+        <span className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[11px] text-[var(--text-tertiary)]">
+          {loading || error ? 'READ-ONLY' : `READ-ONLY · ${memories.length} TOPICS`}
+        </span>
+      </div>
 
       {loading && (
-        <div className="flex items-center gap-2 py-12 text-[var(--text-secondary)]">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+        <div className="flex items-center gap-2.5 py-14 text-[13px] text-[var(--text-secondary)]">
+          <div className="h-4 w-4 animate-spin rounded-full border-[1.5px] border-[var(--border-strong)] border-t-[var(--text-primary)]" />
           加载中...
         </div>
       )}
 
       {!loading && error && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-red-500/20 bg-red-500/5 px-4 py-3 text-[13px] text-[var(--status-danger)]">
           <span>{error}</span>
           <button type="button" onClick={() => void load()} className="shrink-0 font-medium hover:underline">
             重试
@@ -49,17 +57,20 @@ export function MemorySettingsPage() {
       )}
 
       {!loading && !error && memories.length === 0 && (
-        <div className="mt-4 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] py-16 text-center text-[var(--text-secondary)]">
-          <div className="text-sm">暂无观影偏好</div>
+        <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-16 text-center">
+          <MemoryIcon className="mb-3 h-7 w-7 text-[var(--text-tertiary)]" />
+          <div className="text-[14px] font-medium text-[var(--text-secondary)]">暂无观影偏好</div>
         </div>
       )}
 
       {!loading && !error && memories.length > 0 && (
-        <ul className="mt-4 space-y-3">
+        <ul className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
           {memories.map((item) => (
-            <li key={item.topic} className="rounded-2xl border border-black/5 bg-[var(--bg-secondary)] px-4 py-3 shadow-sm sm:px-5">
-              <div className="font-mono text-xs text-[var(--text-secondary)]">{item.topic}</div>
-              <div className="mt-1 text-sm leading-relaxed">{item.content}</div>
+            <li key={item.topic} className="py-5">
+              <div className="font-mono text-[12px] font-medium text-[var(--text-tertiary)]">{item.topic}</div>
+              <div className="mt-1.5 whitespace-pre-wrap text-[14px] leading-[1.7] text-[var(--text-primary)]">
+                {item.content}
+              </div>
             </li>
           ))}
         </ul>

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { fetchPlaybackStreams } from '../api'
+import { PlayTriangleIcon, StreamIcon } from '../components/Icons'
 import type { PlaybackStreamStatus, PlaybackTranscodeStatus, PlaybackViewerStatus } from '../types'
 import { formatClock } from '../utils/format'
 import { playPath } from '../utils/route'
@@ -50,24 +51,25 @@ function PlayButton({ collection, path, name }: { collection: string; path: stri
       type="button"
       aria-label={`播放 ${name}`}
       onClick={() => navigate(playPath(collection, path))}
-      className="shrink-0 cursor-pointer text-[var(--accent)] hover:text-[var(--accent-hover)]"
+      className="mt-0.5 flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--accent-blue)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--accent-blue-hover)]"
     >
-      <svg viewBox="0 0 12 12" className="h-3.5 w-3.5" aria-hidden>
-        <path fill="currentColor" d="M2.2 1.1v9.8L10.6 6 2.2 1.1z" />
-      </svg>
+      <PlayTriangleIcon className="h-3 w-3" />
     </button>
   )
 }
 
 function TranscodeLegend() {
   return (
-    <div className="mt-3 flex items-center gap-4 text-xs text-[var(--text-secondary)]">
-      <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400" />
+    <div className="flex items-center gap-3 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-3 py-1.5 text-[12px] text-[var(--text-secondary)]">
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-2 w-2 rounded-full bg-[var(--status-cached)]" />
         已缓存
       </span>
-      <span className="flex items-center gap-1.5">
-        <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+      <span className="text-[var(--border-strong)]" aria-hidden>
+        ·
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span className="h-2 w-2 rounded-full bg-[var(--status-running)]" />
         正在转
       </span>
     </div>
@@ -89,17 +91,17 @@ function TranscodeTrack({
   const heads = track.heads ?? []
   return (
     <div>
-      <div className="text-xs">
+      <div className="font-mono text-[12px] text-[var(--text-secondary)]">
         #{track.index} {track.quality}
       </div>
       {marks.length > 0 && (
-        <div className="relative mt-1 h-4">
+        <div className="relative mt-1.5 h-4">
           {marks.map((viewer) => {
             const at = percentOf(viewer.progress ?? 0, duration)
             return (
               <span
                 key={viewer.clientId}
-                className="absolute bottom-0 whitespace-nowrap text-[10px] leading-none text-[var(--text-secondary)]"
+                className="absolute bottom-0 whitespace-nowrap font-mono text-[10px] leading-none text-[var(--text-secondary)]"
                 style={{ left: `${at}%`, transform: labelTransform(at) }}
               >
                 {viewer.username}
@@ -108,11 +110,11 @@ function TranscodeTrack({
           })}
         </div>
       )}
-      <div className="relative mt-1 h-2 overflow-hidden rounded-full bg-[var(--bg-tertiary)]">
+      <div className="relative mt-1.5 h-2 overflow-hidden rounded-full bg-[var(--bg-active)]">
         {heads.map((head, index) => (
           <div
             key={`${index}-${head.start}-${head.end}-${head.isRunning}`}
-            className={`absolute inset-y-0 ${head.isRunning ? 'bg-amber-400' : 'bg-emerald-400'}`}
+            className={`absolute inset-y-0 ${head.isRunning ? 'bg-[var(--status-running)]' : 'bg-[var(--status-cached)]'}`}
             style={{
               left: `${percentOf(head.start, duration)}%`,
               width: `${duration > 0 ? Math.max(percentOf(head.end - head.start, duration), 0.75) : 0}%`,
@@ -141,11 +143,11 @@ function TranscodeGroup({
 }) {
   return (
     <div className={className}>
-      <div className="text-xs text-[var(--text-secondary)]">{label}</div>
+      <div className="text-[11px] font-medium tracking-[0.04em] text-[var(--text-tertiary)]">{label}</div>
       {tracks.length === 0 ? (
-        <div className="mt-2 text-sm text-[var(--text-secondary)]">无</div>
+        <div className="mt-2 text-[13px] text-[var(--text-tertiary)]">无</div>
       ) : (
-        <div className="mt-2 space-y-3">
+        <div className="mt-2.5 space-y-3.5">
           {tracks.map((track) => (
             <TranscodeTrack
               key={`${kind}-${track.index}-${track.quality}`}
@@ -166,36 +168,45 @@ function PlaybackStreamCard({ stream }: { stream: PlaybackStreamStatus }) {
   const videos = stream.videos ?? []
   const audios = stream.audios ?? []
   return (
-    <article className="flex h-96 flex-col overflow-hidden rounded-2xl border border-black/5 bg-[var(--bg-secondary)] px-4 py-4 shadow-sm sm:px-5">
-      <div className="flex items-center gap-2">
+    <article className="rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-6">
+      <div className="flex items-start gap-3">
         <PlayButton collection={stream.collection} path={stream.path} name={stream.name} />
-        <h2 className="min-w-0 flex-1 break-all text-base font-semibold leading-snug">{stream.name}</h2>
-      </div>
-      <div className="mt-2 text-xs leading-5 text-[var(--text-secondary)]">
-        <div>collection：{stream.collection}</div>
-        <div className="break-all">path：{stream.path}</div>
+        <div className="min-w-0 flex-1">
+          <h2 className="break-all text-[15px] font-semibold leading-snug text-[var(--text-primary)]">{stream.name}</h2>
+          <div className="mt-1 break-all font-mono text-[12px] text-[var(--text-tertiary)]">
+            <span>{stream.collection}</span>
+            <span className="mx-1.5 text-[var(--border-strong)]" aria-hidden>
+              /
+            </span>
+            <span>{stream.path}</span>
+          </div>
+        </div>
       </div>
 
-      <div className="mt-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="border-t border-black/10 pt-3">
-          <div className="text-xs text-[var(--text-secondary)]">观众</div>
+      <div className="my-5 border-t border-[var(--border-hairline)]" />
+
+      <div className="grid gap-6 md:grid-cols-[220px_minmax(0,1fr)]">
+        <div className="min-w-0">
+          <div className="text-[11px] font-medium tracking-[0.04em] text-[var(--text-tertiary)]">观众</div>
           {viewers.length === 0 ? (
-            <div className="mt-2 text-sm text-[var(--text-secondary)]">没有正在观看的人</div>
+            <div className="mt-2.5 text-[13px] text-[var(--text-tertiary)]">没有正在观看的人</div>
           ) : (
-            <ul className="mt-2 space-y-3">
+            <ul className="mt-2.5 space-y-3">
               {viewers.map((viewer) => {
                 const quality = viewerQuality(viewer)
                 return (
-                  <li key={viewer.clientId} className="flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                      <div className="truncate text-sm font-medium">{viewer.username}</div>
-                      {quality && <div className="text-xs text-[var(--text-secondary)]">{quality}</div>}
+                  <li key={viewer.clientId} className="space-y-0.5">
+                    <div className="flex items-baseline justify-between gap-2">
+                      <span className="truncate text-[13px] font-medium text-[var(--text-primary)]">
+                        {viewer.username}
+                      </span>
+                      {viewer.progress != null && (
+                        <span className="shrink-0 font-mono text-[11px] tabular-nums text-[var(--text-secondary)]">
+                          {formatClock(viewer.progress)} / {formatClock(stream.duration)}
+                        </span>
+                      )}
                     </div>
-                    {viewer.progress != null && (
-                      <div className="shrink-0 text-xs tabular-nums text-[var(--text-secondary)]">
-                        {formatClock(viewer.progress)} / {formatClock(stream.duration)}
-                      </div>
-                    )}
+                    {quality && <div className="font-mono text-[11px] text-[var(--text-tertiary)]">{quality}</div>}
                   </li>
                 )
               })}
@@ -203,7 +214,7 @@ function PlaybackStreamCard({ stream }: { stream: PlaybackStreamStatus }) {
           )}
         </div>
 
-        <div className="mt-3 border-t border-black/10 pt-3">
+        <div className="min-w-0 md:border-l md:border-[var(--border-hairline)] md:pl-6">
           <TranscodeGroup label="视频转码" tracks={videos} duration={stream.duration} viewers={viewers} kind="video" />
           <TranscodeGroup
             label="音频转码"
@@ -211,9 +222,8 @@ function PlaybackStreamCard({ stream }: { stream: PlaybackStreamStatus }) {
             duration={stream.duration}
             viewers={viewers}
             kind="audio"
-            className="mt-4"
+            className="mt-5"
           />
-          <TranscodeLegend />
         </div>
       </div>
     </article>
@@ -262,19 +272,24 @@ export function PlaybackStatusPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-      <h1 className="text-2xl font-bold">播放状态</h1>
-      <p className="mt-1 text-sm text-[var(--text-secondary)]">当前正在播放的文件和转码进度。</p>
+    <div className="mx-auto w-full max-w-[920px] px-6 py-8 sm:px-12 sm:py-10">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">播放状态</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">当前正在播放的文件与转码缓存进度。</p>
+        </div>
+        <TranscodeLegend />
+      </div>
 
       {loading && (
-        <div className="flex items-center gap-2 py-12 text-[var(--text-secondary)]">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+        <div className="flex items-center gap-2.5 py-14 text-[13px] text-[var(--text-secondary)]">
+          <div className="h-4 w-4 animate-spin rounded-full border-[1.5px] border-[var(--border-strong)] border-t-[var(--text-primary)]" />
           加载中...
         </div>
       )}
 
       {!loading && error && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-red-500/20 bg-red-500/5 px-4 py-3 text-[13px] text-[var(--status-danger)]">
           <span>{error}</span>
           <button type="button" onClick={retry} className="shrink-0 font-medium hover:underline">
             重试
@@ -283,13 +298,14 @@ export function PlaybackStatusPage() {
       )}
 
       {!loading && !error && streams.length === 0 && (
-        <div className="mt-4 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] py-16 text-center text-[var(--text-secondary)]">
-          <div className="text-sm">当前没有正在播放的文件</div>
+        <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-16 text-center">
+          <StreamIcon className="mb-3 h-7 w-7 text-[var(--text-tertiary)]" />
+          <div className="text-[14px] font-medium text-[var(--text-secondary)]">当前没有正在播放的文件</div>
         </div>
       )}
 
       {!loading && !error && streams.length > 0 && (
-        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        <div className="space-y-4">
           {streams.map((stream) => (
             <PlaybackStreamCard key={`${stream.collection}/${stream.path}`} stream={stream} />
           ))}

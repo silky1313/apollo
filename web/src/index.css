@@ -3,14 +3,62 @@
 @tailwind utilities;
 
 :root {
-  --bg-primary: #f0f6ff;
-  --bg-secondary: #ffffff;
-  --bg-tertiary: #e8f0fe;
-  --bg-hover: #dce8f8;
-  --text-primary: #1a2b4a;
-  --text-secondary: #5a6d8a;
-  --accent: #3b82f6;
-  --accent-hover: #2563eb;
+  --bg-primary: #ffffff;
+  --bg-secondary: #f7f7f7;
+  --bg-subtle: #fafafc;
+  --bg-surface: #ffffff;
+  --bg-tertiary: #f2f2f5;
+  --bg-hover: #f2f2f5;
+  --bg-active: #ebedf0;
+
+  --border-hairline: #ebebed;
+  --border-strong: #dbdbe0;
+
+  --text-primary: #121214;
+  --text-secondary: #666970;
+  --text-tertiary: #9496a1;
+
+  --accent: #171a1c;
+  --accent-hover: #2c3035;
+  --accent-fg: #ffffff;
+  --accent-blue: #2e70ed;
+  --accent-blue-hover: #1f5bd4;
+
+  --status-cached: #0fba82;
+  --status-running: #d97805;
+  --status-danger: #db2626;
+  --status-danger-hover: #b91c1c;
+
+  --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Noto Sans SC', 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono', 'SF Mono', 'Noto Sans Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+[data-theme='dark'] {
+  --bg-primary: #0d0d0f;
+  --bg-secondary: #121217;
+  --bg-subtle: #17171c;
+  --bg-surface: #1a1a1f;
+  --bg-tertiary: #212126;
+  --bg-hover: #212126;
+  --bg-active: #292930;
+
+  --border-hairline: #26262b;
+  --border-strong: #36363d;
+
+  --text-primary: #f2f2f5;
+  --text-secondary: #999ca6;
+  --text-tertiary: #666973;
+
+  --accent: #f2f2f5;
+  --accent-hover: #ffffff;
+  --accent-fg: #121214;
+  --accent-blue: #5c8ffa;
+  --accent-blue-hover: #7aa5ff;
+
+  --status-cached: #33d499;
+  --status-running: #f59e0a;
+  --status-danger: #f77070;
+  --status-danger-hover: #f98c8c;
 }
 
 * {
@@ -22,7 +70,9 @@
 body {
   background-color: var(--bg-primary);
   color: var(--text-primary);
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
   overflow: hidden;
 }
 
@@ -31,19 +81,24 @@ body {
   width: 100vw;
 }
 
+.font-mono {
+  font-family: var(--font-mono);
+}
+
 /* scrollbar */
 ::-webkit-scrollbar {
   width: 6px;
+  height: 6px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: #b0c4de;
+  background: var(--border-strong);
   border-radius: 3px;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: #8ea8c8;
+  background: var(--text-tertiary);
 }
 
 .player-stage {

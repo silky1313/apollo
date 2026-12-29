@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { AnimatePresence, m } from 'motion/react'
 import { selectTextTrack } from '@videojs/core/dom'
 import { VideoPlayer as VjsPlayer, VideoSkin, usePlayer } from '@videojs/react/video'
 import { HlsJsVideo } from '@videojs/react/media/hlsjs-video'
 import { fetchPlaybackInfo, fetchVideoViewHistory, reportProgress } from '../api'
+import { ArrowLeftIcon, CheckIcon, CloseIcon, SubtitleFileIcon } from '../components/Icons'
+import { FAST_TRANSITION, MODAL_TRANSITION, TAP_BUTTON } from '../components/Motion'
 import { PgsSubtitle } from '../components/PgsSubtitle'
 import { formatClock } from '../utils/format'
 import {
@@ -428,10 +431,11 @@ function PlayerScreen({
   }
 
   const bitmap = shown !== null && isBitmapSubtitle(shown)
+  const offsetText = `${offset > 0 ? '+' : ''}${offset.toFixed(1)}s`
 
   return (
     <div
-      className={`absolute inset-0 bg-black ${paused && chromeIdle && !picker ? 'player-chrome-idle' : ''}`}
+      className={`absolute inset-0 bg-[#050507] ${paused && chromeIdle && !picker ? 'player-chrome-idle' : ''}`}
       onMouseMove={bumpControls}
     >
       <VideoSkin className="player-stage" style={{ width: '100%', height: '100%' }}>
@@ -464,88 +468,137 @@ function PlayerScreen({
           <PgsSubtitle key={shown.link} video={videoEl} url={shown.link} offsetSec={offset} />
         )}
         <div
-          className={`absolute bottom-20 right-4 z-30 flex items-center gap-2 transition-opacity duration-300 ${
+          className={`absolute bottom-20 right-5 z-30 flex items-center gap-2 transition-opacity duration-300 ${
             showControls ? 'opacity-100' : 'pointer-events-none opacity-0'
           }`}
         >
-          <button
-            onClick={() => onOffset(offset - 0.5)}
-            className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
-          >
-            字幕 -0.5s
-          </button>
-          <span className="rounded bg-black/60 px-2 py-1 text-xs text-white/60 backdrop-blur-sm">
-            {offset > 0 ? '+' : ''}
-            {offset.toFixed(1)}s
-          </span>
-          <button
-            onClick={() => onOffset(offset + 0.5)}
-            className="rounded bg-black/60 px-2 py-1 text-xs text-white/80 backdrop-blur-sm hover:bg-black/80"
-          >
-            字幕 +0.5s
-          </button>
-          <button
-            onClick={() => onPicker('subtitle')}
+          <div className="flex items-center overflow-hidden rounded-lg border border-white/15 bg-[#17171c]/75 backdrop-blur-md">
+            <button
+              type="button"
+              onClick={() => onOffset(offset - 0.5)}
+              aria-label="字幕提前 0.5 秒"
+              className="px-2.5 py-1.5 font-mono text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              -0.5s
+            </button>
+            <span className="border-x border-white/10 px-2.5 py-1.5 font-mono text-[12px] tabular-nums text-white/90">
+              {offsetText}
+            </span>
+            <button
+              type="button"
+              onClick={() => onOffset(offset + 0.5)}
+              aria-label="字幕延后 0.5 秒"
+              className="px-2.5 py-1.5 font-mono text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              +0.5s
+            </button>
+          </div>
+          <m.button
+            type="button"
+            whileTap={TAP_BUTTON}
+            onClick={() => onPicker(picker === 'subtitle' ? null : 'subtitle')}
             title="按 V 开关字幕"
-            className="rounded bg-[var(--accent)] px-2 py-1 text-xs text-white hover:bg-[var(--accent-hover)]"
+            className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium backdrop-blur-md transition-colors ${
+              picker === 'subtitle'
+                ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
+                : 'border-white/15 bg-[#17171c]/75 text-white/90 hover:bg-white/[0.15] hover:text-white'
+            }`}
           >
-            字幕
-          </button>
+            <SubtitleFileIcon className="h-3.5 w-3.5" />
+            <span>字幕</span>
+          </m.button>
         </div>
-        {picker === 'subtitle' && (
-          <TrackPicker title="选择字幕" onClose={() => onPicker(null)}>
-            {!subtitlesReady ? (
-              <p className="py-4 text-center text-sm text-[var(--text-secondary)]">正在加载字幕</p>
-            ) : subtitles.length === 0 ? (
-              <p className="py-4 text-center text-sm text-[var(--text-secondary)]">未找到字幕</p>
-            ) : (
-              <>
-                <PickerButton active={shown === null} onClick={() => onShown(null)}>
-                  关闭
-                </PickerButton>
-                {subtitles.map((subtitle) => (
-                  <PickerButton
-                    key={subtitle.link}
-                    active={shown === subtitle}
-                    onClick={() => onShown(subtitle)}
-                  >
-                    {subtitleLabel(subtitle)}
+        <AnimatePresence>
+          {picker === 'subtitle' && (
+            <TrackPicker
+              key="subtitle-picker"
+              title="字幕与时间偏移"
+              offsetText={offsetText}
+              onOffsetDec={() => onOffset(offset - 0.5)}
+              onOffsetInc={() => onOffset(offset + 0.5)}
+              onOffsetReset={offset !== 0 ? () => onOffset(0) : undefined}
+              onClose={() => onPicker(null)}
+            >
+              {!subtitlesReady ? (
+                <p className="py-5 text-center text-[13px] text-white/50">正在加载字幕</p>
+              ) : subtitles.length === 0 ? (
+                <p className="py-5 text-center text-[13px] text-white/50">未找到字幕</p>
+              ) : (
+                <>
+                  <PickerButton active={shown === null} onClick={() => onShown(null)}>
+                    关闭
                   </PickerButton>
-                ))}
-              </>
-            )}
-          </TrackPicker>
-        )}
+                  {subtitles.map((subtitle) => (
+                    <PickerButton
+                      key={subtitle.link}
+                      active={shown === subtitle}
+                      onClick={() => onShown(subtitle)}
+                    >
+                      {subtitleLabel(subtitle)}
+                    </PickerButton>
+                  ))}
+                </>
+              )}
+            </TrackPicker>
+          )}
+        </AnimatePresence>
       </VideoSkin>
 
       <div
-        className={`absolute left-0 right-0 top-0 z-10 flex items-center gap-4 bg-gradient-to-b from-black/80 to-transparent px-4 py-3 transition-opacity duration-300 ${
-          showControls ? 'opacity-100' : 'opacity-0'
+        className={`absolute left-0 right-0 top-0 z-10 flex items-center gap-3.5 bg-gradient-to-b from-black/80 via-black/35 to-transparent px-5 py-4 transition-opacity duration-300 ${
+          showControls ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
-        <button
+        <m.button
+          type="button"
+          whileTap={TAP_BUTTON}
           onClick={onBack}
-          className="flex items-center gap-2 rounded-lg px-3 py-1.5 text-sm text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[13px] font-medium text-white/90 backdrop-blur-md transition-colors hover:bg-white/[0.15] hover:text-white"
         >
-          ← 返回
-        </button>
-        <span className="truncate text-sm text-white/60">{path.split('/').pop()}</span>
+          <ArrowLeftIcon className="h-4 w-4" />
+          <span>返回</span>
+        </m.button>
+        <span className="truncate text-[13px] font-medium text-white/80">{path.split('/').pop()}</span>
       </div>
 
-      {subtitleNotice && (
-        <div className="pointer-events-none absolute left-1/2 top-16 z-10 -translate-x-1/2 rounded-lg bg-black/70 px-3 py-2 text-xs text-white/90 backdrop-blur-sm">
-          {subtitleNotice}
-        </div>
-      )}
+      <AnimatePresence>
+        {subtitleNotice && (
+          <m.div
+            key={subtitleNotice}
+            initial={{ opacity: 0, y: -6 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: -4 }}
+            transition={FAST_TRANSITION}
+            className="pointer-events-none absolute left-1/2 top-16 z-20 -translate-x-1/2 rounded-lg border border-white/15 bg-[#17171c]/80 px-3.5 py-2 text-[12px] font-medium text-white/90 shadow-lg backdrop-blur-md"
+          >
+            {subtitleNotice}
+          </m.div>
+        )}
+      </AnimatePresence>
 
-      {resumedAt !== null && (
-        <div className="absolute bottom-20 left-4 z-10 flex items-center gap-3 rounded-lg bg-black/70 px-3 py-2 text-xs text-white/90 backdrop-blur-sm">
-          <span>已从 {formatClock(resumedAt)} 继续播放</span>
-          <button onClick={restartFromBeginning} className="text-[var(--accent)] hover:underline">
-            从头播放
-          </button>
-        </div>
-      )}
+      <AnimatePresence>
+        {resumedAt !== null && (
+          <m.div
+            key="resume-notice"
+            initial={{ opacity: 0, y: 8 }}
+            animate={{ opacity: 1, y: 0 }}
+            exit={{ opacity: 0, y: 6 }}
+            transition={FAST_TRANSITION}
+            className="absolute bottom-20 left-5 z-20 flex items-center gap-3 rounded-lg border border-white/15 bg-[#17171c]/80 px-3.5 py-2 text-[12px] text-white/90 shadow-lg backdrop-blur-md"
+          >
+            <span>
+              已从 <span className="font-mono tabular-nums text-white">{formatClock(resumedAt)}</span> 继续播放
+            </span>
+            <button
+              type="button"
+              onClick={restartFromBeginning}
+              className="font-medium text-[#5c8ffa] transition-colors hover:text-[#7aa5ff] hover:underline"
+            >
+              从头播放
+            </button>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
@@ -558,25 +611,86 @@ function textTrackId(subtitles: readonly PlayableSubtitle[], subtitle: PlayableS
 
 function TrackPicker({
   title,
+  offsetText,
+  onOffsetDec,
+  onOffsetInc,
+  onOffsetReset,
   onClose,
   children,
 }: {
   title: string
+  offsetText: string
+  onOffsetDec: () => void
+  onOffsetInc: () => void
+  onOffsetReset?: () => void
   onClose: () => void
   children: ReactNode
 }) {
   return (
-    <div className="absolute inset-0 z-40 flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="w-96 rounded-xl border border-black/10 bg-[var(--bg-secondary)] p-4 shadow-2xl">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="font-medium">{title}</h3>
-          <button onClick={onClose} className="text-[var(--text-secondary)] hover:text-[var(--text-primary)]">
-            ✕
+    <m.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      exit={{ opacity: 0 }}
+      transition={{ duration: 0.14 }}
+      className="absolute inset-0 z-40 flex items-end justify-end p-5 pb-32"
+      onClick={onClose}
+    >
+      <m.div
+        initial={{ opacity: 0, y: 10, scale: 0.96 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        exit={{ opacity: 0, y: 8, scale: 0.97 }}
+        transition={MODAL_TRANSITION}
+        className="w-[340px] max-w-[calc(100vw-2.5rem)] rounded-xl border border-white/15 bg-[#17171c]/90 p-4 text-white shadow-2xl backdrop-blur-xl"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="flex items-center justify-between gap-2">
+          <h3 className="text-[14px] font-medium tracking-[-0.01em] text-white">{title}</h3>
+          <div className="flex items-center gap-2">
+            <span className="rounded border border-white/15 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-white/60">
+              V 开关
+            </span>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="关闭字幕设置"
+              className="flex h-6 w-6 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        </div>
+
+        <div className="mt-3 flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.05] p-1">
+          <button
+            type="button"
+            onClick={onOffsetDec}
+            className="flex-1 rounded-md py-1.5 font-mono text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            -0.5s
+          </button>
+          <button
+            type="button"
+            onClick={onOffsetReset}
+            disabled={!onOffsetReset}
+            title={onOffsetReset ? '点击归零' : undefined}
+            className="min-w-[84px] rounded-md px-2 py-1.5 text-center font-mono text-[12px] tabular-nums text-white transition-colors enabled:hover:bg-white/10 disabled:cursor-default"
+          >
+            {offsetText}
+          </button>
+          <button
+            type="button"
+            onClick={onOffsetInc}
+            className="flex-1 rounded-md py-1.5 font-mono text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
+          >
+            +0.5s
           </button>
         </div>
-        <div className="max-h-64 space-y-1 overflow-y-auto">{children}</div>
-      </div>
-    </div>
+
+        <div className="my-3 h-px bg-white/10" />
+
+        <div className="max-h-60 space-y-1 overflow-y-auto">{children}</div>
+      </m.div>
+    </m.div>
   )
 }
 
@@ -591,12 +705,16 @@ function PickerButton({
 }) {
   return (
     <button
+      type="button"
       onClick={onClick}
-      className={`w-full rounded-lg px-3 py-2 text-left text-sm transition-colors hover:bg-[var(--bg-hover)] ${
-        active ? 'bg-[var(--accent)] font-medium text-white hover:bg-[var(--accent-hover)]' : ''
+      className={`flex w-full items-center justify-between gap-2 rounded-lg px-3 py-2 text-left text-[13px] transition-colors ${
+        active
+          ? 'bg-[#5c8ffa]/20 font-medium text-white'
+          : 'text-white/75 hover:bg-white/[0.08] hover:text-white'
       }`}
     >
-      {children}
+      <span className="truncate">{children}</span>
+      {active && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-[#5c8ffa]" />}
     </button>
   )
 }

@@ -1,10 +1,13 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { AnimatePresence, m } from 'motion/react'
 import {
   createVideoCollection,
   deleteVideoCollection,
   fetchVideoCollectionDetails,
   updateVideoCollection,
 } from '../api'
+import { FolderIcon, PlusIcon } from '../components/Icons'
+import { EASE_OUT, MODAL_TRANSITION, TAP_BUTTON } from '../components/Motion'
 import type { VideoCollectionDetails } from '../types'
 
 function errorMessage(error: unknown, fallback: string): string {
@@ -112,82 +115,105 @@ export function CollectionSettingsPage() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-5xl p-4 sm:p-6">
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
+    <div className="mx-auto w-full max-w-[840px] px-6 py-8 sm:px-12 sm:py-10">
+      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">媒体目录</h1>
-          <p className="mt-1 text-sm text-[var(--text-secondary)]">管理媒体目录集合，保存后立即生效。</p>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">媒体目录</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">管理媒体目录集合，保存后立即生效。</p>
         </div>
-        <button
+        <m.button
           type="button"
+          whileTap={editorOpen || busy ? undefined : TAP_BUTTON}
           onClick={startCreate}
           disabled={editorOpen || busy}
-          className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-[13px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
         >
+          <PlusIcon className="h-3.5 w-3.5 shrink-0" />
           新增 Video Collection
-        </button>
+        </m.button>
       </div>
 
-      {editorOpen && (
-        <form onSubmit={handleSubmit} className="mb-4 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] p-4 shadow-sm sm:p-5">
-          <h2 className="mb-4 text-base font-medium">{creating ? '新增 Video Collection' : '编辑 Video Collection'}</h2>
-          <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
-            <label className="block">
-              <span className="mb-1 block text-xs text-[var(--text-secondary)]">名称</span>
-              <input
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-                autoFocus
-                required
-                maxLength={128}
-                disabled={saving}
-                placeholder="例如 电影"
-                className="w-full rounded-lg border border-black/10 bg-[var(--bg-tertiary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)] disabled:opacity-50"
-              />
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs text-[var(--text-secondary)]">绝对路径</span>
-              <input
-                value={path}
-                onChange={(e) => setPath(e.target.value)}
-                required
-                disabled={saving}
-                placeholder="例如 /media/movies"
-                className="w-full rounded-lg border border-black/10 bg-[var(--bg-tertiary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)] disabled:opacity-50"
-              />
-            </label>
-          </div>
-          <p className="mt-2 text-xs text-[var(--text-secondary)]">路径须为服务端可访问的现有目录。</p>
-          {formError && <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-500">{formError}</div>}
-          <div className="mt-4 flex flex-wrap justify-end gap-2">
-            <button
-              type="button"
-              onClick={closeEditor}
-              disabled={saving}
-              className="rounded-lg border border-black/10 px-4 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+      <AnimatePresence initial={false}>
+        {editorOpen && (
+          <m.div
+            key="collection-editor"
+            initial={{ opacity: 0, height: 0 }}
+            animate={{ opacity: 1, height: 'auto' }}
+            exit={{ opacity: 0, height: 0 }}
+            transition={{ duration: 0.2, ease: EASE_OUT }}
+            className="overflow-hidden"
+          >
+            <form
+              onSubmit={handleSubmit}
+              className="mb-6 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-5"
             >
-              取消
-            </button>
-            <button
-              type="submit"
-              disabled={saving || !name.trim() || !path.trim()}
-              className="rounded-lg bg-[var(--accent)] px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
-            >
-              {saving ? '保存中…' : creating ? '新增' : '保存'}
-            </button>
-          </div>
-        </form>
-      )}
+              <h2 className="mb-4 text-[14px] font-semibold text-[var(--text-primary)]">
+                {creating ? '新增 Video Collection' : '编辑 Video Collection'}
+              </h2>
+              <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">名称</span>
+                  <input
+                    value={name}
+                    onChange={(e) => setName(e.target.value)}
+                    autoFocus
+                    required
+                    maxLength={128}
+                    disabled={saving}
+                    placeholder="例如 电影"
+                    className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary)] px-3 text-[13px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)] disabled:opacity-50"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">绝对路径</span>
+                  <input
+                    value={path}
+                    onChange={(e) => setPath(e.target.value)}
+                    required
+                    disabled={saving}
+                    placeholder="例如 /media/movies"
+                    className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary)] px-3 font-mono text-[13px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)] disabled:opacity-50"
+                  />
+                </label>
+              </div>
+              <p className="mt-2.5 text-[12px] text-[var(--text-tertiary)]">路径须为服务端可访问的现有目录。</p>
+              {formError && (
+                <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-[12px] text-[var(--status-danger)]">
+                  {formError}
+                </div>
+              )}
+              <div className="mt-4 flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={closeEditor}
+                  disabled={saving}
+                  className="h-8 rounded-lg border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  取消
+                </button>
+                <m.button
+                  type="submit"
+                  whileTap={saving || !name.trim() || !path.trim() ? undefined : TAP_BUTTON}
+                  disabled={saving || !name.trim() || !path.trim()}
+                  className="h-8 rounded-lg bg-[var(--accent)] px-3.5 text-[13px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+                >
+                  {saving ? '保存中…' : creating ? '新增' : '保存'}
+                </m.button>
+              </div>
+            </form>
+          </m.div>
+        )}
+      </AnimatePresence>
 
       {loading && (
-        <div className="flex items-center gap-2 py-12 text-[var(--text-secondary)]">
-          <div className="h-4 w-4 animate-spin rounded-full border-2 border-[var(--accent)] border-t-transparent" />
+        <div className="flex items-center gap-2.5 py-14 text-[13px] text-[var(--text-secondary)]">
+          <div className="h-4 w-4 animate-spin rounded-full border-[1.5px] border-[var(--border-strong)] border-t-[var(--text-primary)]" />
           加载中...
         </div>
       )}
 
       {!loading && error && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-red-500/20 bg-red-500/5 px-4 py-3 text-[13px] text-[var(--status-danger)]">
           <span>{error}</span>
           <button type="button" onClick={() => void load()} className="shrink-0 font-medium hover:underline">
             重试
@@ -196,92 +222,123 @@ export function CollectionSettingsPage() {
       )}
 
       {!loading && !error && videoCollections.length === 0 && !editorOpen && (
-        <div className="rounded-2xl border border-black/5 bg-[var(--bg-secondary)] py-16 text-center text-[var(--text-secondary)]">
-          <div className="mb-2 text-3xl">📁</div>
-          <div className="text-sm">暂无 Video Collection</div>
-          <div className="mt-1 text-xs">点击「新增 Video Collection」添加媒体目录。</div>
+        <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-16 text-center">
+          <FolderIcon className="mb-3 h-7 w-7 text-[var(--text-tertiary)]" />
+          <div className="text-[14px] font-medium text-[var(--text-secondary)]">暂无 Video Collection</div>
+          <div className="mt-1 text-[12px] text-[var(--text-tertiary)]">点击「新增 Video Collection」添加媒体目录。</div>
         </div>
       )}
 
       {!loading && !error && videoCollections.length > 0 && (
-        <ul className="space-y-3">
-          {videoCollections.map((item) => (
-            <li
-              key={item.id}
-              className={`flex flex-col gap-3 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] px-4 py-3 shadow-sm sm:flex-row sm:items-center sm:px-5 ${
-                editingId === item.id ? 'ring-1 ring-[var(--accent)]' : ''
-              }`}
-            >
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-medium" title={item.name}>
-                  {item.name}
+        <ul className="divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)]">
+          {videoCollections.map((item) => {
+            const isEditing = editingId === item.id
+            return (
+              <li
+                key={item.id}
+                className={`relative flex flex-col gap-3 py-4 transition-colors sm:flex-row sm:items-center sm:justify-between ${
+                  isEditing ? 'bg-[var(--bg-subtle)] px-3.5' : 'px-1 hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                {isEditing && (
+                  <span
+                    className="absolute bottom-2.5 left-0 top-2.5 w-[2px] rounded-full bg-[var(--accent-blue)]"
+                    aria-hidden
+                  />
+                )}
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-[14px] font-medium text-[var(--text-primary)]" title={item.name}>
+                    {item.name}
+                  </div>
+                  <div className="mt-0.5 break-all font-mono text-[12px] text-[var(--text-tertiary)]">{item.path}</div>
                 </div>
-                <div className="mt-0.5 break-all text-sm text-[var(--text-secondary)]">{item.path}</div>
-              </div>
-              <div className="flex shrink-0 gap-2">
-                <button
-                  type="button"
-                  onClick={() => startEdit(item)}
-                  disabled={editorOpen || busy}
-                  className="rounded-lg border border-black/10 px-3 py-1.5 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
-                >
-                  编辑
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setDeleteError('')
-                    setPendingDelete(item)
-                  }}
-                  disabled={editorOpen || busy}
-                  className="rounded-lg px-3 py-1.5 text-sm text-red-500 transition-colors hover:bg-red-500/10 disabled:opacity-50"
-                >
-                  删除
-                </button>
-              </div>
-            </li>
-          ))}
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => startEdit(item)}
+                    disabled={editorOpen || busy}
+                    className="h-8 rounded-md border border-[var(--border-hairline)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                  >
+                    编辑
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setDeleteError('')
+                      setPendingDelete(item)
+                    }}
+                    disabled={editorOpen || busy}
+                    className="h-8 rounded-md px-2.5 text-[12px] font-medium text-[var(--status-danger)] transition-colors hover:bg-red-500/10 disabled:opacity-50"
+                  >
+                    删除
+                  </button>
+                </div>
+              </li>
+            )
+          })}
         </ul>
       )}
 
-      {pendingDelete && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" onClick={() => !deleting && setPendingDelete(null)}>
-          <div
-            role="alertdialog"
-            aria-modal="true"
-            aria-labelledby="delete-video-collection-title"
-            className="w-full max-w-sm rounded-2xl bg-[var(--bg-secondary)] p-5 shadow-xl"
-            onClick={(e) => e.stopPropagation()}
+      <AnimatePresence>
+        {pendingDelete && (
+          <m.div
+            key="delete-dialog-backdrop"
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.14 }}
+            className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-[1px]"
+            onClick={() => !deleting && setPendingDelete(null)}
           >
-            <h2 id="delete-video-collection-title" className="text-base font-medium">
-              删除 Video Collection
-            </h2>
-            <p className="mt-2 text-sm leading-relaxed text-[var(--text-secondary)]">
-              确定删除「{pendingDelete.name}」吗？关联的观看历史将同步删除，此操作不可撤销。
-            </p>
-            <p className="mt-2 break-all text-xs text-[var(--text-secondary)]">{pendingDelete.path}</p>
-            {deleteError && <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-500">{deleteError}</div>}
-            <div className="mt-4 flex flex-wrap justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setPendingDelete(null)}
-                disabled={deleting}
-                className="rounded-lg border border-black/10 px-4 py-2 text-sm text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
-              >
-                取消
-              </button>
-              <button
-                type="button"
-                onClick={() => void handleDelete()}
-                disabled={deleting}
-                className="rounded-lg bg-red-500 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-red-600 disabled:opacity-50"
-              >
-                {deleting ? '删除中…' : '确认删除'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+            <m.div
+              key="delete-dialog-panel"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="delete-video-collection-title"
+              initial={{ opacity: 0, scale: 0.96, y: 6 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97, y: 4 }}
+              transition={MODAL_TRANSITION}
+              className="w-full max-w-sm rounded-xl border border-[var(--border-strong)] bg-[var(--bg-primary)] p-6 shadow-xl"
+              onClick={(e) => e.stopPropagation()}
+            >
+              <h2 id="delete-video-collection-title" className="text-[15px] font-semibold text-[var(--text-primary)]">
+                删除 Video Collection
+              </h2>
+              <p className="mt-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
+                确定删除「{pendingDelete.name}」吗？关联的观看历史将同步删除，此操作不可撤销。
+              </p>
+              <p className="mt-3 break-all rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-[12px] text-[var(--text-tertiary)]">
+                {pendingDelete.path}
+              </p>
+              {deleteError && (
+                <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-[12px] text-[var(--status-danger)]">
+                  {deleteError}
+                </div>
+              )}
+              <div className="mt-5 flex flex-wrap justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setPendingDelete(null)}
+                  disabled={deleting}
+                  className="h-8 rounded-lg border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
+                >
+                  取消
+                </button>
+                <m.button
+                  type="button"
+                  whileTap={deleting ? undefined : TAP_BUTTON}
+                  onClick={() => void handleDelete()}
+                  disabled={deleting}
+                  className="h-8 rounded-lg bg-[var(--status-danger)] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[var(--status-danger-hover)] disabled:opacity-50"
+                >
+                  {deleting ? '删除中…' : '确认删除'}
+                </m.button>
+              </div>
+            </m.div>
+          </m.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

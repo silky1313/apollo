@@ -1,6 +1,9 @@
 import { useState, type FormEvent } from 'react'
+import { AnimatePresence, m } from 'motion/react'
 import { login, register } from '../api'
 import { useAuthStore } from '../store'
+import { ApolloLogoIcon } from '../components/Icons'
+import { EASE_OUT, FAST_TRANSITION, TAP_BUTTON } from '../components/Motion'
 
 type Mode = 'login' | 'register'
 
@@ -35,61 +38,107 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-primary)]">
-      <form onSubmit={handleSubmit} className="w-80 rounded-2xl border border-black/5 bg-[var(--bg-secondary)] p-6 shadow-sm">
-        <div className="mb-6 flex items-center gap-2">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-[#3b82f6] to-[#60a5fa] text-sm font-bold text-white">
-            A
+    <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-subtle)] px-4">
+      <m.form
+        initial={{ opacity: 0, y: 10, scale: 0.985 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        transition={{ duration: 0.22, ease: EASE_OUT }}
+        onSubmit={handleSubmit}
+        className="w-full max-w-[368px] rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-primary)] p-8 shadow-[0_6px_24px_rgba(0,0,0,0.04)]"
+      >
+        <div className="mb-6">
+          <div className="flex items-center gap-2.5">
+            <ApolloLogoIcon className="h-[20px] w-[20px] text-[var(--text-primary)]" />
+            <span className="text-[18px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">Apollo</span>
           </div>
-          <span className="text-lg font-semibold tracking-wide">Apollo</span>
+          <m.h1
+            key={mode}
+            initial={{ opacity: 0, y: 3 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={FAST_TRANSITION}
+            className="mt-2 text-[13px] font-normal text-[var(--text-secondary)]"
+          >
+            {isLogin ? '登录个人电影库' : '注册 Apollo 账号'}
+          </m.h1>
         </div>
 
-        <h1 className="mb-4 text-base font-medium">{isLogin ? '登录' : '注册'}</h1>
+        <div className="space-y-4">
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">用户名</span>
+            <input
+              value={username}
+              onChange={(e) => setUsername(e.target.value)}
+              autoComplete="username"
+              autoFocus
+              required
+              placeholder="输入用户名"
+              className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 text-[14px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)]"
+            />
+          </label>
 
-        <label className="mb-3 block">
-          <span className="mb-1 block text-xs text-[var(--text-secondary)]">用户名</span>
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            autoComplete="username"
-            autoFocus
-            required
-            className="w-full rounded-lg border border-black/10 bg-[var(--bg-tertiary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
-          />
-        </label>
+          <label className="block">
+            <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">密码</span>
+            <input
+              type="password"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete={isLogin ? 'current-password' : 'new-password'}
+              required
+              placeholder="输入密码"
+              className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 text-[14px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)]"
+            />
+          </label>
+        </div>
 
-        <label className="mb-4 block">
-          <span className="mb-1 block text-xs text-[var(--text-secondary)]">密码</span>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete={isLogin ? 'current-password' : 'new-password'}
-            required
-            className="w-full rounded-lg border border-black/10 bg-[var(--bg-tertiary)] px-3 py-2 text-sm outline-none focus:border-[var(--accent)]"
-          />
-        </label>
+        <AnimatePresence initial={false}>
+          {!isLogin && (
+            <m.p
+              key="register-hint"
+              initial={{ opacity: 0, height: 0, marginTop: 0 }}
+              animate={{ opacity: 1, height: 'auto', marginTop: 12 }}
+              exit={{ opacity: 0, height: 0, marginTop: 0 }}
+              transition={FAST_TRANSITION}
+              className="overflow-hidden text-[12px] leading-relaxed text-[var(--text-tertiary)]"
+            >
+              用户名 2 到 32 位字母、数字或下划线；密码至少 8 位。
+            </m.p>
+          )}
+        </AnimatePresence>
 
-        {!isLogin && <p className="mb-3 text-xs text-[var(--text-secondary)]">用户名 2 到 32 位字母、数字或下划线；密码至少 8 位。</p>}
+        <AnimatePresence initial={false}>
+          {error && (
+            <m.div
+              key="login-error"
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: -4 }}
+              transition={FAST_TRANSITION}
+              className="mt-4 rounded-lg border border-[var(--status-danger)]/20 bg-[var(--status-danger)]/5 px-3 py-2 text-[12px] text-[var(--status-danger)]"
+            >
+              {error}
+            </m.div>
+          )}
+        </AnimatePresence>
 
-        {error && <div className="mb-3 rounded-lg border border-red-500/20 bg-red-500/10 px-3 py-2 text-xs text-red-500">{error}</div>}
+        <div className="mt-6 space-y-3">
+          <m.button
+            type="submit"
+            whileTap={submitting ? undefined : TAP_BUTTON}
+            disabled={submitting}
+            className="h-10 w-full rounded-lg bg-[var(--accent)] text-[14px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
+          >
+            {submitting ? '请稍候…' : isLogin ? '登录' : '注册并登录'}
+          </m.button>
 
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-[var(--accent)] py-2 text-sm font-medium text-white transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
-        >
-          {submitting ? '...' : isLogin ? '登录' : '注册并登录'}
-        </button>
-
-        <button
-          type="button"
-          onClick={switchMode}
-          className="mt-3 w-full text-center text-xs text-[var(--text-secondary)] hover:text-[var(--accent)]"
-        >
-          {isLogin ? '没有账号？注册' : '已有账号？登录'}
-        </button>
-      </form>
+          <button
+            type="button"
+            onClick={switchMode}
+            className="w-full text-center text-[12px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
+          >
+            {isLogin ? '没有账号？注册' : '已有账号？登录'}
+          </button>
+        </div>
+      </m.form>
     </div>
   )
 }

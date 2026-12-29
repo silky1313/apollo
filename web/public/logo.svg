@@ -1,3 +1,9 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
-  <path d="M22 108 57 24c3-8 11-8 14 0l35 84M43 82h42" fill="none" stroke="#2563eb" stroke-width="17" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none">
+  <style>
+    path { fill: #171a1c; }
+    @media (prefers-color-scheme: dark) {
+      path { fill: #f2f2f5; }
+    }
+  </style>
+  <path d="M12 4.2 19.6 18.2H14.5L12 13.3 9.5 18.2H4.4L12 4.2Z" />
 </svg>
