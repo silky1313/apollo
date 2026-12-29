@@ -1,0 +1,19 @@
+{
+  "title": "电影",
+  "loadFailed": "加载失败，请检查后端服务是否启动",
+  "emptyCollections": "暂无集合",
+  "emptyFiles": "当前目录下没有电影",
+  "colName": "名称",
+  "colSize": "大小",
+  "colModified": "修改时间",
+  "search": "搜索片库...",
+  "searchAria": "搜索片库",
+  "searchClear": "清空搜索",
+  "searchClose": "关闭搜索",
+  "searchHint": "输入影片名或目录关键词开始搜索",
+  "searching": "搜索中...",
+  "searchFailed": "搜索失败",
+  "searchEmpty": "没有匹配的影片",
+  "path": "目录路径",
+  "up": "返回上一级"
+}

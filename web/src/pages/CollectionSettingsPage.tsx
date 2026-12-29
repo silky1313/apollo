@@ -9,12 +9,14 @@ import {
 import { FolderIcon, PlusIcon } from '../components/Icons'
 import { EASE_OUT, MODAL_TRANSITION, TAP_BUTTON } from '../components/Motion'
 import type { VideoCollectionDetails } from '../types'
+import { useI18n } from '../i18n'
 
 function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback
 }
 
 export function CollectionSettingsPage() {
+  const { t } = useI18n()
   const [videoCollections, setVideoCollections] = useState<VideoCollectionDetails[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -37,7 +39,7 @@ export function CollectionSettingsPage() {
     try {
       setVideoCollections(await fetchVideoCollectionDetails())
     } catch (err) {
-      setError(errorMessage(err, '加载 Video Collection 失败'))
+      setError(errorMessage(err, t('api.loadCollectionsFailed')))
     } finally {
       setLoading(false)
     }
@@ -76,7 +78,7 @@ export function CollectionSettingsPage() {
     if (saving) return
     const input = { name: name.trim(), path: path.trim() }
     if (!input.name || !input.path) {
-      setFormError('名称和绝对路径不能为空')
+      setFormError(t('settings.required'))
       return
     }
     setFormError('')
@@ -92,7 +94,7 @@ export function CollectionSettingsPage() {
       closeEditor()
       await load()
     } catch (err) {
-      setFormError(errorMessage(err, creating ? '新增 Video Collection 失败' : '保存 Video Collection 失败'))
+      setFormError(errorMessage(err, creating ? t('api.createCollectionFailed') : t('api.saveCollectionFailed')))
     } finally {
       setSaving(false)
     }
@@ -108,7 +110,7 @@ export function CollectionSettingsPage() {
       setPendingDelete(null)
       await load()
     } catch (err) {
-      setDeleteError(errorMessage(err, '删除 Video Collection 失败'))
+      setDeleteError(errorMessage(err, t('api.deleteCollectionFailed')))
     } finally {
       setDeleting(false)
     }
@@ -118,8 +120,8 @@ export function CollectionSettingsPage() {
     <div className="mx-auto w-full max-w-[840px] px-6 py-8 sm:px-12 sm:py-10">
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">媒体目录</h1>
-          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">管理媒体目录集合，保存后立即生效。</p>
+          <h1 className="text-[26px] font-semibold tracking-[-0.02em] text-[var(--text-primary)]">{t('settings.collectionsTitle')}</h1>
+          <p className="mt-1 text-[13px] text-[var(--text-secondary)]">{t('settings.collectionsHint')}</p>
         </div>
         <m.button
           type="button"
@@ -129,7 +131,7 @@ export function CollectionSettingsPage() {
           className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-[var(--accent)] px-3.5 text-[13px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
         >
           <PlusIcon className="h-3.5 w-3.5 shrink-0" />
-          新增 Video Collection
+          {t('settings.addCollection')}
         </m.button>
       </div>
 
@@ -148,11 +150,11 @@ export function CollectionSettingsPage() {
               className="mb-6 rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-5"
             >
               <h2 className="mb-4 text-[14px] font-semibold text-[var(--text-primary)]">
-                {creating ? '新增 Video Collection' : '编辑 Video Collection'}
+                {creating ? t('settings.addCollection') : t('settings.editCollection')}
               </h2>
               <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
                 <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">名称</span>
+                  <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">{t('settings.name')}</span>
                   <input
                     value={name}
                     onChange={(e) => setName(e.target.value)}
@@ -160,23 +162,23 @@ export function CollectionSettingsPage() {
                     required
                     maxLength={128}
                     disabled={saving}
-                    placeholder="例如 电影"
+                    placeholder={t('settings.namePlaceholder')}
                     className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary)] px-3 text-[13px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)] disabled:opacity-50"
                   />
                 </label>
                 <label className="block">
-                  <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">绝对路径</span>
+                  <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">{t('settings.path')}</span>
                   <input
                     value={path}
                     onChange={(e) => setPath(e.target.value)}
                     required
                     disabled={saving}
-                    placeholder="例如 /media/movies"
+                    placeholder={t('settings.pathPlaceholder')}
                     className="h-9 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-secondary)] px-3 font-mono text-[13px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)] disabled:opacity-50"
                   />
                 </label>
               </div>
-              <p className="mt-2.5 text-[12px] text-[var(--text-tertiary)]">路径须为服务端可访问的现有目录。</p>
+              <p className="mt-2.5 text-[12px] text-[var(--text-tertiary)]">{t('settings.pathHint')}</p>
               {formError && (
                 <div className="mt-3 rounded-lg border border-red-500/20 bg-red-500/5 px-3 py-2 text-[12px] text-[var(--status-danger)]">
                   {formError}
@@ -189,7 +191,7 @@ export function CollectionSettingsPage() {
                   disabled={saving}
                   className="h-8 rounded-lg border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
                 >
-                  取消
+                  {t('settings.cancel')}
                 </button>
                 <m.button
                   type="submit"
@@ -197,7 +199,7 @@ export function CollectionSettingsPage() {
                   disabled={saving || !name.trim() || !path.trim()}
                   className="h-8 rounded-lg bg-[var(--accent)] px-3.5 text-[13px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
                 >
-                  {saving ? '保存中…' : creating ? '新增' : '保存'}
+                  {saving ? t('settings.saving') : creating ? t('settings.add') : t('settings.save')}
                 </m.button>
               </div>
             </form>
@@ -208,7 +210,7 @@ export function CollectionSettingsPage() {
       {loading && (
         <div className="flex items-center gap-2.5 py-14 text-[13px] text-[var(--text-secondary)]">
           <div className="h-4 w-4 animate-spin rounded-full border-[1.5px] border-[var(--border-strong)] border-t-[var(--text-primary)]" />
-          加载中...
+          {t('common.loading')}
         </div>
       )}
 
@@ -216,7 +218,7 @@ export function CollectionSettingsPage() {
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-[10px] border border-red-500/20 bg-red-500/5 px-4 py-3 text-[13px] text-[var(--status-danger)]">
           <span>{error}</span>
           <button type="button" onClick={() => void load()} className="shrink-0 font-medium hover:underline">
-            重试
+            {t('common.retry')}
           </button>
         </div>
       )}
@@ -224,8 +226,8 @@ export function CollectionSettingsPage() {
       {!loading && !error && videoCollections.length === 0 && !editorOpen && (
         <div className="flex flex-col items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-16 text-center">
           <FolderIcon className="mb-3 h-7 w-7 text-[var(--text-tertiary)]" />
-          <div className="text-[14px] font-medium text-[var(--text-secondary)]">暂无 Video Collection</div>
-          <div className="mt-1 text-[12px] text-[var(--text-tertiary)]">点击「新增 Video Collection」添加媒体目录。</div>
+          <div className="text-[14px] font-medium text-[var(--text-secondary)]">{t('settings.emptyCollections')}</div>
+          <div className="mt-1 text-[12px] text-[var(--text-tertiary)]">{t('settings.emptyCollectionsHint')}</div>
         </div>
       )}
 
@@ -259,7 +261,7 @@ export function CollectionSettingsPage() {
                     disabled={editorOpen || busy}
                     className="h-8 rounded-md border border-[var(--border-hairline)] px-2.5 text-[12px] font-medium text-[var(--text-secondary)] transition-colors hover:border-[var(--border-strong)] hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
                   >
-                    编辑
+                    {t('settings.edit')}
                   </button>
                   <button
                     type="button"
@@ -270,7 +272,7 @@ export function CollectionSettingsPage() {
                     disabled={editorOpen || busy}
                     className="h-8 rounded-md px-2.5 text-[12px] font-medium text-[var(--status-danger)] transition-colors hover:bg-red-500/10 disabled:opacity-50"
                   >
-                    删除
+                    {t('settings.delete')}
                   </button>
                 </div>
               </li>
@@ -303,10 +305,10 @@ export function CollectionSettingsPage() {
               onClick={(e) => e.stopPropagation()}
             >
               <h2 id="delete-video-collection-title" className="text-[15px] font-semibold text-[var(--text-primary)]">
-                删除 Video Collection
+                {t('settings.deleteTitle')}
               </h2>
               <p className="mt-2 text-[13px] leading-relaxed text-[var(--text-secondary)]">
-                确定删除「{pendingDelete.name}」吗？关联的观看历史将同步删除，此操作不可撤销。
+                {t('settings.deleteConfirm', { name: pendingDelete.name })}
               </p>
               <p className="mt-3 break-all rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2.5 py-1.5 font-mono text-[12px] text-[var(--text-tertiary)]">
                 {pendingDelete.path}
@@ -323,7 +325,7 @@ export function CollectionSettingsPage() {
                   disabled={deleting}
                   className="h-8 rounded-lg border border-[var(--border-strong)] px-3.5 text-[13px] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)] disabled:opacity-50"
                 >
-                  取消
+                  {t('settings.cancel')}
                 </button>
                 <m.button
                   type="button"
@@ -332,7 +334,7 @@ export function CollectionSettingsPage() {
                   disabled={deleting}
                   className="h-8 rounded-lg bg-[var(--status-danger)] px-3.5 text-[13px] font-medium text-white transition-colors hover:bg-[var(--status-danger-hover)] disabled:opacity-50"
                 >
-                  {deleting ? '删除中…' : '确认删除'}
+                  {deleting ? t('settings.deleting') : t('settings.confirmDelete')}
                 </m.button>
               </div>
             </m.div>

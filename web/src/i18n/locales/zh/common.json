@@ -1,0 +1,21 @@
+{
+  "nav": {
+    "movies": "电影",
+    "agent": "AI 推荐",
+    "settings": "设置",
+    "general": "常规设置",
+    "collections": "媒体目录",
+    "memories": "观影偏好",
+    "streams": "播放状态",
+    "expand": "展开导航",
+    "collapse": "收起导航",
+    "logout": "退出",
+    "language": "语言",
+    "zh": "中文",
+    "en": "EN"
+  },
+  "common": {
+    "loading": "加载中...",
+    "retry": "重试"
+  }
+}

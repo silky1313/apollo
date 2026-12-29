@@ -10,6 +10,7 @@ import { VideoCollectionGrid } from '../components/VideoCollectionGrid'
 import type { FileItem, VideoCollection } from '../types'
 import { isVideo } from '../utils/format'
 import { playPath, videosPath } from '../utils/route'
+import { useI18n } from '../i18n'
 
 export function VideoPage() {
   const params = useParams()
@@ -20,6 +21,7 @@ export function VideoPage() {
   const [files, setFiles] = useState<FileItem[]>([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
+  const { t } = useI18n()
 
   useEffect(() => {
     let cancelled = false
@@ -36,7 +38,7 @@ export function VideoPage() {
     }
     load()
       .catch(() => {
-        if (!cancelled) setError('加载失败，请检查后端服务是否启动')
+        if (!cancelled) setError(t('library.loadFailed'))
       })
       .finally(() => {
         if (!cancelled) setLoading(false)
@@ -76,7 +78,7 @@ export function VideoPage() {
             </button>
           ) : (
             <h1 className="text-[26px] font-semibold leading-tight tracking-[-0.02em] text-[var(--text-primary)]">
-              电影
+              {t('library.title')}
             </h1>
           )}
           {videoCollection && (
@@ -107,10 +109,11 @@ export function VideoPage() {
 }
 
 function Loading() {
+  const { t } = useI18n()
   return (
     <div className="flex items-center gap-2.5 border-t border-[var(--border-hairline)] py-12 text-[13px] text-[var(--text-tertiary)]">
       <div className="h-3.5 w-3.5 animate-spin rounded-full border-[1.5px] border-[var(--border-strong)] border-t-[var(--text-primary)]" />
-      <span>加载中...</span>
+      <span>{t('common.loading')}</span>
     </div>
   )
 }

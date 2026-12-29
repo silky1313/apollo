@@ -9,9 +9,10 @@ import { SearchHitCards } from '../components/SearchHitCards'
 import { useChatStore } from '../store'
 import type { AgentMessage as AgentMessageType, ChatMessage, ChatSummary } from '../types'
 import { searchHitsFromMessages } from '../utils/search-hits'
+import { useI18n } from '../i18n'
 
-function chatTitle(chat: ChatSummary): string {
-  return chat.title || '新对话'
+function chatTitle(chat: ChatSummary, fallback: string): string {
+  return chat.title || fallback
 }
 
 interface ConversationGroup {
@@ -135,6 +136,7 @@ function GroupItems({
 }
 
 export function AgentPage() {
+  const { t } = useI18n()
   const { chatId } = useParams()
   const navigate = useNavigate()
   const chats = useChatStore((s) => s.chats)
@@ -179,7 +181,7 @@ export function AgentPage() {
         if (!cancelled && gen.current === token && useChatStore.getState().currentId === id) open(id, history)
       })
       .catch((err: Error) => {
-        if (!cancelled && gen.current === token) setError(err.message || '加载对话失败')
+        if (!cancelled && gen.current === token) setError(err.message || t('agent.loadFailed'))
       })
       .finally(() => {
         if (!cancelled && gen.current === token) setLoading(false)
@@ -209,7 +211,7 @@ export function AgentPage() {
       const history = await fetchChat(id)
       if (gen.current === token && useChatStore.getState().currentId === id) open(id, history)
     } catch (err) {
-      if (gen.current === token) setError(errorMessage(err, '加载对话失败'))
+      if (gen.current === token) setError(errorMessage(err, t('agent.loadFailed')))
     } finally {
       if (gen.current === token) setLoading(false)
     }
@@ -260,7 +262,7 @@ export function AgentPage() {
       if (list[0]) await openChat(list[0].id)
       else startNew()
     } catch (err) {
-      if (listGen.current === token) setError(errorMessage(err, '删除对话失败'))
+      if (listGen.current === token) setError(errorMessage(err, t('agent.deleteFailed')))
     }
   }
 
@@ -302,7 +304,7 @@ export function AgentPage() {
     } catch (err) {
       if (!isCurrent()) return
       const reason = err instanceof Error && err.name === 'AbortError' ? 'aborted' : 'error'
-      const message = reason === 'aborted' ? '生成已中断' : errorMessage(err, '发送失败')
+      const message = reason === 'aborted' ? t('agent.aborted') : errorMessage(err, t('agent.sendFailed'))
       clearStream()
       setError(message)
     } finally {
@@ -336,7 +338,7 @@ export function AgentPage() {
     <div className="flex h-full min-h-0">
       <aside className="flex w-[248px] shrink-0 flex-col border-r border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
         <div className="flex h-[54px] items-center justify-between border-b border-[var(--border-hairline)] px-4">
-          <h2 className="text-[14px] font-medium text-[var(--text-primary)]">对话</h2>
+          <h2 className="text-[14px] font-medium text-[var(--text-primary)]">{t('agent.chats')}</h2>
           <m.button
             type="button"
             whileTap={TAP_BUTTON}
@@ -344,7 +346,7 @@ export function AgentPage() {
             className="inline-flex items-center gap-1 rounded-md border border-[var(--border-strong)] bg-[var(--bg-primary)] px-2.5 py-1 text-[12px] font-medium text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-hover)]"
           >
             <PlusIcon className="h-3.5 w-3.5 text-[var(--text-secondary)]" />
-            <span>新对话</span>
+            <span>{t('agent.newChat')}</span>
           </m.button>
         </div>
         <div className="flex-1 space-y-0.5 overflow-y-auto px-2.5 py-2.5">
@@ -372,13 +374,13 @@ export function AgentPage() {
                   onClick={() => openChat(chat.id)}
                   className="relative z-10 min-w-0 flex-1 truncate py-0.5 text-left text-[13px]"
                 >
-                  {chatTitle(chat)}
+                  {chatTitle(chat, t('agent.newChat'))}
                 </button>
                 <button
                   type="button"
                   onClick={() => removeChat(chat.id)}
                   disabled={streaming && active}
-                  aria-label="删除对话"
+                  aria-label={t('agent.deleteChat')}
                   className="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] opacity-0 transition-opacity hover:bg-[var(--bg-primary)]/70 hover:text-[var(--text-primary)] focus:opacity-100 group-hover:opacity-100 disabled:cursor-not-allowed disabled:group-hover:opacity-30"
                 >
                   <CloseIcon className="h-3.5 w-3.5" />
@@ -405,7 +407,7 @@ export function AgentPage() {
             )}
             {loading && (
               <div className="flex flex-1 items-center justify-center">
-                <p className="text-[13px] text-[var(--text-tertiary)]">正在加载对话…</p>
+                <p className="text-[13px] text-[var(--text-tertiary)]">{t('agent.loading')}</p>
               </div>
             )}
             {isEmpty && (
@@ -419,9 +421,9 @@ export function AgentPage() {
                 <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)]">
                   <SparkleIcon className="h-5 w-5" />
                 </div>
-                <h1 className="text-[16px] font-medium tracking-[-0.01em] text-[var(--text-primary)]">AI 电影推荐</h1>
+                <h1 className="text-[16px] font-medium tracking-[-0.01em] text-[var(--text-primary)]">{t('agent.emptyTitle')}</h1>
                 <p className="mt-1.5 max-w-[360px] text-[13.5px] leading-relaxed text-[var(--text-secondary)]">
-                  告诉我你的心情或偏好，我来从片库里为你推荐电影
+                  {t('agent.emptyHint')}
                 </p>
               </m.div>
             )}
@@ -472,7 +474,7 @@ export function AgentPage() {
                     handleSend()
                   }
                 }}
-                placeholder="想看什么类型的电影？"
+                placeholder={t('agent.placeholder')}
                 className="min-w-0 flex-1 bg-transparent py-2 text-[14px] text-[var(--text-primary)] outline-none placeholder:text-[var(--text-tertiary)]"
               />
               <m.button
@@ -480,7 +482,7 @@ export function AgentPage() {
                 whileTap={streaming || loading || !input.trim() ? undefined : TAP_BUTTON}
                 onClick={handleSend}
                 disabled={streaming || loading || !input.trim()}
-                aria-label={streaming ? '生成中' : '发送'}
+                aria-label={streaming ? t('agent.generating') : t('agent.send')}
                 className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-[var(--accent)] text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-35"
               >
                 {streaming ? (

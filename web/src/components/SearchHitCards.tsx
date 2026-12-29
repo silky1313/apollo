@@ -5,9 +5,11 @@ import { formatSize } from '../utils/format'
 import { playPath, videosPath } from '../utils/route'
 import { FilmIcon, FolderIcon, PlayTriangleIcon } from './Icons'
 import { EASE_OUT, TAP_CARD } from './Motion'
+import { useI18n } from '../i18n'
 
 export function SearchHitCards({ hits }: { hits: VideoSearchHit[] }) {
   const navigate = useNavigate()
+  const { t } = useI18n()
   if (hits.length === 0) return null
 
   const openHit = (hit: VideoSearchHit) => {
@@ -44,11 +46,11 @@ export function SearchHitCards({ hits }: { hits: VideoSearchHit[] }) {
           </span>
           {hit.isDir ? (
             <span className="shrink-0 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-subtle)] px-2 py-1 font-mono text-[11px] text-[var(--text-secondary)] transition-colors group-hover:border-[var(--border-strong)] group-hover:text-[var(--text-primary)]">
-              打开
+              {t('agent.open')}
             </span>
           ) : (
             <span
-              aria-label="播放"
+              aria-label={t('agent.play')}
               className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-[var(--border-strong)] bg-[var(--bg-subtle)] text-[var(--text-primary)] transition-colors group-hover:border-[var(--accent)] group-hover:bg-[var(--accent)] group-hover:text-[var(--accent-fg)]"
             >
               <PlayTriangleIcon className="ml-0.5 h-3 w-3" />

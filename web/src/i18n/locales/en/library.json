@@ -1,0 +1,19 @@
+{
+  "title": "Movies",
+  "loadFailed": "Failed to load. Check that the backend is running.",
+  "emptyCollections": "No collections yet",
+  "emptyFiles": "No movies in this folder",
+  "colName": "Name",
+  "colSize": "Size",
+  "colModified": "Modified",
+  "search": "Search library...",
+  "searchAria": "Search library",
+  "searchClear": "Clear search",
+  "searchClose": "Close search",
+  "searchHint": "Type a title or folder name to search",
+  "searching": "Searching...",
+  "searchFailed": "Search failed",
+  "searchEmpty": "No matching titles",
+  "path": "Folder path",
+  "up": "Go up one level"
+}

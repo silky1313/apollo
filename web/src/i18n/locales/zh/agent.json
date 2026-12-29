@@ -1,0 +1,22 @@
+{
+  "chats": "对话",
+  "newChat": "新对话",
+  "deleteChat": "删除对话",
+  "loading": "正在加载对话…",
+  "emptyTitle": "AI 电影推荐",
+  "emptyHint": "告诉我你的心情或偏好，我来从片库里为你推荐电影",
+  "placeholder": "想看什么类型的电影？",
+  "send": "发送",
+  "generating": "生成中",
+  "loadFailed": "加载对话失败",
+  "deleteFailed": "删除对话失败",
+  "sendFailed": "发送失败",
+  "aborted": "生成已中断",
+  "toolCalls": "{count} 次工具调用",
+  "failed": "生成失败",
+  "length": "达到生成长度限制，回答未完成",
+  "generatingReply": "正在生成…",
+  "incomplete": "未完成的回复",
+  "open": "打开",
+  "play": "播放"
+}

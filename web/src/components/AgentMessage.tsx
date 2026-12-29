@@ -3,6 +3,7 @@ import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { AgentMessage as AgentMessageType, ToolExecutionEvent } from '../types'
 import { AlertIcon, CheckIcon, ChevronIcon } from './Icons'
+import { t, useI18n } from '../i18n'
 
 export type ToolCallView = {
   id: string
@@ -63,6 +64,7 @@ export function toolCallFromEvent(event: ToolExecutionEvent): ToolCallView {
 }
 
 export function ToolCallList({ calls, defaultOpen }: { calls: ToolCallView[]; defaultOpen: boolean }) {
+  const { t } = useI18n()
   const [open, setOpen] = useState(defaultOpen)
 
   useEffect(() => {
@@ -80,7 +82,7 @@ export function ToolCallList({ calls, defaultOpen }: { calls: ToolCallView[]; de
         className="flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-[12px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
       >
         <ChevronIcon className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? '' : 'rotate-90'}`} />
-        <span>{calls.length} 次工具调用</span>
+        <span>{t('agent.toolCalls', { count: calls.length })}</span>
       </button>
       {open && (
         <div className="flex flex-col gap-1">
@@ -179,11 +181,11 @@ export function isVisibleAgentMessage(message: AgentMessageType, generating = fa
 }
 
 function assistantStatus(message: Extract<AgentMessageType, { role: 'assistant' }>, content: string, generating = false): string | null {
-  if (message.stopReason === 'error') return message.errorMessage || '生成失败'
-  if (message.stopReason === 'aborted') return '生成已中断'
-  if (message.stopReason === 'length') return '达到生成长度限制，回答未完成'
-  if (generating && !message.stopReason && !content) return '正在生成…'
-  if (!generating && !message.stopReason && !content) return '未完成的回复'
+  if (message.stopReason === 'error') return message.errorMessage || t('agent.failed')
+  if (message.stopReason === 'aborted') return t('agent.aborted')
+  if (message.stopReason === 'length') return t('agent.length')
+  if (generating && !message.stopReason && !content) return t('agent.generatingReply')
+  if (!generating && !message.stopReason && !content) return t('agent.incomplete')
   return null
 }
 

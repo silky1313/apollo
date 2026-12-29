@@ -1,0 +1,19 @@
+{
+  "back": "Back",
+  "subtitles": "Subtitles",
+  "subtitleTitle": "Subtitles and timing",
+  "subtitleLoading": "Loading subtitles",
+  "subtitleMissing": "No subtitles found",
+  "subtitleOff": "Off",
+  "subtitleClosed": "Subtitles off",
+  "subtitleToggle": "Press V to toggle subtitles",
+  "subtitleClose": "Close subtitle settings",
+  "subtitleEarlier": "Shift subtitles 0.5s earlier",
+  "subtitleLater": "Shift subtitles 0.5s later",
+  "subtitleReset": "Click to reset",
+  "subtitleHotkey": "V toggle",
+  "hearingImpaired": "SDH",
+  "forced": "Forced",
+  "resume": "Resumed from {time}",
+  "restart": "Start over"
+}

@@ -15,6 +15,7 @@ import type {
   ProgressReport,
   MediaInfo,
 } from '../types'
+import { acceptLanguage, t } from '../i18n'
 import { useAuthStore } from '../store'
 
 export class ApiError extends Error {
@@ -29,7 +30,7 @@ export class ApiError extends Error {
 function headers(extra?: HeadersInit): Headers {
   const h = new Headers(extra)
   if (!h.has('Accept-Language')) {
-    h.set('Accept-Language', navigator.language || 'zh-CN')
+    h.set('Accept-Language', acceptLanguage())
   }
   return h
 }
@@ -55,7 +56,7 @@ async function postAuth(path: string, username: string, password: string): Promi
     headers: headers({ 'Content-Type': 'application/json' }),
     body: JSON.stringify({ username, password }),
   })
-  if (!res.ok) throw await errorFrom(res, '请求失败')
+  if (!res.ok) throw await errorFrom(res, t('api.requestFailed'))
   return res.json()
 }
 
@@ -74,34 +75,34 @@ export async function logout(): Promise<void> {
 export async function fetchMe(): Promise<User | null> {
   const res = await fetch('/api/auth/me', { headers: headers() })
   if (res.status === 401) return null
-  if (!res.ok) throw await errorFrom(res, '加载用户失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadUserFailed'))
   return res.json()
 }
 
 export async function fetchVideoCollections(): Promise<VideoCollection[]> {
   const res = await request('/api/videos/collections')
-  if (!res.ok) throw new Error('Failed to fetch collections')
+  if (!res.ok) throw new Error(t('api.loadLibraryFailed'))
   const data = await res.json()
   return data ?? []
 }
 
 export async function fetchVideoCollectionDetails(): Promise<VideoCollectionDetails[]> {
   const res = await request('/api/settings/videos/collections')
-  if (!res.ok) throw await errorFrom(res, '加载 Video Collection 失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadCollectionsFailed'))
   const data = await res.json()
   return data ?? []
 }
 
 export async function fetchUserMemories(): Promise<UserMemory[]> {
   const res = await request('/api/settings/memories')
-  if (!res.ok) throw await errorFrom(res, '加载观影偏好失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadMemoriesFailed'))
   const data = await res.json()
   return data ?? []
 }
 
 export async function fetchPlaybackStreams(): Promise<PlaybackStreamStatus[]> {
   const res = await request('/api/settings/streams')
-  if (!res.ok) throw await errorFrom(res, '加载播放状态失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadStreamsFailed'))
   const data = await res.json()
   return data ?? []
 }
@@ -112,7 +113,7 @@ export async function createVideoCollection(input: VideoCollectionInput): Promis
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
-  if (!res.ok) throw await errorFrom(res, '新增 Video Collection 失败')
+  if (!res.ok) throw await errorFrom(res, t('api.createCollectionFailed'))
   return res.json()
 }
 
@@ -122,19 +123,19 @@ export async function updateVideoCollection(id: number, input: VideoCollectionIn
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(input),
   })
-  if (!res.ok) throw await errorFrom(res, '保存 Video Collection 失败')
+  if (!res.ok) throw await errorFrom(res, t('api.saveCollectionFailed'))
   return res.json()
 }
 
 export async function deleteVideoCollection(id: number): Promise<void> {
   const res = await request(`/api/settings/videos/collections/${id}`, { method: 'DELETE' })
-  if (!res.ok) throw await errorFrom(res, '删除 Video Collection 失败')
+  if (!res.ok) throw await errorFrom(res, t('api.deleteCollectionFailed'))
 }
 
 export async function searchVideos(query: string): Promise<VideoSearchHit[]> {
   const params = new URLSearchParams({ query })
   const res = await request(`/api/videos/search?${params}`)
-  if (!res.ok) throw new Error('搜索失败')
+  if (!res.ok) throw new Error(t('api.searchFailed'))
   const data = await res.json()
   return data ?? []
 }
@@ -143,7 +144,7 @@ export async function fetchFiles(videoCollection: string, path = ''): Promise<Fi
   const params = new URLSearchParams({ collection: videoCollection })
   if (path) params.set('path', path)
   const res = await request(`/api/videos?${params}`)
-  if (!res.ok) throw new Error('Failed to fetch videos')
+  if (!res.ok) throw new Error(t('api.loadFilesFailed'))
   const data = await res.json()
   return data ?? []
 }
@@ -152,7 +153,7 @@ export async function fetchVideoViewHistory(videoCollection: string, path: strin
   const params = new URLSearchParams({ collection: videoCollection, path })
   const res = await request(`/api/videos/view_history?${params}`)
   if (res.status === 404) return null
-  if (!res.ok) throw await errorFrom(res, '加载播放进度失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadProgressFailed'))
   return res.json()
 }
 
@@ -164,37 +165,37 @@ export async function reportProgress(report: ProgressReport, keepalive = false):
     body: JSON.stringify(report),
     keepalive,
   })
-  if (!res.ok) throw await errorFrom(res, '保存进度失败')
+  if (!res.ok) throw await errorFrom(res, t('api.saveProgressFailed'))
 }
 
 export async function fetchPlaybackInfo(videoCollection: string, path: string): Promise<MediaInfo> {
   const params = new URLSearchParams({ collection: videoCollection, path })
   const res = await request(`/api/videos/playback/info?${params}`)
-  if (!res.ok) throw await errorFrom(res, '加载播放信息失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadPlaybackFailed'))
   return res.json()
 }
 
 export async function fetchChats(): Promise<ChatSummary[]> {
   const res = await request('/api/agent/chats')
-  if (!res.ok) throw await errorFrom(res, '加载对话失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadChatsFailed'))
   return res.json()
 }
 
 export async function createChat(): Promise<{ id: string }> {
   const res = await request('/api/agent/chats', { method: 'POST' })
-  if (!res.ok) throw await errorFrom(res, '新建对话失败')
+  if (!res.ok) throw await errorFrom(res, t('api.createChatFailed'))
   return res.json()
 }
 
 export async function fetchChat(id: string): Promise<ChatMessage[]> {
   const res = await request(`/api/agent/chats/${id}`)
-  if (!res.ok) throw await errorFrom(res, '加载对话失败')
+  if (!res.ok) throw await errorFrom(res, t('api.loadChatsFailed'))
   return res.json()
 }
 
 export async function deleteChat(id: string): Promise<void> {
   const res = await request(`/api/agent/chats/${id}`, { method: 'DELETE' })
-  if (!res.ok) throw await errorFrom(res, '删除对话失败')
+  if (!res.ok) throw await errorFrom(res, t('api.deleteChatFailed'))
 }
 
 export async function sendChatMessage(
@@ -210,10 +211,10 @@ export async function sendChatMessage(
     body: JSON.stringify({ content, parentId }),
     signal,
   })
-  if (!res.ok) throw await errorFrom(res, '发送失败')
+  if (!res.ok) throw await errorFrom(res, t('api.sendFailed'))
 
   const reader = res.body?.getReader()
-  if (!reader) throw new Error('响应不支持流式读取')
+  if (!reader) throw new Error(t('api.streamUnsupported'))
 
   const decoder = new TextDecoder()
   let buffer = ''
@@ -234,7 +235,7 @@ export async function sendChatMessage(
       }
       if (done) break
     }
-    return agentEnded ? {} : { error: '响应流异常中断' }
+    return agentEnded ? {} : { error: t('api.streamInterrupted') }
   } finally {
     await reader.cancel().catch(() => {})
     reader.releaseLock()

@@ -9,6 +9,7 @@ import { ArrowLeftIcon, CheckIcon, CloseIcon, SubtitleFileIcon } from '../compon
 import { FAST_TRANSITION, MODAL_TRANSITION, TAP_BUTTON } from '../components/Motion'
 import { PgsSubtitle } from '../components/PgsSubtitle'
 import { formatClock } from '../utils/format'
+import { t, useI18n } from '../i18n'
 import {
   applySubtitleOffset,
   isBitmapSubtitle,
@@ -202,7 +203,7 @@ export function VideoPlayer() {
       event.preventDefault()
       if (unchanged) {
         if (current.subtitles.length === 0) {
-          setSubtitleNotice({ id: ++noticeSeq.current, text: '未找到字幕' })
+          setSubtitleNotice({ id: ++noticeSeq.current, text: t('player.subtitleMissing') })
         }
         return
       }
@@ -214,7 +215,7 @@ export function VideoPlayer() {
       })
       setSubtitleNotice({
         id: ++noticeSeq.current,
-        text: next.shown ? subtitleLabel(next.shown) : '字幕已关闭',
+        text: next.shown ? subtitleLabel(next.shown) : t('player.subtitleClosed'),
       })
     }
     window.addEventListener('keydown', onKey, true)
@@ -301,6 +302,7 @@ function PlayerScreen({
   const controlsTimer = useRef<ReturnType<typeof setTimeout> | null>(null)
   const pickerRef = useRef(picker)
   pickerRef.current = picker
+  const { t } = useI18n()
 
   const masterUrl = playbackMasterUrl(collection, path, clientId)
   const source = useMemo(() => {
@@ -476,7 +478,7 @@ function PlayerScreen({
             <button
               type="button"
               onClick={() => onOffset(offset - 0.5)}
-              aria-label="字幕提前 0.5 秒"
+              aria-label={t('player.subtitleEarlier')}
               className="px-2.5 py-1.5 font-mono text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             >
               -0.5s
@@ -487,7 +489,7 @@ function PlayerScreen({
             <button
               type="button"
               onClick={() => onOffset(offset + 0.5)}
-              aria-label="字幕延后 0.5 秒"
+              aria-label={t('player.subtitleLater')}
               className="px-2.5 py-1.5 font-mono text-[12px] text-white/80 transition-colors hover:bg-white/10 hover:text-white"
             >
               +0.5s
@@ -497,7 +499,7 @@ function PlayerScreen({
             type="button"
             whileTap={TAP_BUTTON}
             onClick={() => onPicker(picker === 'subtitle' ? null : 'subtitle')}
-            title="按 V 开关字幕"
+            title={t('player.subtitleToggle')}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-[12px] font-medium backdrop-blur-md transition-colors ${
               picker === 'subtitle'
                 ? 'border-[var(--accent-blue)] bg-[var(--accent-blue)] text-white'
@@ -505,14 +507,14 @@ function PlayerScreen({
             }`}
           >
             <SubtitleFileIcon className="h-3.5 w-3.5" />
-            <span>字幕</span>
+            <span>{t('player.subtitles')}</span>
           </m.button>
         </div>
         <AnimatePresence>
           {picker === 'subtitle' && (
             <TrackPicker
               key="subtitle-picker"
-              title="字幕与时间偏移"
+              title={t('player.subtitleTitle')}
               offsetText={offsetText}
               onOffsetDec={() => onOffset(offset - 0.5)}
               onOffsetInc={() => onOffset(offset + 0.5)}
@@ -520,13 +522,13 @@ function PlayerScreen({
               onClose={() => onPicker(null)}
             >
               {!subtitlesReady ? (
-                <p className="py-5 text-center text-[13px] text-white/50">正在加载字幕</p>
+                <p className="py-5 text-center text-[13px] text-white/50">{t('player.subtitleLoading')}</p>
               ) : subtitles.length === 0 ? (
-                <p className="py-5 text-center text-[13px] text-white/50">未找到字幕</p>
+                <p className="py-5 text-center text-[13px] text-white/50">{t('player.subtitleMissing')}</p>
               ) : (
                 <>
                   <PickerButton active={shown === null} onClick={() => onShown(null)}>
-                    关闭
+                    {t('player.subtitleOff')}
                   </PickerButton>
                   {subtitles.map((subtitle) => (
                     <PickerButton
@@ -556,7 +558,7 @@ function PlayerScreen({
           className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.08] px-3 py-1.5 text-[13px] font-medium text-white/90 backdrop-blur-md transition-colors hover:bg-white/[0.15] hover:text-white"
         >
           <ArrowLeftIcon className="h-4 w-4" />
-          <span>返回</span>
+          <span>{t('player.back')}</span>
         </m.button>
         <span className="truncate text-[13px] font-medium text-white/80">{path.split('/').pop()}</span>
       </div>
@@ -586,15 +588,13 @@ function PlayerScreen({
             transition={FAST_TRANSITION}
             className="absolute bottom-20 left-5 z-20 flex items-center gap-3 rounded-lg border border-white/15 bg-[#17171c]/80 px-3.5 py-2 text-[12px] text-white/90 shadow-lg backdrop-blur-md"
           >
-            <span>
-              已从 <span className="font-mono tabular-nums text-white">{formatClock(resumedAt)}</span> 继续播放
-            </span>
+            <span>{t('player.resume', { time: formatClock(resumedAt) })}</span>
             <button
               type="button"
               onClick={restartFromBeginning}
               className="font-medium text-[#5c8ffa] transition-colors hover:text-[#7aa5ff] hover:underline"
             >
-              从头播放
+              {t('player.restart')}
             </button>
           </m.div>
         )}
@@ -647,12 +647,12 @@ function TrackPicker({
           <h3 className="text-[14px] font-medium tracking-[-0.01em] text-white">{title}</h3>
           <div className="flex items-center gap-2">
             <span className="rounded border border-white/15 bg-white/[0.06] px-1.5 py-0.5 font-mono text-[11px] text-white/60">
-              V 开关
+              {t('player.subtitleHotkey')}
             </span>
             <button
               type="button"
               onClick={onClose}
-              aria-label="关闭字幕设置"
+              aria-label={t('player.subtitleClose')}
               className="flex h-6 w-6 items-center justify-center rounded-md text-white/60 transition-colors hover:bg-white/10 hover:text-white"
             >
               <CloseIcon className="h-3.5 w-3.5" />
@@ -672,7 +672,7 @@ function TrackPicker({
             type="button"
             onClick={onOffsetReset}
             disabled={!onOffsetReset}
-            title={onOffsetReset ? '点击归零' : undefined}
+            title={onOffsetReset ? t('player.subtitleReset') : undefined}
             className="min-w-[84px] rounded-md px-2 py-1.5 text-center font-mono text-[12px] tabular-nums text-white transition-colors enabled:hover:bg-white/10 disabled:cursor-default"
           >
             {offsetText}

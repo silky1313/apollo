@@ -1,0 +1,22 @@
+{
+  "requestFailed": "请求失败",
+  "loadUserFailed": "加载用户失败",
+  "loadCollectionsFailed": "加载 Video Collection 失败",
+  "loadLibraryFailed": "加载片库失败",
+  "loadFilesFailed": "加载目录失败",
+  "loadMemoriesFailed": "加载观影偏好失败",
+  "loadStreamsFailed": "加载播放状态失败",
+  "createCollectionFailed": "新增 Video Collection 失败",
+  "saveCollectionFailed": "保存 Video Collection 失败",
+  "deleteCollectionFailed": "删除 Video Collection 失败",
+  "searchFailed": "搜索失败",
+  "loadProgressFailed": "加载播放进度失败",
+  "saveProgressFailed": "保存进度失败",
+  "loadPlaybackFailed": "加载播放信息失败",
+  "loadChatsFailed": "加载对话失败",
+  "createChatFailed": "新建对话失败",
+  "deleteChatFailed": "删除对话失败",
+  "sendFailed": "发送失败",
+  "streamUnsupported": "响应不支持流式读取",
+  "streamInterrupted": "响应流异常中断"
+}

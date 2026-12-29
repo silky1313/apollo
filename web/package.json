@@ -7,7 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "test": "tsx --test src/store/*.test.ts src/utils/*.test.ts"
+    "test": "tsx --test src/store/*.test.ts src/utils/*.test.ts src/i18n/*.test.ts"
   },
   "dependencies": {
     "@apollo/chat-protocol": "0.0.0",

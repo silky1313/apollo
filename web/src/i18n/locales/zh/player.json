@@ -1,0 +1,19 @@
+{
+  "back": "返回",
+  "subtitles": "字幕",
+  "subtitleTitle": "字幕与时间偏移",
+  "subtitleLoading": "正在加载字幕",
+  "subtitleMissing": "未找到字幕",
+  "subtitleOff": "关闭",
+  "subtitleClosed": "字幕已关闭",
+  "subtitleToggle": "按 V 开关字幕",
+  "subtitleClose": "关闭字幕设置",
+  "subtitleEarlier": "字幕提前 0.5 秒",
+  "subtitleLater": "字幕延后 0.5 秒",
+  "subtitleReset": "点击归零",
+  "subtitleHotkey": "V 开关",
+  "hearingImpaired": "听障",
+  "forced": "强制",
+  "resume": "已从 {time} 继续播放",
+  "restart": "从头播放"
+}

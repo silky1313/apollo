@@ -16,17 +16,19 @@ import {
   UserIcon,
 } from './Icons'
 import { EASE_OUT, SPRING_NAV, TAP_BUTTON } from './Motion'
+import { useI18n } from '../i18n'
 
 const NAV_ITEMS = [
-  { to: '/videos', label: '电影', Icon: FilmIcon },
-  { to: '/agent', label: 'AI 推荐', Icon: SparkleIcon },
-]
+  { to: '/videos', label: 'nav.movies', Icon: FilmIcon },
+  { to: '/agent', label: 'nav.agent', Icon: SparkleIcon },
+] as const
 
 const SETTINGS_ITEMS = [
-  { to: '/settings/collections', label: '媒体目录', Icon: FolderIcon },
-  { to: '/settings/memories', label: '观影偏好', Icon: MemoryIcon },
-  { to: '/settings/streams', label: '播放状态', Icon: StreamIcon },
-]
+  { to: '/settings/general', label: 'nav.general', Icon: SettingsIcon },
+  { to: '/settings/collections', label: 'nav.collections', Icon: FolderIcon },
+  { to: '/settings/memories', label: 'nav.memories', Icon: MemoryIcon },
+  { to: '/settings/streams', label: 'nav.streams', Icon: StreamIcon },
+] as const
 
 const SIDEBAR_COLLAPSED_KEY = 'apollo.sidebar.collapsed'
 
@@ -46,6 +48,7 @@ export function Sidebar() {
   const onSettings = location.pathname.startsWith('/settings')
   const [open, setOpen] = useState(onSettings)
   const [collapsed, setCollapsed] = useState(readCollapsed)
+  const { t } = useI18n()
 
   useEffect(() => {
     setOpen(onSettings)
@@ -72,7 +75,7 @@ export function Sidebar() {
       setCollapsed(false)
       writeCollapsed(false)
       setOpen(true)
-      if (!onSettings) navigate('/settings/collections')
+      if (!onSettings) navigate('/settings/general')
       return
     }
     if (open) {
@@ -80,7 +83,7 @@ export function Sidebar() {
       return
     }
     setOpen(true)
-    if (!onSettings) navigate('/settings/collections')
+    if (!onSettings) navigate('/settings/general')
   }
 
   return (
@@ -101,7 +104,7 @@ export function Sidebar() {
           whileTap={TAP_BUTTON}
           aria-expanded={!collapsed}
           aria-controls="app-sidebar-nav"
-          aria-label={collapsed ? '展开导航' : '收起导航'}
+          aria-label={collapsed ? t('nav.expand') : t('nav.collapse')}
           onClick={toggleCollapsed}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-[var(--text-tertiary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
         >
@@ -114,8 +117,8 @@ export function Sidebar() {
           <NavLink
             key={to}
             to={to}
-            title={collapsed ? label : undefined}
-            aria-label={label}
+            title={collapsed ? t(label) : undefined}
+            aria-label={t(label)}
             className={({ isActive }) =>
               `relative flex h-9 items-center rounded-lg text-[14px] transition-colors ${
                 collapsed ? 'justify-center px-0' : 'gap-2.5 px-2.5'
@@ -137,7 +140,7 @@ export function Sidebar() {
                   />
                 )}
                 <Icon className="relative z-10 h-[17px] w-[17px] shrink-0" />
-                {!collapsed && <span className="relative z-10 truncate">{label}</span>}
+                {!collapsed && <span className="relative z-10 truncate">{t(label)}</span>}
               </>
             )}
           </NavLink>
@@ -147,8 +150,8 @@ export function Sidebar() {
           <m.button
             type="button"
             whileTap={TAP_BUTTON}
-            title={collapsed ? '设置' : undefined}
-            aria-label="设置"
+            title={collapsed ? t('nav.settings') : undefined}
+            aria-label={t('nav.settings')}
             aria-expanded={collapsed ? false : open}
             aria-controls="settings-submenu"
             onClick={toggleSettings}
@@ -169,7 +172,7 @@ export function Sidebar() {
               />
             )}
             <SettingsIcon className="relative z-10 h-[17px] w-[17px] shrink-0" />
-            {!collapsed && <span className="relative z-10 flex-1 truncate">设置</span>}
+            {!collapsed && <span className="relative z-10 flex-1 truncate">{t('nav.settings')}</span>}
             {!collapsed && (
               <ChevronIcon
                 className={`relative z-10 h-3.5 w-3.5 shrink-0 text-[var(--text-tertiary)] transition-transform duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] ${
@@ -216,7 +219,7 @@ export function Sidebar() {
                               />
                             )}
                             <Icon className="relative z-10 h-[15px] w-[15px] shrink-0" />
-                            <span className="relative z-10 truncate">{label}</span>
+                            <span className="relative z-10 truncate">{t(label)}</span>
                           </>
                         )}
                       </NavLink>
@@ -245,7 +248,7 @@ export function Sidebar() {
               onClick={handleLogout}
               className="shrink-0 text-[12px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-primary)]"
             >
-              退出
+              {t('nav.logout')}
             </m.button>
           )}
         </div>

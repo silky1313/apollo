@@ -6,6 +6,7 @@ import { VideoPlayer } from './pages/VideoPlayer'
 import { AgentPage } from './pages/AgentPage'
 import { LoginPage } from './pages/LoginPage'
 import { CollectionSettingsPage } from './pages/CollectionSettingsPage'
+import { GeneralSettingsPage } from './pages/GeneralSettingsPage'
 import { MemorySettingsPage } from './pages/MemorySettingsPage'
 import { PlaybackStatusPage } from './pages/PlaybackStatusPage'
 import { useAuthStore } from './store'
@@ -75,7 +76,8 @@ export default function App() {
           <Route path="play/:collection/*" element={<VideoPlayer />} />
           <Route path="agent" element={<AgentPage />} />
           <Route path="agent/:chatId" element={<AgentPage />} />
-          <Route path="settings" element={<Navigate to="/settings/collections" replace />} />
+          <Route path="settings" element={<Navigate to="/settings/general" replace />} />
+          <Route path="settings/general" element={<GeneralSettingsPage />} />
           <Route path="settings/collections" element={<CollectionSettingsPage />} />
           <Route path="settings/memories" element={<MemorySettingsPage />} />
           <Route path="settings/streams" element={<PlaybackStatusPage />} />

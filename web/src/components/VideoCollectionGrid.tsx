@@ -2,6 +2,7 @@ import { m } from 'motion/react'
 import type { VideoCollection } from '../types'
 import { FolderIcon } from './Icons'
 import { EASE_OUT, TAP_CARD } from './Motion'
+import { useI18n } from '../i18n'
 
 interface VideoCollectionGridProps {
   items: VideoCollection[]
@@ -9,11 +10,12 @@ interface VideoCollectionGridProps {
 }
 
 export function VideoCollectionGrid({ items, onClick }: VideoCollectionGridProps) {
+  const { t } = useI18n()
   if (items.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-16 text-center">
         <FolderIcon className="mb-3 h-6 w-6 text-[var(--text-tertiary)]" />
-        <p className="text-[14px] text-[var(--text-secondary)]">暂无集合</p>
+        <p className="text-[14px] text-[var(--text-secondary)]">{t('library.emptyCollections')}</p>
       </div>
     )
   }

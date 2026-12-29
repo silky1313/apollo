@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { MediaSubtitle } from '../types'
 
 const TEXT_SUBTITLE_EXTENSIONS = new Set(['vtt', 'srt', 'ass', 'ssa'])
@@ -46,11 +47,11 @@ export function toggleSubtitle(
 
 export function subtitleLabel(subtitle: MediaSubtitle): string {
   const parts = [subtitle.title, subtitle.language].filter((part): part is string => Boolean(part))
-  if (subtitle.isHearingImpaired) parts.push('听障')
-  if (subtitle.isForced) parts.push('强制')
+  if (subtitle.isHearingImpaired) parts.push(t('player.hearingImpaired'))
+  if (subtitle.isForced) parts.push(t('player.forced'))
   if (parts.length > 0) return parts.join(' · ')
   const name = subtitle.link?.split('?')[0]?.split('/').pop()
-  return name ? decodeURIComponent(name) : '字幕'
+  return name ? decodeURIComponent(name) : t('player.subtitles')
 }
 
 // seekTarget 在分片列表还没覆盖续播点时返回 null，调用方继续等。

@@ -1,0 +1,22 @@
+{
+  "requestFailed": "Request failed",
+  "loadUserFailed": "Failed to load user",
+  "loadCollectionsFailed": "Failed to load Video Collection",
+  "loadLibraryFailed": "Failed to load library",
+  "loadFilesFailed": "Failed to load folder",
+  "loadMemoriesFailed": "Failed to load preferences",
+  "loadStreamsFailed": "Failed to load playback status",
+  "createCollectionFailed": "Failed to add Video Collection",
+  "saveCollectionFailed": "Failed to save Video Collection",
+  "deleteCollectionFailed": "Failed to delete Video Collection",
+  "searchFailed": "Search failed",
+  "loadProgressFailed": "Failed to load playback progress",
+  "saveProgressFailed": "Failed to save progress",
+  "loadPlaybackFailed": "Failed to load playback info",
+  "loadChatsFailed": "Failed to load chats",
+  "createChatFailed": "Failed to create chat",
+  "deleteChatFailed": "Failed to delete chat",
+  "sendFailed": "Failed to send",
+  "streamUnsupported": "Streaming is not supported in this response",
+  "streamInterrupted": "The response stream was interrupted"
+}

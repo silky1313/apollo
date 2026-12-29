@@ -1,0 +1,22 @@
+{
+  "chats": "Chats",
+  "newChat": "New chat",
+  "deleteChat": "Delete chat",
+  "loading": "Loading chat…",
+  "emptyTitle": "AI movie picks",
+  "emptyHint": "Tell me your mood or taste, and I will recommend something from the library",
+  "placeholder": "What kind of movie do you want?",
+  "send": "Send",
+  "generating": "Generating",
+  "loadFailed": "Failed to load chat",
+  "deleteFailed": "Failed to delete chat",
+  "sendFailed": "Failed to send",
+  "aborted": "Generation stopped",
+  "toolCalls": "{count} tool calls",
+  "failed": "Generation failed",
+  "length": "Hit the length limit before finishing",
+  "generatingReply": "Generating…",
+  "incomplete": "Incomplete reply",
+  "open": "Open",
+  "play": "Play"
+}

@@ -1,0 +1,15 @@
+{
+  "subtitleLogin": "登录个人电影库",
+  "subtitleRegister": "注册 Apollo 账号",
+  "username": "用户名",
+  "password": "密码",
+  "usernamePlaceholder": "输入用户名",
+  "passwordPlaceholder": "输入密码",
+  "registerHint": "用户名 2 到 32 位字母、数字或下划线；密码至少 8 位。",
+  "submitLogin": "登录",
+  "submitRegister": "注册并登录",
+  "pending": "请稍候…",
+  "switchToRegister": "没有账号？注册",
+  "switchToLogin": "已有账号？登录",
+  "failed": "请求失败"
+}

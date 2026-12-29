@@ -2,6 +2,7 @@ import { m } from 'motion/react'
 import type { FileItem } from '../types'
 import { formatDate, formatSize, isSubtitle, isVideo } from '../utils/format'
 import { FileIcon, FilmIcon, FolderIcon, PlayTriangleIcon, SubtitleFileIcon } from './Icons'
+import { useI18n } from '../i18n'
 
 interface FileListProps {
   files: FileItem[]
@@ -9,11 +10,12 @@ interface FileListProps {
 }
 
 export function FileList({ files, onClick }: FileListProps) {
+  const { t } = useI18n()
   if (files.length === 0) {
     return (
       <div className="flex flex-col items-center justify-center rounded-[10px] border border-[var(--border-hairline)] bg-[var(--bg-subtle)] py-16 text-center">
         <FolderIcon className="mb-3 h-6 w-6 text-[var(--text-tertiary)]" />
-        <p className="text-[14px] text-[var(--text-secondary)]">当前目录下没有电影</p>
+        <p className="text-[14px] text-[var(--text-secondary)]">{t('library.emptyFiles')}</p>
       </div>
     )
   }
@@ -21,9 +23,9 @@ export function FileList({ files, onClick }: FileListProps) {
   return (
     <div>
       <div className="flex items-center gap-4 border-b border-[var(--border-hairline)] px-3 pb-2.5 text-[11px] font-medium text-[var(--text-tertiary)]">
-        <span className="min-w-0 flex-1">名称</span>
-        <span className="w-28 shrink-0 text-right">大小</span>
-        <span className="hidden w-40 shrink-0 text-right sm:block">修改时间</span>
+        <span className="min-w-0 flex-1">{t('library.colName')}</span>
+        <span className="w-28 shrink-0 text-right">{t('library.colSize')}</span>
+        <span className="hidden w-40 shrink-0 text-right sm:block">{t('library.colModified')}</span>
       </div>
       <ul>
         {files.map((file) => {

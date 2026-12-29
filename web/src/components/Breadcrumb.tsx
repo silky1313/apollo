@@ -1,3 +1,4 @@
+import { useI18n } from '../i18n'
 import { ArrowLeftIcon } from './Icons'
 
 interface BreadcrumbProps {
@@ -6,6 +7,7 @@ interface BreadcrumbProps {
 }
 
 export function Breadcrumb({ path, onNavigate }: BreadcrumbProps) {
+  const { t } = useI18n()
   const parts = path.split('/').filter(Boolean)
   if (parts.length === 0) return null
 
@@ -17,11 +19,11 @@ export function Breadcrumb({ path, onNavigate }: BreadcrumbProps) {
   const parent = parts.slice(0, -1).join('/')
 
   return (
-    <nav aria-label="目录路径" className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px]">
+    <nav aria-label={t('library.path')} className="mt-2 flex flex-wrap items-center gap-1.5 text-[13px]">
       <button
         type="button"
         onClick={() => onNavigate(parent)}
-        aria-label="返回上一级"
+        aria-label={t('library.up')}
         className="mr-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
       >
         <ArrowLeftIcon className="h-3.5 w-3.5" />

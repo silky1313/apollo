@@ -1,0 +1,15 @@
+{
+  "subtitleLogin": "Sign in to your library",
+  "subtitleRegister": "Create an Apollo account",
+  "username": "Username",
+  "password": "Password",
+  "usernamePlaceholder": "Enter username",
+  "passwordPlaceholder": "Enter password",
+  "registerHint": "Username: 2-32 letters, numbers, or underscores. Password: at least 8 characters.",
+  "submitLogin": "Sign in",
+  "submitRegister": "Create account",
+  "pending": "Please wait…",
+  "switchToRegister": "Need an account? Register",
+  "switchToLogin": "Already have an account? Sign in",
+  "failed": "Request failed"
+}

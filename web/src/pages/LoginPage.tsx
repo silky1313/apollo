@@ -4,11 +4,14 @@ import { login, register } from '../api'
 import { useAuthStore } from '../store'
 import { ApolloLogoIcon } from '../components/Icons'
 import { EASE_OUT, FAST_TRANSITION, TAP_BUTTON } from '../components/Motion'
+import { LanguageSwitch } from '../components/LanguageSwitch'
+import { useI18n } from '../i18n'
 
 type Mode = 'login' | 'register'
 
 export function LoginPage() {
   const signedIn = useAuthStore((s) => s.signedIn)
+  const { t } = useI18n()
   const [mode, setMode] = useState<Mode>('login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
@@ -26,7 +29,7 @@ export function LoginPage() {
       const user = isLogin ? await login(username, password) : await register(username, password)
       signedIn(user)
     } catch (err) {
-      setError((err as Error).message || '请求失败')
+      setError((err as Error).message || t('login.failed'))
     } finally {
       setSubmitting(false)
     }
@@ -38,7 +41,10 @@ export function LoginPage() {
   }
 
   return (
-    <div className="flex h-screen w-screen items-center justify-center bg-[var(--bg-subtle)] px-4">
+    <div className="relative flex h-screen w-screen items-center justify-center bg-[var(--bg-subtle)] px-4">
+      <div className="absolute right-4 top-4">
+        <LanguageSwitch />
+      </div>
       <m.form
         initial={{ opacity: 0, y: 10, scale: 0.985 }}
         animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -58,33 +64,33 @@ export function LoginPage() {
             transition={FAST_TRANSITION}
             className="mt-2 text-[13px] font-normal text-[var(--text-secondary)]"
           >
-            {isLogin ? '登录个人电影库' : '注册 Apollo 账号'}
+            {isLogin ? t('login.subtitleLogin') : t('login.subtitleRegister')}
           </m.h1>
         </div>
 
         <div className="space-y-4">
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">用户名</span>
+            <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">{t('login.username')}</span>
             <input
               value={username}
               onChange={(e) => setUsername(e.target.value)}
               autoComplete="username"
               autoFocus
               required
-              placeholder="输入用户名"
+              placeholder={t('login.usernamePlaceholder')}
               className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 text-[14px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)]"
             />
           </label>
 
           <label className="block">
-            <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">密码</span>
+            <span className="mb-1.5 block text-[12px] font-medium text-[var(--text-secondary)]">{t('login.password')}</span>
             <input
               type="password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
               autoComplete={isLogin ? 'current-password' : 'new-password'}
               required
-              placeholder="输入密码"
+              placeholder={t('login.passwordPlaceholder')}
               className="h-10 w-full rounded-lg border border-[var(--border-strong)] bg-[var(--bg-subtle)] px-3 text-[14px] text-[var(--text-primary)] outline-none transition-colors placeholder:text-[var(--text-tertiary)] focus:border-[var(--accent-blue)] focus:bg-[var(--bg-primary)]"
             />
           </label>
@@ -100,7 +106,7 @@ export function LoginPage() {
               transition={FAST_TRANSITION}
               className="overflow-hidden text-[12px] leading-relaxed text-[var(--text-tertiary)]"
             >
-              用户名 2 到 32 位字母、数字或下划线；密码至少 8 位。
+              {t('login.registerHint')}
             </m.p>
           )}
         </AnimatePresence>
@@ -127,7 +133,7 @@ export function LoginPage() {
             disabled={submitting}
             className="h-10 w-full rounded-lg bg-[var(--accent)] text-[14px] font-medium text-[var(--accent-fg)] transition-colors hover:bg-[var(--accent-hover)] disabled:opacity-50"
           >
-            {submitting ? '请稍候…' : isLogin ? '登录' : '注册并登录'}
+            {submitting ? t('login.pending') : isLogin ? t('login.submitLogin') : t('login.submitRegister')}
           </m.button>
 
           <button
@@ -135,7 +141,7 @@ export function LoginPage() {
             onClick={switchMode}
             className="w-full text-center text-[12px] text-[var(--text-secondary)] transition-colors hover:text-[var(--text-primary)]"
           >
-            {isLogin ? '没有账号？注册' : '已有账号？登录'}
+            {isLogin ? t('login.switchToRegister') : t('login.switchToLogin')}
           </button>
         </div>
       </m.form>

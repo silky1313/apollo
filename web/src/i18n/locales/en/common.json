@@ -1,0 +1,21 @@
+{
+  "nav": {
+    "movies": "Movies",
+    "agent": "AI Picks",
+    "settings": "Settings",
+    "general": "General",
+    "collections": "Libraries",
+    "memories": "Preferences",
+    "streams": "Playback",
+    "expand": "Expand navigation",
+    "collapse": "Collapse navigation",
+    "logout": "Log out",
+    "language": "Language",
+    "zh": "中文",
+    "en": "EN"
+  },
+  "common": {
+    "loading": "Loading...",
+    "retry": "Retry"
+  }
+}
