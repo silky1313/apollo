@@ -47,6 +47,44 @@ func TestResolveVideoSource(t *testing.T) {
 	}
 }
 
+func TestResolveVideoSourceUnescapesMissingHTMLPath(t *testing.T) {
+	root := t.TempDir()
+	actualPath := "C'è ancora domani.mkv"
+	if err := os.WriteFile(filepath.Join(root, actualPath), []byte("video"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	source, err := resolveVideoSource(root, "C&#39;è ancora domani.mkv")
+	if err != nil {
+		t.Fatal(err)
+	}
+	direct, err := resolveVideoSource(root, actualPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.Path != direct.Path || source.RelativePath != actualPath || source.SHA != direct.SHA {
+		t.Fatalf("source = %+v, direct = %+v", source, direct)
+	}
+}
+
+func TestResolveVideoSourcePrefersLiteralHTMLEntityPath(t *testing.T) {
+	root := t.TempDir()
+	literalPath := "C&#39;è.mkv"
+	for _, name := range []string{literalPath, "C'è.mkv"} {
+		if err := os.WriteFile(filepath.Join(root, name), []byte(name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	source, err := resolveVideoSource(root, literalPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if source.RelativePath != literalPath {
+		t.Fatalf("relative path = %q, want %q", source.RelativePath, literalPath)
+	}
+}
+
 func TestResolveVideoSourceRejectsUnsafePaths(t *testing.T) {
 	root := t.TempDir()
 	outside := filepath.Join(t.TempDir(), "outside.mkv")
@@ -70,6 +108,8 @@ func TestResolveVideoSourceRejectsUnsafePaths(t *testing.T) {
 		{name: "parent", path: "../outside.mkv", err: ErrInvalidSourcePath},
 		{name: "absolute", path: outside, err: ErrInvalidSourcePath},
 		{name: "backslash absolute", path: `\tmp\outside.mkv`, err: ErrInvalidSourcePath},
+		{name: "HTML encoded parent", path: "..&sol;outside.mkv", err: ErrInvalidSourcePath},
+		{name: "HTML encoded absolute", path: "&sol;tmp&sol;outside.mkv", err: ErrInvalidSourcePath},
 		{name: "symlink escape", path: "escape.mkv", err: ErrSourceForbidden},
 		{name: "unsupported extension", path: "movie.txt", err: ErrSourceNotVideo},
 		{name: "missing", path: "missing.mkv", err: ErrSourceNotFound},

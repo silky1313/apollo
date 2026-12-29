@@ -4,6 +4,7 @@ import (
 	"crypto/sha1"
 	"encoding/hex"
 	"errors"
+	"html"
 	"os"
 	"path"
 	"path/filepath"
@@ -41,6 +42,20 @@ func resolveVideoSource(collectionRoot, relativePath string) (*videoSource, erro
 		return nil, ErrSourceNotVideo
 	}
 	resolved, err := resolvePath(collectionRoot, relativePath)
+	// 兼容被 HTML 转义的旧播放链接，同时优先使用真实文件名。
+	if errors.Is(err, ErrSourceNotFound) {
+		unescapedPath := html.UnescapeString(relativePath)
+		if unescapedPath != relativePath {
+			unescapedPath, err = normalizeRelativePath(unescapedPath)
+			if err != nil || unescapedPath == "" {
+				return nil, ErrInvalidSourcePath
+			}
+			if !isVideoPath(unescapedPath) {
+				return nil, ErrSourceNotVideo
+			}
+			resolved, err = resolvePath(collectionRoot, unescapedPath)
+		}
+	}
 	if err != nil {
 		return nil, err
 	}
