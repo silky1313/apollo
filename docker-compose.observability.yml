@@ -54,7 +54,8 @@ services:
             - --path.rootfs=/host
         pid: host
         volumes:
-            - /:/host:ro,rslave
+            # WSL 根挂载是 private，不能用 rslave，去掉传播标记。
+            - /:/host:ro
 
     cadvisor:
         image: ghcr.io/google/cadvisor:v0.62.0
