@@ -2,6 +2,7 @@ import { t } from '../i18n'
 import type { MediaSubtitle } from '../types'
 
 const TEXT_SUBTITLE_EXTENSIONS = new Set(['vtt', 'srt', 'ass', 'ssa'])
+const ASS_SUBTITLE_EXTENSIONS = new Set(['ass', 'ssa'])
 const BITMAP_SUBTITLE_EXTENSIONS = new Set(['sup'])
 
 export interface PlayableSubtitle extends MediaSubtitle {
@@ -22,6 +23,15 @@ export function subtitleVttUrl(link: string): string {
 export function isBitmapSubtitle(subtitle: MediaSubtitle): boolean {
   const extension = (subtitle.extension ?? '').toLowerCase()
   return BITMAP_SUBTITLE_EXTENSIONS.has(extension)
+}
+
+export function isAssSubtitle(subtitle: MediaSubtitle): boolean {
+  const extension = (subtitle.extension ?? '').toLowerCase()
+  return ASS_SUBTITLE_EXTENSIONS.has(extension)
+}
+
+export function isCanvasSubtitle(subtitle: MediaSubtitle): boolean {
+  return isBitmapSubtitle(subtitle) || isAssSubtitle(subtitle)
 }
 
 export function isPlayableSubtitle(subtitle: MediaSubtitle): subtitle is PlayableSubtitle {

@@ -3,7 +3,9 @@ import test from 'node:test'
 
 import type { MediaSubtitle } from '../types'
 import {
+  isAssSubtitle,
   isBitmapSubtitle,
+  isCanvasSubtitle,
   isPlayableSubtitle,
   playbackMasterUrl,
   reportDuration,
@@ -44,9 +46,9 @@ test('master url carries collection, path, and client id', () => {
 })
 
 test('subtitle vtt url requests webvtt and keeps the resource query', () => {
-  const url = subtitleVttUrl('/api/videos/playback/subtitle/0.ass?collection=电影&path=demo%2Fa.mkv')
+  const url = subtitleVttUrl('/api/videos/playback/subtitle/0.srt?collection=电影&path=demo%2Fa.mkv')
   const parsed = new URL(url, 'http://local')
-  assert.equal(parsed.pathname, '/api/videos/playback/subtitle/0.ass')
+  assert.equal(parsed.pathname, '/api/videos/playback/subtitle/0.srt')
   assert.equal(parsed.searchParams.get('format'), 'vtt')
   assert.equal(parsed.searchParams.get('collection'), '电影')
   assert.equal(parsed.searchParams.get('path'), 'demo/a.mkv')
@@ -60,6 +62,12 @@ test('playable subtitles are text tracks or pgs bitmaps with a link', () => {
   assert.equal(isPlayableSubtitle(subtitle({ link: null })), false)
   assert.equal(isBitmapSubtitle(subtitle({ extension: 'sup', codec: 'hdmv_pgs_subtitle' })), true)
   assert.equal(isBitmapSubtitle(subtitle({})), false)
+  assert.equal(isAssSubtitle(subtitle({ extension: 'ass', codec: 'ass' })), true)
+  assert.equal(isAssSubtitle(subtitle({ extension: 'ssa', codec: 'ssa' })), true)
+  assert.equal(isAssSubtitle(subtitle({})), false)
+  assert.equal(isCanvasSubtitle(subtitle({ extension: 'ass', codec: 'ass' })), true)
+  assert.equal(isCanvasSubtitle(subtitle({ extension: 'sup', codec: 'hdmv_pgs_subtitle' })), true)
+  assert.equal(isCanvasSubtitle(subtitle({})), false)
 })
 
 test('v toggles the current subtitle and restores it', () => {

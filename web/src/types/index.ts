@@ -100,6 +100,7 @@ export interface MediaSubtitle {
 export interface MediaInfo {
   duration: number
   subtitles: MediaSubtitle[] | null
+  fonts: string[] | null
 }
 
 export interface PlaybackHeadRange {

@@ -98,6 +98,7 @@ outer:
 var SubtitleExtensions = map[string]string{
 	"subrip":            "srt",
 	"ass":               "ass",
+	"ssa":               "ssa",
 	"vtt":               "vtt",
 	"hdmv_pgs_subtitle": "sup",
 }

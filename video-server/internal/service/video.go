@@ -202,7 +202,7 @@ func isVideoFile(name string) bool {
 
 func isSubtitleFile(name string) bool {
 	switch strings.ToLower(filepath.Ext(name)) {
-	case ".srt", ".ass", ".vtt":
+	case ".srt", ".ass", ".ssa", ".vtt":
 		return true
 	default:
 		return false

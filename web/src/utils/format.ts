@@ -26,7 +26,7 @@ export function formatClock(sec: number): string {
 }
 
 const VIDEO_EXTS = ['.mp4', '.mkv', '.avi', '.webm', '.flv', '.mov']
-const SUBTITLE_EXTS = ['.srt', '.ass', '.vtt']
+const SUBTITLE_EXTS = ['.srt', '.ass', '.ssa', '.vtt']
 
 export function isVideo(name: string): boolean {
   return VIDEO_EXTS.some((e) => name.toLowerCase().endsWith(e))

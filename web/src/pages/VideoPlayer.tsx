@@ -7,12 +7,15 @@ import { HlsJsVideo } from '@videojs/react/media/hlsjs-video'
 import { fetchPlaybackInfo, fetchVideoViewHistory, reportProgress } from '../api'
 import { ArrowLeftIcon, CheckIcon, CloseIcon, SubtitleFileIcon } from '../components/Icons'
 import { FAST_TRANSITION, MODAL_TRANSITION, TAP_BUTTON } from '../components/Motion'
+import { AssSubtitle } from '../components/AssSubtitle'
 import { PgsSubtitle } from '../components/PgsSubtitle'
 import { formatClock } from '../utils/format'
 import { t, useI18n } from '../i18n'
 import {
   applySubtitleOffset,
+  isAssSubtitle,
   isBitmapSubtitle,
+  isCanvasSubtitle,
   isPlayableSubtitle,
   playbackMasterUrl,
   subtitleLabel,
@@ -60,6 +63,7 @@ interface PlaybackSession {
   shown: PlayableSubtitle | null
   remembered: PlayableSubtitle | null
   subtitlesReady: boolean
+  fonts: string[]
   offset: number
   picker: Picker
 }
@@ -73,6 +77,7 @@ function emptySession(key: string): PlaybackSession {
     shown: null,
     remembered: null,
     subtitlesReady: false,
+    fonts: [],
     offset: 0,
     picker: null,
   }
@@ -138,6 +143,7 @@ export function VideoPlayer() {
           subtitles: playable,
           shown: initial,
           remembered: initial,
+          fonts: info.fonts ?? [],
           subtitlesReady: true,
         })
       })
@@ -233,6 +239,7 @@ export function VideoPlayer() {
         subtitles={active.subtitles}
         shown={active.shown}
         subtitlesReady={active.subtitlesReady}
+        fonts={active.fonts}
         offset={active.offset}
         picker={active.picker}
         resumedAt={resumedAt}
@@ -256,6 +263,7 @@ function PlayerScreen({
   subtitles,
   shown,
   subtitlesReady,
+  fonts,
   offset,
   picker,
   resumedAt,
@@ -274,6 +282,7 @@ function PlayerScreen({
   subtitles: PlayableSubtitle[]
   shown: PlayableSubtitle | null
   subtitlesReady: boolean
+  fonts: string[]
   offset: number
   picker: Picker
   resumedAt: number | null
@@ -433,6 +442,7 @@ function PlayerScreen({
   }
 
   const bitmap = shown !== null && isBitmapSubtitle(shown)
+  const ass = shown !== null && isAssSubtitle(shown)
   const offsetText = `${offset > 0 ? '+' : ''}${offset.toFixed(1)}s`
 
   return (
@@ -450,7 +460,7 @@ function PlayerScreen({
             source={source}
           >
             {subtitles.map((subtitle, index) => {
-              if (isBitmapSubtitle(subtitle)) return null
+              if (isCanvasSubtitle(subtitle)) return null
               const id = `subtitle-${index}`
               return (
                 <track
@@ -468,6 +478,9 @@ function PlayerScreen({
         )}
         {bitmap && shown && videoEl && (
           <PgsSubtitle key={shown.link} video={videoEl} url={shown.link} offsetSec={offset} />
+        )}
+        {ass && shown && videoEl && (
+          <AssSubtitle key={shown.link} video={videoEl} url={shown.link} fonts={fonts} offsetSec={offset} />
         )}
         <div
           className={`absolute bottom-20 right-5 z-30 flex items-center gap-2 transition-opacity duration-300 ${
@@ -605,7 +618,7 @@ function PlayerScreen({
 
 function textTrackId(subtitles: readonly PlayableSubtitle[], subtitle: PlayableSubtitle): string | null {
   const index = subtitles.indexOf(subtitle)
-  if (index < 0 || isBitmapSubtitle(subtitle)) return null
+  if (index < 0 || isCanvasSubtitle(subtitle)) return null
   return `subtitle-${index}`
 }
 
