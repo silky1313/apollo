@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactElement } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { m } from 'motion/react'
 import { createChat, deleteChat, fetchChat, fetchChats, sendChatMessage } from '../api'
-import { AgentMessage, ToolExecutionLine } from '../components/AgentMessage'
+import { AgentMessage, ToolCallList, isVisibleAgentMessage, toolCallFromEvent, type ToolCallView } from '../components/AgentMessage'
 import { AlertIcon, CloseIcon, PlusIcon, SendArrowIcon, SparkleIcon } from '../components/Icons'
 import { FAST_TRANSITION, SPRING_NAV, TAP_BUTTON } from '../components/Motion'
 import { SearchHitCards } from '../components/SearchHitCards'
@@ -90,6 +90,48 @@ function MessageView({ message, generating = false }: { message: AgentMessageTyp
     )
   }
   return <AgentMessage message={message} generating={generating} />
+}
+
+function toolCallFromMessage(message: ChatMessage): ToolCallView | null {
+  if (message.message.role !== 'toolResult') return null
+  return {
+    id: message.id,
+    toolName: message.message.toolName,
+    status: message.message.isError ? 'error' : 'success',
+  }
+}
+
+function GroupItems({
+  items,
+  toolsOpen,
+  liveTools = [],
+}: {
+  items: ChatMessage[]
+  toolsOpen: boolean
+  liveTools?: ToolCallView[]
+}) {
+  const nodes: ReactElement[] = []
+  let tools: ToolCallView[] = []
+
+  const flushTools = () => {
+    if (tools.length === 0) return
+    nodes.push(<ToolCallList key={tools[0]?.id ?? `tools-${nodes.length}`} calls={tools} defaultOpen={toolsOpen} />)
+    tools = []
+  }
+
+  for (const item of items) {
+    const tool = toolCallFromMessage(item)
+    if (tool) {
+      tools.push(tool)
+      continue
+    }
+    if (!isVisibleAgentMessage(item.message)) continue
+    flushTools()
+    nodes.push(<MessageView key={item.id} message={item.message} />)
+  }
+  tools.push(...liveTools)
+  flushTools()
+  return <>{nodes}</>
 }
 
 export function AgentPage() {
@@ -397,9 +439,11 @@ export function AgentPage() {
                   return (
                     <div key={group.user?.id ?? group.items[0]?.id ?? `pending-${index}`} className="space-y-4">
                       {group.user && <MessageView message={group.user.message} />}
-                      {group.items.map((message) => (
-                        <MessageView key={message.id} message={message.message} />
-                      ))}
+                      <GroupItems
+                        items={group.items}
+                        toolsOpen={pending}
+                        liveTools={pending ? [...toolExecutions.values()].map(toolCallFromEvent) : []}
+                      />
                       <SearchHitCards hits={hits} />
                     </div>
                   )
@@ -407,12 +451,8 @@ export function AgentPage() {
                 {streamingMessage && streamingMessage.role !== 'system' && streamingMessage.role !== 'toolResult' && (
                   <MessageView message={streamingMessage} generating={streamingMessage.role === 'assistant'} />
                 )}
-                {toolExecutions.size > 0 && (
-                  <div className="flex flex-col items-start gap-2">
-                    {[...toolExecutions.values()].map((event) => (
-                      <ToolExecutionLine key={event.toolCallId} event={event} />
-                    ))}
-                  </div>
+                {streaming && toolExecutions.size > 0 && groups.length === 0 && (
+                  <ToolCallList calls={[...toolExecutions.values()].map(toolCallFromEvent)} defaultOpen />
                 )}
               </m.div>
             )}

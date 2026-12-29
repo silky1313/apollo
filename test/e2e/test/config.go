@@ -25,6 +25,7 @@ type testConfig struct {
 	password       string
 	agentEnabled   bool
 	aiConfigured   bool
+	tmdbConfigured bool
 }
 
 func loadTestConfig() (testConfig, error) {
@@ -64,6 +65,7 @@ func loadTestConfig() (testConfig, error) {
 		password:       valueOr(values, "E2E_PASSWORD", "password123"),
 		agentEnabled:   values["E2E_AGENT"] != "0",
 		aiConfigured:   values["AI_API_KEY"] != "",
+		tmdbConfigured: values["TMDB_API_KEY"] != "",
 	}, nil
 }
 

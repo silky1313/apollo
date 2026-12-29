@@ -3,6 +3,7 @@ import type { Model } from "@earendil-works/pi-ai";
 import { deepseekProvider } from "@earendil-works/pi-ai/providers/deepseek";
 import { DEEPSEEK_MODELS } from "@earendil-works/pi-ai/providers/deepseek.models";
 
+import type { TmdbClient } from "../client/tmdb.js";
 import type { VideoServerClient } from "../client/video-server.js";
 import type { AIConfig } from "../config/config.js";
 import { createMovieTools } from "./tool/index.js";
@@ -17,10 +18,12 @@ export class DefaultAgentFactory implements AgentFactory {
 	private readonly model: Model<"openai-completions">;
 	private readonly streamFn: StreamFn;
 	private readonly getApiKey: () => string | undefined;
+	private readonly systemPrompt: string;
 
 	constructor(
 		config: AIConfig,
 		private readonly videoServer: VideoServerClient,
+		private readonly tmdb?: TmdbClient,
 	) {
 		// 当前just 支持 provider为deepseek的几种模型
 		const catalogModel = DEEPSEEK_MODELS[config.model];
@@ -29,14 +32,15 @@ export class DefaultAgentFactory implements AgentFactory {
 		// Server 只会注入 DeepSeek Chat Completions 模型，收窄 Agent 的通用 StreamFn。
 		this.streamFn = DEEPSEEK_PROVIDER.streamSimple as StreamFn;
 		this.getApiKey = () => config.apiKey || undefined;
+		this.systemPrompt = tmdb ? `${moviePrompt}\n${tmdbPrompt}` : moviePrompt;
 	}
 
 	create(userId: number, messages: AgentMessage[]): Agent {
 		return new Agent({
 			initialState: {
-				systemPrompt: moviePrompt,
+				systemPrompt: this.systemPrompt,
 				model: this.model,
-				tools: createMovieTools(userId, this.videoServer),
+				tools: createMovieTools(userId, this.videoServer, this.tmdb),
 				messages,
 			},
 			streamFn: this.streamFn,
@@ -65,3 +69,7 @@ const moviePrompt = `You are Apollo's movie recommendation assistant. Base recom
 - When relevant, suggest continuing items in watching and include their saved position
 - Ground viewing history and library availability claims in tool results; never invent them
 - Ground memory claims in get_memories results; never invent them`;
+
+const tmdbPrompt = `- When answering a title's rating, director, cast, year, or plot, or when recommending titles outside the library, call the TMDB tools first
+- Ground rating and credit claims in TMDB tool results; never invent them
+- After recommending a title, call search_videos to check the local library; say it is playable when matched, otherwise recommend it in text only`;

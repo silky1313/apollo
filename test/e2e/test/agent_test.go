@@ -536,6 +536,79 @@ func TestAgentMemoryMerge(t *testing.T) {
 	t.Logf("kept horror memory %s chat=%s", horror[0], chatID)
 }
 
+func TestAgentTmdbDetails(t *testing.T) {
+	if !devConfig.agentEnabled {
+		t.Skip("E2E_AGENT=0")
+	}
+	if !devConfig.aiConfigured {
+		t.Skip("AI_API_KEY 未配置")
+	}
+	if !devConfig.tmdbConfigured {
+		t.Skip("TMDB_API_KEY 未配置")
+	}
+
+	client, _ := loginTestUser(t, devConfig)
+	chatID := createAgentChat(t, client)
+	stream := sendAgentMessage(t, client, chatID, "《星际穿越》的导演是谁？TMDB 评分多少？请先查 TMDB 再回答。", nil)
+	if !toolSucceeded(stream.Tools, "tmdb_search") && !toolSucceeded(stream.Tools, "tmdb_details") {
+		t.Fatalf("TMDB details tools were not called successfully; tools=%+v", stream.Tools)
+	}
+	results := loadToolResults(t, chatID)
+	if !toolResultHasText(results, "tmdb_search") && !toolResultHasText(results, "tmdb_details") {
+		t.Fatalf("TMDB tool results are empty; tools=%v", toolNames(results))
+	}
+}
+
+func TestAgentTmdbOutsideLibrary(t *testing.T) {
+	if !devConfig.agentEnabled {
+		t.Skip("E2E_AGENT=0")
+	}
+	if !devConfig.aiConfigured {
+		t.Skip("AI_API_KEY 未配置")
+	}
+	if !devConfig.tmdbConfigured {
+		t.Skip("TMDB_API_KEY 未配置")
+	}
+
+	client, _ := loginTestUser(t, devConfig)
+	chatID := createAgentChat(t, client)
+	stream := sendAgentMessage(t, client, chatID, "推荐几部 2020 年后的高分科幻电影，优先片库里没有的，并说明哪些能在片库播放。", nil)
+	if !toolSucceeded(stream.Tools, "tmdb_discover") && !toolSucceeded(stream.Tools, "tmdb_search") && !toolSucceeded(stream.Tools, "tmdb_details") {
+		t.Fatalf("TMDB recommendation tools were not called successfully; tools=%+v", stream.Tools)
+	}
+	requireToolSuccess(t, stream.Tools, "search_videos")
+
+	results := loadToolResults(t, chatID)
+	if !toolResultHasText(results, "search_videos") {
+		t.Fatalf("search_videos result is empty; tools=%v", toolNames(results))
+	}
+	for _, name := range []string{"tmdb_search", "tmdb_details", "tmdb_discover"} {
+		for _, text := range results[name] {
+			if strings.Contains(text, `"collectionName"`) || strings.Contains(text, `"isDir"`) {
+				t.Fatalf("%s result looks like a library playback hit: %s", name, text)
+			}
+		}
+	}
+}
+
+func toolSucceeded(tools []streamedTool, name string) bool {
+	for _, tool := range tools {
+		if tool.Name == name && tool.Status == "success" {
+			return true
+		}
+	}
+	return false
+}
+
+func toolResultHasText(results map[string][]string, name string) bool {
+	for _, text := range results[name] {
+		if strings.TrimSpace(text) != "" {
+			return true
+		}
+	}
+	return false
+}
+
 func createAgentChat(t *testing.T, client *apiClient) string {
 	t.Helper()
 	response := client.post("/api/agent/chats", nil)

@@ -9,7 +9,7 @@ Apollo 是一个自托管的本地影视库，支持浏览和播放本地视频�
 - 字幕选择与时间轴偏移调整
 - 用户注册、登录及数据隔离
 - 基于 DeepSeek 的流式 AI 对话
-- Agent 工具调用：搜索片库、读取当前用户观看历史
+- Agent 工具调用：搜索片库、读取当前用户观看历史，配置 TMDB 后可查询评分、演职员与简介
 - Docker Compose 一键启动与 Flyway 数据库迁移
 
 ## 快速开始
@@ -42,9 +42,10 @@ MYSQL_ROOT_PASSWORD=<数据库 root 密码>
 AUTH_JWT_SECRET=<随机长字符串>
 AGENT_INTERNAL_TOKEN=<随机长字符串>
 AI_API_KEY=<DeepSeek API Key>
+TMDB_API_KEY=<TMDB API Read Access Token 或 v3 API Key>
 ```
 
-`.env.local` 已被 Git 忽略。端口、模型和数据库名等非敏感配置位于 `.env`。
+`.env.local` 已被 Git 忽略。端口、模型和数据库名等非敏感配置位于 `.env`。`TMDB_API_KEY` 可选，未配置时 Agent 仍可搜索片库和读取观看历史，但不能查询 TMDB。
 Compose 会用这些分项变量为 Video Server 组装 `MYSQL_DSN`；直接运行 Video Server 时需自行设置完整的 go-sql-driver DSN。
 
 ### 4. 启动

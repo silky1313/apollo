@@ -32,11 +32,18 @@ export type MySQLConfig = {
 	password: string;
 };
 
+export type TmdbConfig = {
+	apiKey: string;
+	baseURL: string;
+	language: string;
+};
+
 export type Config = {
 	port: number;
 	ai: AIConfig;
 	videoServer: VideoServerConfig;
 	mysql: MySQLConfig;
+	tmdb: TmdbConfig;
 };
 
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
@@ -83,6 +90,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
 			database: env.MYSQL_DATABASE?.trim() ?? "",
 			user: env.MYSQL_USER?.trim() ?? "",
 			password: env.MYSQL_PASSWORD ?? "",
+		},
+		tmdb: {
+			apiKey: env.TMDB_API_KEY?.trim() ?? "",
+			baseURL: (env.TMDB_BASE_URL?.trim() || "https://api.themoviedb.org/3").replace(/\/$/, ""),
+			language: env.TMDB_LANGUAGE?.trim() || "zh-CN",
 		},
 	};
 	if (config.videoServer.url === "") throw new Error("VIDEO_SERVER_URL is not set");

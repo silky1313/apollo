@@ -1,11 +1,14 @@
+import { useEffect, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { AgentMessage as AgentMessageType, ToolExecutionEvent } from '../types'
-import { AlertIcon, CheckIcon } from './Icons'
+import { AlertIcon, CheckIcon, ChevronIcon } from './Icons'
 
-const toolLabels: Record<string, string> = {
-  get_watch_history: '观影记录',
-  search_videos: '搜索片库',
+export type ToolCallView = {
+  id: string
+  toolName: string
+  status: 'running' | 'success' | 'error'
+  detail?: string
 }
 
 function resultText(value: unknown): string {
@@ -22,12 +25,10 @@ function resultText(value: unknown): string {
 }
 
 function ToolLine({ toolName, status, detail = '' }: { toolName: string; status: 'running' | 'success' | 'error'; detail?: string }) {
-  const label = toolLabels[toolName] ?? toolName
-  const summary = status === 'running' ? `正在使用${label}` : status === 'success' ? `已使用${label}` : `${label}调用失败`
-  const text = detail ? `${summary}：${detail}` : summary
+  const text = detail ? `${toolName}：${detail}` : toolName
   return (
     <div
-      className={`inline-flex max-w-full items-center gap-1.5 rounded-md border bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[12px] ${
+      className={`flex w-full items-center gap-1.5 rounded-md border bg-[var(--bg-subtle)] px-2.5 py-1 font-mono text-[12px] ${
         status === 'error'
           ? 'border-[var(--status-danger)]/25 text-[var(--status-danger)]'
           : 'border-[var(--border-hairline)] text-[var(--text-secondary)]'
@@ -50,6 +51,46 @@ export function ToolExecutionLine({ event }: { event: ToolExecutionEvent }) {
   const status = event.type === 'tool_execution_end' ? (event.isError ? 'error' : 'success') : 'running'
   const detail = event.type === 'tool_execution_update' ? resultText(event.partialResult) : ''
   return <ToolLine toolName={event.toolName} status={status} detail={detail} />
+}
+
+export function toolCallFromEvent(event: ToolExecutionEvent): ToolCallView {
+  return {
+    id: event.toolCallId,
+    toolName: event.toolName,
+    status: event.type === 'tool_execution_end' ? (event.isError ? 'error' : 'success') : 'running',
+    detail: event.type === 'tool_execution_update' ? resultText(event.partialResult) : '',
+  }
+}
+
+export function ToolCallList({ calls, defaultOpen }: { calls: ToolCallView[]; defaultOpen: boolean }) {
+  const [open, setOpen] = useState(defaultOpen)
+
+  useEffect(() => {
+    setOpen(defaultOpen)
+  }, [defaultOpen])
+
+  if (calls.length === 0) return null
+
+  return (
+    <div className="space-y-1">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="flex w-full items-center gap-1.5 rounded-md px-1 py-0.5 text-left text-[12px] text-[var(--text-tertiary)] transition-colors hover:text-[var(--text-secondary)]"
+      >
+        <ChevronIcon className={`h-3.5 w-3.5 shrink-0 transition-transform ${open ? '' : 'rotate-90'}`} />
+        <span>{calls.length} 次工具调用</span>
+      </button>
+      {open && (
+        <div className="flex flex-col gap-1">
+          {calls.map((call) => (
+            <ToolLine key={call.id} toolName={call.toolName} status={call.status} detail={call.detail} />
+          ))}
+        </div>
+      )}
+    </div>
+  )
 }
 
 function AssistantMarkdown({ content }: { content: string }) {
@@ -127,6 +168,14 @@ function messageText(message: AgentMessageType): string {
   if (!('content' in message)) return ''
   if (typeof message.content === 'string') return message.content
   return message.content.map((part) => (part.type === 'text' ? part.text : '')).join('')
+}
+
+export function isVisibleAgentMessage(message: AgentMessageType, generating = false): boolean {
+  if (message.role === 'system' || message.role === 'toolResult') return false
+  if (message.role === 'user') return true
+  if (message.role !== 'assistant') return false
+  const content = messageText(message)
+  return Boolean(content || assistantStatus(message, content, generating))
 }
 
 function assistantStatus(message: Extract<AgentMessageType, { role: 'assistant' }>, content: string, generating = false): string | null {

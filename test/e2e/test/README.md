@@ -37,3 +37,5 @@ make e2e
 测试断言 SSE 工具生命周期、历史 API 中持久化的工具状态和 Markdown 原文，并读取 `chat_messages.payload` 确认两个 tool 都实际执行且返回非空数据。推荐文案会输出到 `go test -v` 日志并保留在对话中。
 
 模型文案不稳定，测试不固定推荐片名，只验证工具调用、工具数据、最终回复和消息持久化。设置 `E2E_AGENT=0` 可跳过真实 Agent 测试。
+
+`TestAgentTmdbDetails` 和 `TestAgentTmdbOutsideLibrary` 还要求配置 `TMDB_API_KEY`。前者询问具体影片的导演与评分，后者要求推荐片库外同类型影片；都只断言 TMDB 工具和 `search_videos` 被成功调用，不固定模型文案。

@@ -2,6 +2,7 @@ import "./telemetry.js";
 
 import express from "express";
 
+import { HTTPTmdbClient } from "../client/tmdb.js";
 import { HTTPVideoServerClient } from "../client/video-server.js";
 import { loadConfig } from "../config/config.js";
 import { MySQLChatMessageRepository } from "../dao/chat-message.js";
@@ -27,7 +28,8 @@ const cfg = loadConfig();
 const db = createDatabase(cfg.mysql);
 const chats = new MySQLChatRepository(db);
 const messages = new MySQLChatMessageRepository(db);
-const agentFactory = new DefaultAgentFactory(cfg.ai, new HTTPVideoServerClient(cfg.videoServer));
+const tmdb = cfg.tmdb.apiKey === "" ? undefined : new HTTPTmdbClient(cfg.tmdb);
+const agentFactory = new DefaultAgentFactory(cfg.ai, new HTTPVideoServerClient(cfg.videoServer), tmdb);
 const jobManager = new AgentJobManager(chats, messages, agentFactory, cfg.ai.compaction);
 const auth = new AuthService(cfg.videoServer);
 const app = createApp(new ChatHandler(new ChatService(chats, messages, jobManager)), auth);
