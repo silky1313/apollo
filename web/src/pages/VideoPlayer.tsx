@@ -17,6 +17,7 @@ import {
   isBitmapSubtitle,
   isCanvasSubtitle,
   isPlayableSubtitle,
+  playbackHlsJsConfig,
   playbackMasterUrl,
   subtitleLabel,
   subtitleVttUrl,
@@ -50,8 +51,6 @@ function tabClientId(): string {
 const RESUME_NOTICE_MS = 6000
 const SUBTITLE_NOTICE_MS = 1500
 const CONTROLS_IDLE_MS = 3000
-// 局域网片库先按最高兼容档起播，避免窗口尺寸把片源压成需要转码的低分辨率。
-const INITIAL_BANDWIDTH = 50_000_000
 
 type Picker = 'subtitle' | null
 
@@ -324,13 +323,7 @@ function PlayerScreen({
       preferPlayback: 'mse' as const,
       capRenditionToPlayerSize: false,
       engine: {
-        hlsJs: {
-          abrEwmaDefaultEstimate: INITIAL_BANDWIDTH,
-          // 音轨大约 4 秒一段，续播点常落在音视频分片的缝上。默认只跨 0.5 秒，跨不过就停在当前帧。
-          maxBufferHole: 5,
-          maxSeekHole: 5,
-          ...(resumeSec > 0 ? { startPosition: resumeSec } : {}),
-        },
+        hlsJs: playbackHlsJsConfig(resumeSec),
       },
     }
   }, [masterUrl, resumeSec])
@@ -340,12 +333,6 @@ function PlayerScreen({
     if (!subtitlesReady || !text) return
     text.selectSubtitlesTrack(wantedTextId)
   }, [text, wantedTextId, subtitlesReady])
-
-  useEffect(() => {
-    const video = videoRef.current
-    if (!video || duration <= 0) return
-    pinMediaDuration(video, duration)
-  }, [videoEl, duration])
 
   useEffect(() => {
     const video = videoRef.current
@@ -730,22 +717,4 @@ function PickerButton({
       {active && <CheckIcon className="h-3.5 w-3.5 shrink-0 text-[#5c8ffa]" />}
     </button>
   )
-}
-
-// 关键帧扫完前播放列表没有全片时长，皮肤进度条读的是元素 duration。
-function pinMediaDuration(video: HTMLVideoElement, duration: number) {
-  if (!Number.isFinite(duration) || duration <= 0) return
-  if (video.dataset.pinnedDuration === String(duration)) return
-  const native = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'duration')
-  if (!native?.get) return
-  Object.defineProperty(video, 'duration', {
-    configurable: true,
-    get() {
-      const reported = native.get?.call(this) as number
-      if (!Number.isFinite(reported) || reported + 1 < duration) return duration
-      return reported
-    },
-  })
-  video.dataset.pinnedDuration = String(duration)
-  video.dispatchEvent(new Event('durationchange'))
 }

@@ -7,6 +7,7 @@ import {
   isBitmapSubtitle,
   isCanvasSubtitle,
   isPlayableSubtitle,
+  playbackHlsJsConfig,
   playbackMasterUrl,
   reportDuration,
   seekTarget,
@@ -43,6 +44,16 @@ test('master url carries collection, path, and client id', () => {
   assert.equal(parsed.searchParams.get('collection'), '电影')
   assert.equal(parsed.searchParams.get('path'), 'demo/a.mkv')
   assert.equal(parsed.searchParams.get('clientId'), '550e8400-e29b-41d4-a716-446655440000')
+})
+
+test('hls config keeps partial event playlists out of infinite live duration', () => {
+  const initial = playbackHlsJsConfig(0)
+  assert.equal(initial.liveDurationInfinity, false)
+  assert.equal('startPosition' in initial, false)
+
+  const resumed = playbackHlsJsConfig(120)
+  assert.equal(resumed.liveDurationInfinity, false)
+  assert.equal(resumed.startPosition, 120)
 })
 
 test('subtitle vtt url requests webvtt and keeps the resource query', () => {

@@ -13,6 +13,17 @@ export function playbackMasterUrl(collection: string, path: string, clientId: st
   return `/api/videos/playback/master.m3u8?${new URLSearchParams({ collection, path, clientId })}`
 }
 
+// 关键帧分析中播放列表只公布已扫描前缀，不能把 EVENT 列表映射成无限时长直播。
+export function playbackHlsJsConfig(resumeSec: number) {
+  return {
+    abrEwmaDefaultEstimate: 50_000_000,
+    maxBufferHole: 5,
+    maxSeekHole: 5,
+    liveDurationInfinity: false,
+    ...(resumeSec > 0 ? { startPosition: resumeSec } : {}),
+  }
+}
+
 export function subtitleVttUrl(link: string): string {
   const [pathname, search = ''] = link.split('?')
   const params = new URLSearchParams(search)
